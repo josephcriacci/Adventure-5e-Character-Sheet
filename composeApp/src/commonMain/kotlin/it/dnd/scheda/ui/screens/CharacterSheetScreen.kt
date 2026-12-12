@@ -78,6 +78,11 @@ fun CharacterSheetScreen(
     }
 
     val activeTab = if (selectedTab in visibleTabs) selectedTab else SheetTab.CHARACTER
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(activeTab, sheet.id) {
+        scrollState.scrollTo(0)
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -119,7 +124,7 @@ fun CharacterSheetScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(horizontal = 24.dp, vertical = 18.dp)
                 ) {
                     Box(
@@ -181,7 +186,7 @@ fun CharacterSheetScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     CharacterHeaderSection(

@@ -48,6 +48,7 @@ kotlin {
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.apache.pdfbox:pdfbox:2.0.31")
+            implementation("net.java.dev.jna:jna:5.15.0")
         }
     }
 }
