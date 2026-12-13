@@ -45,9 +45,10 @@ internal fun CompanionFeaturesSection(
     var inspectFeature by remember(companion.id) { mutableStateOf<FeatureItem?>(null) }
 
     val categories = DnDConstants.FEATURE_CATEGORIES
+    val categoryAccents = listOf(AppColors.Gold, AppColors.Teal, AppColors.Muted)
     val safeCatIdx = selectedCategoryIdx.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
     val activeCategory = categories.getOrElse(safeCatIdx) { "Misc" }
-    val activeAccent = if (safeCatIdx == 0) AppColors.Gold else AppColors.Teal
+    val activeAccent = categoryAccents.getOrElse(safeCatIdx) { AppColors.Muted }
 
     fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
         val list = currentCompanion.features.toMutableList()
@@ -116,7 +117,7 @@ internal fun CompanionFeaturesSection(
         ) {
             categories.forEachIndexed { idx, categoryName ->
                 val isSelected = idx == safeCatIdx
-                val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
+                val btnAccent = categoryAccents.getOrElse(idx) { AppColors.Muted }
                 val shortLabel = strings.featureCategoryShort(categoryName)
 
                 Surface(
