@@ -197,7 +197,7 @@ object StringsIt : AppStrings {
             name = "Afferrato",
             effect = "• La velocità di una creatura afferrata diventa 0 e non può beneficiare di alcun bonus alla sua velocità.\n" +
                 "• La condizione termina se chi afferra è incapacitato.\n" +
-                "• La condizione termina inoltre se un effetto rimuove la creatura afferrata dalla portata di chi l'afferra o dall'effetto che la trattiene."
+                "• La condizione termina inoltre se un effetto rimuove la creatura afferrata dalla portata di chi l'afferra o dall'effetto che la trattiene, come quando una creatura viene scagliata via dall'incantesimo Onda Tonante."
         ),
         ConditionInfo(
             key = "Deafened",
@@ -217,14 +217,17 @@ object StringsIt : AppStrings {
         ConditionInfo(
             key = "Exhaustion",
             name = "Indebolimento",
-            effect = "L'indebolimento si misura in 6 livelli cumulativi (ogni livello applica anche gli effetti dei livelli precedenti):\n" +
+            effect = "Alcune capacità speciali e pericoli ambientali, come la fame e gli effetti a lungo termine di temperature gelide o torride, possono causare una condizione speciale chiamata indebolimento. L'indebolimento si misura in sei livelli. Un effetto può infliggere a una creatura uno o più livelli di indebolimento, come specificato nella descrizione dell'effetto.\n\n" +
                 "• Livello 1: Svantaggio alle prove di caratteristica.\n" +
                 "• Livello 2: Velocità dimezzata.\n" +
                 "• Livello 3: Svantaggio ai tiri per colpire e ai tiri salvezza.\n" +
                 "• Livello 4: Punti ferita massimi dimezzati.\n" +
                 "• Livello 5: Velocità ridotta a 0.\n" +
                 "• Livello 6: Morte.\n\n" +
-                "Un riposo lungo riduce di 1 il livello di indebolimento, purché la creatura abbia mangiato e bevuto."
+                "Se una creatura già indebolita subisce un altro effetto che causa indebolimento, il suo livello attuale di indebolimento aumenta della quantità specificata nella descrizione dell'effetto.\n\n" +
+                "Una creatura subisce l'effetto del suo livello attuale di indebolimento così come di tutti i livelli inferiori. Per esempio, una creatura con livello 2 di indebolimento ha la velocità dimezzata e svantaggio alle prove di caratteristica.\n\n" +
+                "Un effetto che rimuove l'indebolimento ne riduce il livello come specificato nella descrizione dell'effetto; tutti gli effetti dell'indebolimento terminano se il livello di indebolimento di una creatura scende sotto 1.\n\n" +
+                "Completare un riposo lungo riduce di 1 il livello di indebolimento di una creatura, purché abbia anche ingerito del cibo e dell'acqua."
         ),
         ConditionInfo(
             key = "Invisible",
@@ -248,7 +251,7 @@ object StringsIt : AppStrings {
                 "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
                 "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
                 "• La creatura ha resistenza a tutti i danni.\n" +
-                "• La creatura è immune al veleno e alle malattie (veleni o malattie già presenti nel suo organismo vengono sospesi, non neutralizzati)."
+                "• La creatura è immune al veleno e alle malattie, sebbene un veleno o una malattia già presenti nel suo organismo vengano sospesi, non neutralizzati."
         ),
         ConditionInfo(
             key = "Unconscious",
@@ -318,7 +321,7 @@ object StringsIt : AppStrings {
     override val dexCapNone = "Nessun limite"
 
     // Common UI
-    override val appBrandSubtitle = "AVVENTURE • 5E 2014"
+    override val appBrandSubtitle = "ADVENTURE • 5E 2014"
     override val backToCharacters = "‹ PERSONAGGI"
     override val edit = "Modifica"
     override val editUpper = "MODIFICA"
