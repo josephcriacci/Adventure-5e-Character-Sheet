@@ -135,17 +135,17 @@ object StringsEn : AppStrings {
         else -> key
     }
 
-    override fun featureUseScalingLabel(key: String): String = when (key) {
+    override fun featureUseScalingLabel(key: String, useClassLevel: Boolean): String = when (key) {
         "none" -> "None (fixed value only)"
-        "str" -> "+ Strength modifier"
-        "dex" -> "+ Dexterity modifier"
-        "con" -> "+ Constitution modifier"
-        "int" -> "+ Intelligence modifier"
-        "wis" -> "+ Wisdom modifier"
-        "cha" -> "+ Charisma modifier"
-        "level" -> "+ Character level"
-        "half_level" -> "+ Half character level (rounded down)"
-        "half_level_up" -> "+ Half character level (rounded up)"
+        "str" -> "+ Strength"
+        "dex" -> "+ Dexterity"
+        "con" -> "+ Constitution"
+        "int" -> "+ Intelligence"
+        "wis" -> "+ Wisdom"
+        "cha" -> "+ Charisma"
+        "level" -> if (useClassLevel) "+ Class level" else "+ Character level"
+        "half_level" -> if (useClassLevel) "+ Half class level (rounded down)" else "+ Half character level (rounded down)"
+        "half_level_up" -> if (useClassLevel) "+ Half class level (rounded up)" else "+ Half character level (rounded up)"
         else -> key
     }
 
@@ -613,6 +613,8 @@ object StringsEn : AppStrings {
     // Features
     override val featuresTitle = "FEATURES"
     override fun emptyFeatureCategory(categoryLower: String) = "No entries in $categoryLower"
+    override fun emptyFeaturesForClass(className: String) = "No class features for $className"
+    override fun classLevelShort(level: Int) = "LV $level"
     override fun addCategoryUpper(categoryUpper: String) = "+ ADD ($categoryUpper)"
     override val passiveTypeLabel = "Passive feature"
     override val passiveShortLabel = "Passive"

@@ -215,15 +215,36 @@ object CharacterRules {
         return item.copy(quantity = nextQty, currentUnitUsed = nextUsed)
     }
 
+    fun effectiveFeatureClassId(sheet: CharacterSheet, feature: FeatureItem): String {
+        if (feature.category != "Class Feature") return ""
+        val classes = sheet.effectiveHitDice
+        if (classes.isEmpty()) return feature.classId
+        if (feature.classId.isNotBlank() && classes.any { it.id == feature.classId }) {
+            return feature.classId
+        }
+        return classes.first().id
+    }
+
+    fun featureScalingLevel(sheet: CharacterSheet, feature: FeatureItem): Int {
+        if (feature.category == "Class Feature") {
+            val effectiveId = effectiveFeatureClassId(sheet, feature)
+            val matchedClass = sheet.effectiveHitDice.firstOrNull { it.id == effectiveId }
+            if (matchedClass != null) {
+                return matchedClass.count.coerceIn(1, 20)
+            }
+        }
+        return sheet.totalLevel.coerceIn(1, 20)
+    }
+
     fun featureMaxUses(sheet: CharacterSheet, feature: FeatureItem): Int {
         if (feature.isPassive || feature.unlimitedUses) return 0
         val base = maxOf(0, feature.baseUses)
-        val totalLvl = sheet.totalLevel.coerceIn(1, 20)
+        val scalingLvl = featureScalingLevel(sheet, feature)
         val bonus = when (feature.useScaling) {
             "none" -> 0
-            "level" -> totalLvl
-            "half_level" -> totalLvl / 2
-            "half_level_up" -> (totalLvl + 1) / 2
+            "level" -> scalingLvl
+            "half_level" -> scalingLvl / 2
+            "half_level_up" -> (scalingLvl + 1) / 2
             else -> abilityModifier(sheet, feature.useScaling)
         }
         return maxOf(1, base + bonus)
@@ -400,8 +421,12 @@ object CharacterRules {
         return sortByLocaleName(items, locale).map { items[it] }
     }
 
-    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int, strings: AppStrings = StringsEn): String {
+    fun classDisplayName(entry: HitDieEntry, fallbackIndex: Int, strings: AppStrings = StringsEn): String {
         return entry.className.trim().ifBlank { strings.defaultCasterClassName(fallbackIndex) }
+    }
+
+    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int, strings: AppStrings = StringsEn): String {
+        return classDisplayName(entry, fallbackIndex, strings)
     }
 
     fun effectiveSpellCasterClassId(sheet: CharacterSheet, spell: SpellItem): String {

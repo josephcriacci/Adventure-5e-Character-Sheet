@@ -165,6 +165,18 @@ private fun CharacterSheet.applyProfileDraft(
         spells
     }
 
+    val updatedFeatures = if (features.any { it.category == "Class Feature" && it.classId.isBlank() }) {
+        features.map { feature ->
+            if (feature.category == "Class Feature" && feature.classId.isBlank()) {
+                feature.copy(classId = primaryEntry.id)
+            } else {
+                feature
+            }
+        }
+    } else {
+        features
+    }
+
     return copy(
         name = draft.name.trim().ifBlank { strings.defaultCharacterFallbackName },
         race = draft.race.trim(),
@@ -189,6 +201,7 @@ private fun CharacterSheet.applyProfileDraft(
         preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
         cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
         spells = updatedSpells,
+        features = updatedFeatures,
         hasCompanions = draft.hasCompanions
     )
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,9 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.FeatureItem
+import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
+import it.dnd.scheda.platform.DesktopHorizontalScrollbar
+import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
 import it.dnd.scheda.ui.components.AppTextField
@@ -53,6 +57,25 @@ fun FeaturesTabContent(
     val safeCatIdx = selectedCategoryIdx.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
     val activeCategory = categories.getOrElse(safeCatIdx) { "Misc" }
     val activeAccent = categoryAccents.getOrElse(safeCatIdx) { AppColors.Muted }
+    val isClassFeatureTab = activeCategory == "Class Feature"
+
+    val characterClasses = sheet.effectiveHitDice
+    val hasMultipleClasses = characterClasses.size > 1
+    var selectedClassId by remember(sheet.id) {
+        mutableStateOf(characterClasses.first().id)
+    }
+
+    LaunchedEffect(characterClasses) {
+        if (characterClasses.none { it.id == selectedClassId }) {
+            selectedClassId = characterClasses.first().id
+        }
+    }
+
+    val activeClassIndex = characterClasses.indexOfFirst { it.id == selectedClassId }.let {
+        if (it >= 0) it else 0
+    }
+    val activeClass = characterClasses[activeClassIndex]
+    val activeClassName = CharacterRules.classDisplayName(activeClass, activeClassIndex, strings)
 
     fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
         val list = currentSheet.features.toMutableList()
@@ -81,7 +104,15 @@ fun FeaturesTabContent(
     }
 
     fun saveFeature(index: Int, saved: FeatureItem) {
-        val normalized = saved.copy(id = saved.id.ifBlank { UUID.randomUUID().toString() })
+        val resolvedClassId = if (saved.category == "Class Feature") {
+            saved.classId.ifBlank { activeClass.id }
+        } else {
+            ""
+        }
+        val normalized = saved.copy(
+            id = saved.id.ifBlank { UUID.randomUUID().toString() },
+            classId = resolvedClassId
+        )
         val list = currentSheet.features.toMutableList()
         if (index < 0) {
             list.add(normalized)
@@ -95,15 +126,25 @@ fun FeaturesTabContent(
                 list[targetIdx] = normalized
             }
         }
+        if (normalized.category == "Class Feature" && normalized.classId.isNotBlank()) {
+            selectedClassId = normalized.classId
+        }
         currentOnUpdateSheet(currentSheet.copy(features = list))
     }
 
-    val sortedIndices = remember(sheet.features, activeCategory, strings.language) {
+    val sortedIndices = remember(sheet.features, activeCategory, characterClasses, activeClass.id, strings.language) {
         sheet.features.sortedIndicesWhere({ it.name }, strings.locale) { feature ->
-            if (feature.category in categories) {
+            val matchesCategory = if (feature.category in categories) {
                 feature.category == activeCategory
             } else {
                 activeCategory == "Misc"
+            }
+            if (!matchesCategory) {
+                false
+            } else if (isClassFeatureTab) {
+                CharacterRules.effectiveFeatureClassId(sheet, feature) == activeClass.id
+            } else {
+                true
             }
         }
     }
@@ -157,9 +198,23 @@ fun FeaturesTabContent(
             }
         }
 
+        if (isClassFeatureTab && hasMultipleClasses) {
+            FeatureClassSwitcherBar(
+                classes = characterClasses,
+                selectedClassId = activeClass.id,
+                onSelect = { selectedClassId = it },
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+
         if (sortedIndices.isEmpty()) {
+            val emptyMessage = if (isClassFeatureTab && hasMultipleClasses) {
+                strings.emptyFeaturesForClass(activeClassName)
+            } else {
+                strings.emptyFeatureCategory(strings.featureCategoryName(activeCategory).lowercase(strings.locale))
+            }
             Text(
-                text = strings.emptyFeatureCategory(strings.featureCategoryName(activeCategory).lowercase(strings.locale)),
+                text = emptyMessage,
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 10.dp)
@@ -200,7 +255,14 @@ fun FeaturesTabContent(
                                             sheet = sheet,
                                             feature = feature,
                                             modifier = Modifier.fillMaxHeight(),
-                                            onEdit = { editingFeature = idx to feature },
+                                            onEdit = {
+                                                val resolved = if (feature.category == "Class Feature") {
+                                                    feature.copy(classId = CharacterRules.effectiveFeatureClassId(sheet, feature))
+                                                } else {
+                                                    feature
+                                                }
+                                                editingFeature = idx to resolved
+                                            },
                                             onDelete = { deleteFeature(idx, feature) },
                                             onInspect = { inspectFeature = feature },
                                             onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
@@ -217,10 +279,22 @@ fun FeaturesTabContent(
             }
         }
 
+        val addTargetLabel = if (isClassFeatureTab && hasMultipleClasses) {
+            activeClassName.uppercase(strings.locale)
+        } else {
+            strings.featureCategoryName(activeCategory).uppercase(strings.locale)
+        }
+
         SmallActionButton(
-            label = strings.addCategoryUpper(strings.featureCategoryName(activeCategory).uppercase(strings.locale)),
+            label = strings.addCategoryUpper(addTargetLabel),
             color = activeAccent,
-            onClick = { editingFeature = -1 to FeatureItem(name = strings.defaultFeatureName, category = activeCategory) },
+            onClick = {
+                editingFeature = -1 to FeatureItem(
+                    name = strings.defaultFeatureName,
+                    category = activeCategory,
+                    classId = if (isClassFeatureTab) activeClass.id else ""
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
             height = 42.dp
         )
@@ -230,6 +304,8 @@ fun FeaturesTabContent(
         FeatureFormDialog(
             initialFeature = feature,
             isNew = index < 0,
+            characterClasses = characterClasses,
+            defaultClassId = activeClass.id,
             onDismiss = { editingFeature = null },
             onSave = { saved ->
                 saveFeature(index, saved)
@@ -244,8 +320,18 @@ fun FeaturesTabContent(
         val maxUses = CharacterRules.featureMaxUses(sheet, feature)
         val isUnlimited = feature.unlimitedUses || maxUses <= 0
         val catLabel = strings.featureCategoryName(feature.category)
+        val classLabel = if (feature.category == "Class Feature" && hasMultipleClasses) {
+            val effectiveId = CharacterRules.effectiveFeatureClassId(sheet, feature)
+            val clsIdx = characterClasses.indexOfFirst { it.id == effectiveId }.coerceAtLeast(0)
+            CharacterRules.classDisplayName(characterClasses[clsIdx], clsIdx, strings)
+        } else {
+            null
+        }
         val meta = buildList {
             add(strings.category to catLabel)
+            if (!classLabel.isNullOrBlank()) {
+                add(strings.classFieldLabel to classLabel)
+            }
             if (feature.isPassive) {
                 add(strings.type to strings.passiveTypeLabel)
             } else {
@@ -260,11 +346,118 @@ fun FeaturesTabContent(
         }
         DetailsOverlayDialog(
             title = feature.name,
-            subtitle = catLabel,
+            subtitle = if (!classLabel.isNullOrBlank()) "$catLabel · $classLabel" else catLabel,
             metadata = meta,
             description = feature.description,
             onDismiss = { inspectFeature = null }
         )
+    }
+}
+
+@Composable
+private fun FeatureClassSwitcherBar(
+    classes: List<HitDieEntry>,
+    selectedClassId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(AppColors.Bg.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .padding(6.dp)
+    ) {
+        val useScroll = classes.size > 4 && maxWidth < (classes.size * 130).dp
+
+        if (useScroll) {
+            val classScrollState = rememberScrollState()
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .touchHorizontalScroll(classScrollState)
+                ) {
+                    classes.forEachIndexed { idx, entry ->
+                        FeatureClassSwitchButton(
+                            entry = entry,
+                            index = idx,
+                            isSelected = entry.id == selectedClassId,
+                            onClick = { onSelect(entry.id) },
+                            modifier = Modifier
+                                .widthIn(min = 120.dp)
+                                .height(36.dp)
+                        )
+                    }
+                }
+                DesktopHorizontalScrollbar(
+                    scrollState = classScrollState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                )
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                classes.forEachIndexed { idx, entry ->
+                    FeatureClassSwitchButton(
+                        entry = entry,
+                        index = idx,
+                        isSelected = entry.id == selectedClassId,
+                        onClick = { onSelect(entry.id) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureClassSwitchButton(
+    entry: HitDieEntry,
+    index: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    val btnAccent = if (index % 2 == 0) AppColors.Gold else AppColors.Teal
+    val displayName = CharacterRules.classDisplayName(entry, index, strings)
+    val levelTag = strings.classLevelShort(entry.count.coerceAtLeast(1))
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(9.dp),
+        color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) btnAccent else Color.Transparent
+        ),
+        modifier = modifier
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = "${displayName.uppercase(strings.locale)} · $levelTag",
+                color = if (isSelected) btnAccent else AppColors.Muted,
+                fontSize = 11.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -347,6 +540,8 @@ private fun FeatureCardRow(
 fun FeatureFormDialog(
     initialFeature: FeatureItem,
     isNew: Boolean,
+    characterClasses: List<HitDieEntry> = emptyList(),
+    defaultClassId: String = "",
     onDismiss: () -> Unit,
     onSave: (FeatureItem) -> Unit
 ) {
@@ -354,6 +549,11 @@ fun FeatureFormDialog(
     var name by remember { mutableStateOf(initialFeature.name) }
     var catIdx by remember {
         mutableIntStateOf(DnDConstants.FEATURE_CATEGORIES.indexOf(initialFeature.category).coerceAtLeast(0))
+    }
+    var classIdx by remember {
+        val targetId = initialFeature.classId.ifBlank { defaultClassId }
+        val found = characterClasses.indexOfFirst { it.id == targetId }
+        mutableIntStateOf(if (found >= 0) found else 0)
     }
     var isPassive by remember { mutableStateOf(initialFeature.isPassive) }
     var unlimitedUses by remember { mutableStateOf(initialFeature.unlimitedUses) }
@@ -366,11 +566,21 @@ fun FeatureFormDialog(
     }
     var description by remember { mutableStateOf(initialFeature.description) }
 
+    val selectedCategory = DnDConstants.FEATURE_CATEGORIES[catIdx]
+    val isClassFeature = selectedCategory == "Class Feature"
+
     val categoryLabels = remember(strings.language) {
         DnDConstants.FEATURE_CATEGORIES.map { strings.featureCategoryName(it) }
     }
-    val scalingLabels = remember(strings.language) {
-        DnDConstants.FEATURE_USE_SCALING_KEYS.map { strings.featureUseScalingLabel(it) }
+    val classOptions = remember(characterClasses, strings.language) {
+        characterClasses.mapIndexed { idx, entry ->
+            val label = CharacterRules.classDisplayName(entry, idx, strings)
+            "$label (${strings.levelLabel(entry.count.coerceAtLeast(1))})"
+        }
+    }
+    val scalingLabels = remember(strings.language, isClassFeature, characterClasses.isNotEmpty()) {
+        val useClassLevel = isClassFeature && characterClasses.isNotEmpty()
+        DnDConstants.FEATURE_USE_SCALING_KEYS.map { strings.featureUseScalingLabel(it, useClassLevel = useClassLevel) }
     }
     val rechargeLabels = remember(strings.language) {
         DnDConstants.ABILITY_RECHARGES.map { strings.rechargeName(it) }
@@ -380,11 +590,17 @@ fun FeatureFormDialog(
         title = if (isNew) strings.newFeatureTitle else strings.editFeatureTitle,
         onDismiss = onDismiss,
         onSave = {
+            val chosenClassId = if (isClassFeature) {
+                characterClasses.getOrNull(classIdx)?.id ?: defaultClassId
+            } else {
+                ""
+            }
             onSave(
                 initialFeature.copy(
                     id = initialFeature.id.ifBlank { UUID.randomUUID().toString() },
                     name = name.trim().ifBlank { strings.defaultFeatureName },
-                    category = DnDConstants.FEATURE_CATEGORIES[catIdx],
+                    category = selectedCategory,
+                    classId = chosenClassId,
                     isPassive = isPassive,
                     unlimitedUses = isPassive || unlimitedUses,
                     baseUses = maxOf(0, baseUses),
@@ -397,6 +613,14 @@ fun FeatureFormDialog(
     ) {
         AppTextField(strings.featureNameLabel, name, { name = it })
         DropdownSelector(strings.category, categoryLabels, catIdx, { catIdx = it })
+        if (isClassFeature && characterClasses.size > 1) {
+            DropdownSelector(
+                label = strings.classFieldLabel,
+                options = classOptions,
+                selectedIndex = classIdx.coerceIn(0, classOptions.lastIndex),
+                onSelect = { classIdx = it }
+            )
+        }
         AppCheckRow(strings.passiveCheckLabel, isPassive, { isPassive = it })
 
         if (!isPassive) {

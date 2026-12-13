@@ -26,7 +26,7 @@ interface AppStrings {
     fun rechargeName(key: String): String
     fun featureCategoryName(key: String): String
     fun featureCategoryShort(key: String): String
-    fun featureUseScalingLabel(key: String): String
+    fun featureUseScalingLabel(key: String, useClassLevel: Boolean = false): String
     fun creatureSizeName(key: String): String
     fun coinName(key: String): String
     fun speedLabel(mode: Int): String
@@ -303,6 +303,8 @@ interface AppStrings {
     // Features
     val featuresTitle: String
     fun emptyFeatureCategory(categoryLower: String): String
+    fun emptyFeaturesForClass(className: String): String
+    fun classLevelShort(level: Int): String
     fun addCategoryUpper(categoryUpper: String): String
     val passiveTypeLabel: String
     val passiveShortLabel: String

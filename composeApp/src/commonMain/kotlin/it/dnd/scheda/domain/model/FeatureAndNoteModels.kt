@@ -15,7 +15,8 @@ data class FeatureItem(
     val useScaling: String = "none",
     val maxUses: Int = 0,
     val used: Int = 0,
-    val recharge: String = "Long Rest"
+    val recharge: String = "Long Rest",
+    val classId: String = ""
 )
 
 @Serializable

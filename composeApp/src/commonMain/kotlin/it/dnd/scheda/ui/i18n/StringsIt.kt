@@ -130,17 +130,17 @@ object StringsIt : AppStrings {
         else -> key
     }
 
-    override fun featureUseScalingLabel(key: String): String = when (key) {
+    override fun featureUseScalingLabel(key: String, useClassLevel: Boolean): String = when (key) {
         "none" -> "Nessuno (solo valore fisso)"
-        "str" -> "+ Modificatore Forza"
-        "dex" -> "+ Modificatore Destrezza"
-        "con" -> "+ Modificatore Costituzione"
-        "int" -> "+ Modificatore Intelligenza"
-        "wis" -> "+ Modificatore Saggezza"
-        "cha" -> "+ Modificatore Carisma"
-        "level" -> "+ Livello personaggio"
-        "half_level" -> "+ Metà livello personaggio (arrotondato per difetto)"
-        "half_level_up" -> "+ Metà livello personaggio (arrotondato per eccesso)"
+        "str" -> "+ Forza"
+        "dex" -> "+ Destrezza"
+        "con" -> "+ Costituzione"
+        "int" -> "+ Intelligenza"
+        "wis" -> "+ Saggezza"
+        "cha" -> "+ Carisma"
+        "level" -> if (useClassLevel) "+ Livello nella classe" else "+ Livello personaggio"
+        "half_level" -> if (useClassLevel) "+ Metà livello nella classe (arrotondato per difetto)" else "+ Metà livello personaggio (arrotondato per difetto)"
+        "half_level_up" -> if (useClassLevel) "+ Metà livello nella classe (arrotondato per eccesso)" else "+ Metà livello personaggio (arrotondato per eccesso)"
         else -> key
     }
 
@@ -608,6 +608,8 @@ object StringsIt : AppStrings {
     // Features
     override val featuresTitle = "CAPACITÀ"
     override fun emptyFeatureCategory(categoryLower: String) = "Nessuna voce in $categoryLower"
+    override fun emptyFeaturesForClass(className: String) = "Nessuna capacità di classe per $className"
+    override fun classLevelShort(level: Int) = "LV $level"
     override fun addCategoryUpper(categoryUpper: String) = "+ AGGIUNGI ($categoryUpper)"
     override val passiveTypeLabel = "Capacità passiva"
     override val passiveShortLabel = "Passiva"
