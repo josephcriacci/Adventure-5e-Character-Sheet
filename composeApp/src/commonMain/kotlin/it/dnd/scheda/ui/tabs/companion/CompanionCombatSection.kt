@@ -23,6 +23,7 @@ import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
+import it.dnd.scheda.ui.theme.drawCircleTile
 import it.dnd.scheda.ui.theme.drawHeartTile
 import it.dnd.scheda.ui.theme.drawShieldTile
 
@@ -38,17 +39,18 @@ internal fun CompanionCombatSection(
     onInitClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onConditionsClick: () -> Unit,
-    onProfClick: () -> Unit
+    onProfClick: () -> Unit,
+    fillHeight: Boolean = false
 ) {
     val strings = LocalStrings.current
     val containerModifier = if (isCompact) {
         Modifier.widthIn(max = 360.dp).fillMaxWidth()
     } else {
-        Modifier.widthIn(max = 490.dp).fillMaxWidth()
+        Modifier.widthIn(max = 356.dp).fillMaxWidth()
     }
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
-    val middleBarHeight = if (isCompact) 76.dp else 84.dp
+    val middleBarHeight = if (isCompact) 76.dp else 92.dp
 
     val baseAc = CompanionRules.armorClassBase(companion)
     val tempAcBonus = companion.tempAcBonus
@@ -63,8 +65,8 @@ internal fun CompanionCombatSection(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth()
+        verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),
+        modifier = if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     ) {
         // RIGA 1: Punti Ferita + Classe Armatura
         Row(
@@ -231,96 +233,196 @@ internal fun CompanionCombatSection(
             }
         }
 
-        // RIGA 3: Percezione Passiva + Condizioni + Bonus Competenza
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = containerModifier
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(middleBarHeight)
-                    .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
+        if (isCompact) {
+            // RIGA 3 compatta (mobile): Percezione Passiva + Condizioni + Bonus Competenza
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = containerModifier
             ) {
-                Text(
-                    text = CharacterRules.passivePerception(companionAsSheet).toString(),
-                    color = AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = strings.passivePerceptionShortTwoLines,
-                    color = AppColors.Teal,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 11.sp
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(middleBarHeight)
+                        .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = CharacterRules.passivePerception(companionAsSheet).toString(),
+                        color = AppColors.Text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = strings.passivePerceptionShortTwoLines,
+                        color = AppColors.Teal,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 11.sp
+                    )
+                }
+
+                val activeCount = companion.conditions.size
+                val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(middleBarHeight)
+                        .clickable(onClick = onConditionsClick)
+                        .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = activeCount.toString(),
+                        color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = strings.conditionsUpper,
+                        color = condAccent,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .size(middleBarHeight)
+                        .clip(CircleShape)
+                        .clickable(onClick = onProfClick)
+                        .drawBehind {
+                            val radius = size.minDimension / 2f
+                            drawCircle(color = AppColors.Card, radius = radius)
+                            drawCircle(
+                                color = AppColors.Gold,
+                                radius = radius - 1.dp.toPx(),
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
+                        .padding(6.dp)
+                ) {
+                    Text(
+                        text = CharacterRules.formatModifier(companion.proficiency),
+                        color = AppColors.Text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = strings.proficiencyShortUpper,
+                        color = AppColors.Gold,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        } else {
+            // RIGA 3 (desktop/tablet): Percezione Passiva + Condizioni (come scheda personaggio)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = containerModifier
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(middleBarHeight)
+                        .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = CharacterRules.passivePerception(companionAsSheet).toString(),
+                        color = AppColors.Text,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = strings.passivePerceptionTwoLines,
+                        color = AppColors.Teal,
+                        fontSize = labelFontSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = labelLineHeight,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+
+                val activeCount = companion.conditions.size
+                val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(middleBarHeight)
+                        .clickable(onClick = onConditionsClick)
+                        .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = activeCount.toString(),
+                        color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = strings.conditionsUpper,
+                        color = condAccent,
+                        fontSize = labelFontSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 0.5.sp
+                    )
+                }
             }
 
-            val activeCount = companion.conditions.size
-            val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(middleBarHeight)
-                    .clickable(onClick = onConditionsClick)
-                    .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            // RIGA 4 (desktop/tablet): Bonus Competenza (Cerchio centrato della stessa dimensione degli altri riquadri)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = containerModifier
             ) {
-                Text(
-                    text = activeCount.toString(),
-                    color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = strings.conditionsUpper,
-                    color = condAccent,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(middleBarHeight)
-                    .clip(CircleShape)
-                    .clickable(onClick = onProfClick)
-                    .drawBehind {
-                        val radius = size.minDimension / 2f
-                        drawCircle(color = AppColors.Card, radius = radius)
-                        drawCircle(
-                            color = AppColors.Gold,
-                            radius = radius - 1.dp.toPx(),
-                            style = Stroke(width = 2.dp.toPx())
-                        )
-                    }
-                    .padding(6.dp)
-            ) {
-                Text(
-                    text = CharacterRules.formatModifier(companion.proficiency),
-                    color = AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = strings.proficiencyShortUpper,
-                    color = AppColors.Gold,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Spacer(Modifier.weight(0.5f))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1f)
+                        .clip(CircleShape)
+                        .clickable(onClick = onProfClick)
+                        .drawBehind { drawCircleTile(AppColors.Card, AppColors.Gold) }
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = CharacterRules.formatModifier(companion.proficiency),
+                        color = AppColors.Text,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = strings.proficiencyBonusTwoLines,
+                        color = AppColors.Gold,
+                        fontSize = labelFontSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        lineHeight = labelLineHeight,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+                Spacer(Modifier.weight(0.5f))
             }
         }
     }

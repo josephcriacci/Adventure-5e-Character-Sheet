@@ -347,7 +347,7 @@ private fun CompanionDetailBody(
         )
     }
 
-    val savesBlock: @Composable () -> Unit = {
+    val savesBlock: @Composable (Modifier) -> Unit = { modifier ->
         SavingThrowsSection(
             sheet = companionAsSheet,
             isEditing = isEditingSaves,
@@ -363,7 +363,8 @@ private fun CompanionDetailBody(
             },
             onUpdateTemp = { key, checked ->
                 tempSaves = tempSaves.toMutableMap().apply { put(key, checked) }
-            }
+            },
+            modifier = modifier
         )
     }
 
@@ -380,41 +381,50 @@ private fun CompanionDetailBody(
         }
     }
 
+    val combatBlock: @Composable (Boolean, Boolean) -> Unit = { compact, fillHeight ->
+        CompanionCombatSection(
+            companion = companion,
+            companionAsSheet = companionAsSheet,
+            distanceUnit = distanceUnit,
+            isCompact = compact,
+            movementMode = movementMode,
+            onHpClick = { showHpModal = true },
+            onAcClick = { showTempAcDialog = true },
+            onInitClick = { showEditInitDialog = true },
+            onSpeedClick = { movementMode = (movementMode + 1) % 3 },
+            onConditionsClick = { showConditionsDialog = true },
+            onProfClick = { showEditProfDialog = true },
+            fillHeight = fillHeight
+        )
+    }
+
+    val skillsBlock: @Composable (Boolean, Boolean) -> Unit = { twoColumns, fillHeight ->
+        SkillsSection(
+            sheet = companionAsSheet,
+            twoColumns = twoColumns,
+            isEditing = isEditingSkills,
+            tempSkills = tempSkills,
+            onToggleEdit = ::toggleSkillsEdit,
+            onCycleSkill = { skillIdx, nextLevel ->
+                tempSkills = tempSkills.toMutableMap().apply { put(skillIdx, nextLevel) }
+            },
+            fillHeight = fillHeight
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isPhone = maxWidth < 720.dp
+        val isWideThreeColumn = maxWidth >= 1280.dp
 
         if (isPhone) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                CompanionCombatSection(
-                    companion = companion,
-                    companionAsSheet = companionAsSheet,
-                    distanceUnit = distanceUnit,
-                    isCompact = true,
-                    movementMode = movementMode,
-                    onHpClick = { showHpModal = true },
-                    onAcClick = { showTempAcDialog = true },
-                    onInitClick = { showEditInitDialog = true },
-                    onSpeedClick = { movementMode = (movementMode + 1) % 3 },
-                    onConditionsClick = { showConditionsDialog = true },
-                    onProfClick = { showEditProfDialog = true }
-                )
-
+                combatBlock(true, false)
                 abilitiesBlock()
-                savesBlock()
-
-                SkillsSection(
-                    sheet = companionAsSheet,
-                    twoColumns = false,
-                    isEditing = isEditingSkills,
-                    tempSkills = tempSkills,
-                    onToggleEdit = ::toggleSkillsEdit,
-                    onCycleSkill = { skillIdx, nextLevel ->
-                        tempSkills = tempSkills.toMutableMap().apply { put(skillIdx, nextLevel) }
-                    }
-                )
+                savesBlock(Modifier)
+                skillsBlock(false, false)
 
                 CompanionFeaturesSection(
                     companion = companion,
@@ -428,7 +438,9 @@ private fun CompanionDetailBody(
                     onUpdateCompanion = onUpdateCompanion
                 )
             }
-        } else {
+        } else if (isWideThreeColumn) {
+            val combatColWidth = (maxWidth * 0.24f).coerceIn(316.dp, 356.dp)
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -436,43 +448,93 @@ private fun CompanionDetailBody(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                 ) {
-                    Box(modifier = Modifier.weight(0.34f)) {
-                        CompanionCombatSection(
-                            companion = companion,
-                            companionAsSheet = companionAsSheet,
-                            distanceUnit = distanceUnit,
-                            isCompact = false,
-                            movementMode = movementMode,
-                            onHpClick = { showHpModal = true },
-                            onAcClick = { showTempAcDialog = true },
-                            onInitClick = { showEditInitDialog = true },
-                            onSpeedClick = { movementMode = (movementMode + 1) % 3 },
-                            onConditionsClick = { showConditionsDialog = true },
-                            onProfClick = { showEditProfDialog = true }
-                        )
+                    Box(
+                        modifier = Modifier
+                            .width(combatColWidth)
+                            .fillMaxHeight()
+                    ) {
+                        combatBlock(false, true)
                     }
 
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(0.66f)
+                        modifier = Modifier
+                            .weight(0.46f)
+                            .fillMaxHeight()
                     ) {
                         abilitiesBlock()
-                        savesBlock()
+                        savesBlock(Modifier.weight(1f))
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(0.54f)
+                            .fillMaxHeight()
+                    ) {
+                        skillsBlock(true, true)
                     }
                 }
 
-                SkillsSection(
-                    sheet = companionAsSheet,
-                    twoColumns = true,
-                    isEditing = isEditingSkills,
-                    tempSkills = tempSkills,
-                    onToggleEdit = ::toggleSkillsEdit,
-                    onCycleSkill = { skillIdx, nextLevel ->
-                        tempSkills = tempSkills.toMutableMap().apply { put(skillIdx, nextLevel) }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CompanionFeaturesSection(
+                            companion = companion,
+                            onUpdateCompanion = onUpdateCompanion
+                        )
                     }
-                )
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        CompanionEquipmentSection(
+                            companion = companion,
+                            distanceUnit = distanceUnit,
+                            weightUnit = weightUnit,
+                            onUpdateCompanion = onUpdateCompanion
+                        )
+                    }
+                }
+            }
+        } else {
+            val combatColWidth = (maxWidth * 0.38f).coerceIn(308.dp, 356.dp)
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(combatColWidth)
+                            .fillMaxHeight()
+                    ) {
+                        combatBlock(false, true)
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        abilitiesBlock()
+                        savesBlock(Modifier.weight(1f))
+                    }
+                }
+
+                skillsBlock(true, false)
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),

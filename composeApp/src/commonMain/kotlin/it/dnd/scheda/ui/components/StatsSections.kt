@@ -251,13 +251,15 @@ fun SavingThrowsSection(
     isEditing: Boolean,
     tempSavingThrows: Map<String, Boolean>,
     onToggleEdit: () -> Unit,
-    onUpdateTemp: (String, Boolean) -> Unit
+    onUpdateTemp: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
     SectionCard(
         title = strings.savingThrowsTitle,
         icon = "⬡",
         accent = AppColors.Gold,
+        modifier = modifier,
         actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
         onAction = onToggleEdit
@@ -326,13 +328,19 @@ fun SkillsSection(
     isEditing: Boolean,
     tempSkills: Map<Int, Int>,
     onToggleEdit: () -> Unit,
-    onCycleSkill: (Int, Int) -> Unit
+    onCycleSkill: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false
 ) {
     val strings = LocalStrings.current
+    val skillRowHeight = if (fillHeight) 46.dp else 40.dp
+    val groupSpacing = if (fillHeight) 10.dp else 0.dp
+
     SectionCard(
         title = strings.skillsTitle,
         icon = "☷",
         accent = AppColors.Teal,
+        modifier = if (fillHeight) modifier.fillMaxHeight() else modifier,
         actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Gold else AppColors.Teal,
         onAction = onToggleEdit
@@ -349,30 +357,42 @@ fun SkillsSection(
 
         if (twoColumns) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(groupSpacing),
+                    modifier = Modifier.weight(1f)
+                ) {
                     listOf(0, 1, 3).forEach { abilityIdx ->
-                        SkillAbilityGroup(
-                            sheet = sheet,
-                            abilityIdx = abilityIdx,
-                            isEditing = isEditing,
-                            tempSkills = tempSkills,
-                            onCycleSkill = onCycleSkill
-                        )
+                        Column {
+                            SkillAbilityGroup(
+                                sheet = sheet,
+                                abilityIdx = abilityIdx,
+                                isEditing = isEditing,
+                                tempSkills = tempSkills,
+                                onCycleSkill = onCycleSkill,
+                                rowHeight = skillRowHeight
+                            )
+                        }
                     }
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(groupSpacing),
+                    modifier = Modifier.weight(1f)
+                ) {
                     listOf(4, 5).forEach { abilityIdx ->
-                        SkillAbilityGroup(
-                            sheet = sheet,
-                            abilityIdx = abilityIdx,
-                            isEditing = isEditing,
-                            tempSkills = tempSkills,
-                            onCycleSkill = onCycleSkill
-                        )
+                        Column {
+                            SkillAbilityGroup(
+                                sheet = sheet,
+                                abilityIdx = abilityIdx,
+                                isEditing = isEditing,
+                                tempSkills = tempSkills,
+                                onCycleSkill = onCycleSkill,
+                                rowHeight = skillRowHeight
+                            )
+                        }
                     }
                 }
             }
@@ -383,7 +403,8 @@ fun SkillsSection(
                     abilityIdx = abilityIdx,
                     isEditing = isEditing,
                     tempSkills = tempSkills,
-                    onCycleSkill = onCycleSkill
+                    onCycleSkill = onCycleSkill,
+                    rowHeight = skillRowHeight
                 )
             }
         }
@@ -396,7 +417,8 @@ private fun SkillAbilityGroup(
     abilityIdx: Int,
     isEditing: Boolean,
     tempSkills: Map<Int, Int>,
-    onCycleSkill: (Int, Int) -> Unit
+    onCycleSkill: (Int, Int) -> Unit,
+    rowHeight: androidx.compose.ui.unit.Dp = 40.dp
 ) {
     val strings = LocalStrings.current
     val abilityKey = DnDConstants.ABILITY_KEYS[abilityIdx]
@@ -437,7 +459,7 @@ private fun SkillAbilityGroup(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(rowHeight)
                 .clickable(enabled = isEditing) {
                     onCycleSkill(skillIdx, (level + 1) % 4)
                 }
@@ -466,6 +488,8 @@ private fun SkillAbilityGroup(
                 text = strings.skillName(skillIdx),
                 color = if (level > 0) AppColors.Teal else AppColors.Text,
                 fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
 

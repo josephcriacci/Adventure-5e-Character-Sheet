@@ -36,17 +36,18 @@ internal fun CombatStatsSection(
     onSpeedClick: () -> Unit,
     onConditionsClick: () -> Unit,
     onProfClick: () -> Unit,
-    onInspirationClick: () -> Unit
+    onInspirationClick: () -> Unit,
+    fillHeight: Boolean = false
 ) {
     val strings = LocalStrings.current
     val containerModifier = if (isCompact) {
         Modifier.widthIn(max = 360.dp).fillMaxWidth()
     } else {
-        Modifier.widthIn(max = 490.dp).fillMaxWidth()
+        Modifier.widthIn(max = 356.dp).fillMaxWidth()
     }
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
-    val middleBarHeight = if (isCompact) 76.dp else 84.dp
+    val middleBarHeight = if (isCompact) 76.dp else 92.dp
 
     val baseAc = CharacterRules.armorClassBase(sheet)
     val tempAcBonus = sheet.tempAcBonus
@@ -61,8 +62,8 @@ internal fun CombatStatsSection(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth()
+        verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),
+        modifier = if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     ) {
         // RIGA 1: Punti Ferita (Cuore) + Classe Armatura (Scudo)
         Row(

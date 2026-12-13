@@ -61,111 +61,136 @@ fun CharacterTabContent(
     val maxShortRests = sheet.totalLevel.coerceAtLeast(1)
     val shortRestsRemaining = (maxShortRests - sheet.shortRestsUsed.coerceIn(0, maxShortRests)).coerceAtLeast(0)
 
+    val combatBlock: @Composable (Boolean, Boolean) -> Unit = { compact, fillHeight ->
+        CombatStatsSection(
+            sheet = sheet,
+            distanceUnit = distanceUnit,
+            isCompact = compact,
+            movementMode = movementMode,
+            onHpClick = { showHpModal = true },
+            onAcClick = { showTempAcDialog = true },
+            onInitClick = { showEditInitDialog = true },
+            onSpeedClick = { movementMode = (movementMode + 1) % 3 },
+            onConditionsClick = { showConditionsDialog = true },
+            onProfClick = { showEditProfDialog = true },
+            onInspirationClick = {
+                onUpdateSheet(sheet.copy(inspiration = !sheet.inspiration))
+            },
+            fillHeight = fillHeight
+        )
+    }
+
+    val abilitiesBlock: @Composable () -> Unit = {
+        AbilitiesSection(
+            sheet = sheet,
+            isEditing = isEditingStats,
+            tempStats = tempStats,
+            onToggleEdit = {
+                if (!isEditingStats) {
+                    tempStats = sheet.stats
+                    isEditingStats = true
+                } else {
+                    val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
+                    onUpdateSheet(sheet.copy(stats = sanitized))
+                    isEditingStats = false
+                }
+            },
+            onUpdateStat = { key, newValue ->
+                tempStats = tempStats.toMutableMap().apply {
+                    put(key, newValue.coerceIn(1, 50))
+                }
+            }
+        )
+    }
+
+    val savesBlock: @Composable (Modifier) -> Unit = { modifier ->
+        SavingThrowsSection(
+            sheet = sheet,
+            isEditing = isEditingSavingThrows,
+            tempSavingThrows = tempSavingThrows,
+            onToggleEdit = {
+                if (!isEditingSavingThrows) {
+                    tempSavingThrows = sheet.saves
+                    isEditingSavingThrows = true
+                } else {
+                    onUpdateSheet(sheet.copy(saves = tempSavingThrows))
+                    isEditingSavingThrows = false
+                }
+            },
+            onUpdateTemp = { key, checked ->
+                tempSavingThrows = tempSavingThrows.toMutableMap().apply { put(key, checked) }
+            },
+            modifier = modifier
+        )
+    }
+
+    val skillsBlock: @Composable (Boolean, Boolean) -> Unit = { twoColumns, fillHeight ->
+        SkillsSection(
+            sheet = sheet,
+            twoColumns = twoColumns,
+            isEditing = isEditingSkills,
+            tempSkills = tempSkills,
+            onToggleEdit = {
+                if (!isEditingSkills) {
+                    tempSkills = DnDConstants.SKILL_NAMES.indices.associateWith { idx ->
+                        CharacterRules.skillProficiencyLevel(sheet, idx)
+                    }
+                    isEditingSkills = true
+                } else {
+                    val savedMap = tempSkills.mapKeys { it.key.toString() }
+                    onUpdateSheet(sheet.copy(skills = savedMap))
+                    isEditingSkills = false
+                }
+            },
+            onCycleSkill = { skillIdx, nextLevel ->
+                tempSkills = tempSkills.toMutableMap().apply { put(skillIdx, nextLevel) }
+            },
+            fillHeight = fillHeight
+        )
+    }
+
+    val proficienciesBlock: @Composable (Boolean) -> Unit = { twoColumns ->
+        ProficienciesAndLanguagesSection(
+            sheet = sheet,
+            twoColumns = twoColumns,
+            onUpdateSheet = onUpdateSheet
+        )
+    }
+
+    val restsBlock: @Composable (Boolean) -> Unit = { horizontalButtons ->
+        RestsSection(
+            sheet = sheet,
+            horizontalButtons = horizontalButtons,
+            onShortRest = {
+                if (shortRestsRemaining > 0) {
+                    showShortRestDialog = true
+                } else {
+                    showNoShortRestsDialog = true
+                }
+            },
+            onLongRest = { showLongRestConfirmDialog = true }
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isPhone = maxWidth < 720.dp
+        val isWideThreeColumn = maxWidth >= 1280.dp
 
         if (isPhone) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                CombatStatsSection(
-                    sheet = sheet,
-                    distanceUnit = distanceUnit,
-                    isCompact = true,
-                    movementMode = movementMode,
-                    onHpClick = { showHpModal = true },
-                    onAcClick = { showTempAcDialog = true },
-                    onInitClick = { showEditInitDialog = true },
-                    onSpeedClick = { movementMode = (movementMode + 1) % 3 },
-                    onConditionsClick = { showConditionsDialog = true },
-                    onProfClick = { showEditProfDialog = true },
-                    onInspirationClick = {
-                        onUpdateSheet(sheet.copy(inspiration = !sheet.inspiration))
-                    }
-                )
-
-                AbilitiesSection(
-                    sheet = sheet,
-                    isEditing = isEditingStats,
-                    tempStats = tempStats,
-                    onToggleEdit = {
-                        if (!isEditingStats) {
-                            tempStats = sheet.stats
-                            isEditingStats = true
-                        } else {
-                            val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
-                            onUpdateSheet(sheet.copy(stats = sanitized))
-                            isEditingStats = false
-                        }
-                    },
-                    onUpdateStat = { key, newValue ->
-                        tempStats = tempStats.toMutableMap().apply {
-                            put(key, newValue.coerceIn(1, 50))
-                        }
-                    }
-                )
-
-                SavingThrowsSection(
-                    sheet = sheet,
-                    isEditing = isEditingSavingThrows,
-                    tempSavingThrows = tempSavingThrows,
-                    onToggleEdit = {
-                        if (!isEditingSavingThrows) {
-                            tempSavingThrows = sheet.saves
-                            isEditingSavingThrows = true
-                        } else {
-                            onUpdateSheet(sheet.copy(saves = tempSavingThrows))
-                            isEditingSavingThrows = false
-                        }
-                    },
-                    onUpdateTemp = { key, checked ->
-                        tempSavingThrows = tempSavingThrows.toMutableMap().apply { put(key, checked) }
-                    }
-                )
-
-                SkillsSection(
-                    sheet = sheet,
-                    twoColumns = false,
-                    isEditing = isEditingSkills,
-                    tempSkills = tempSkills,
-                    onToggleEdit = {
-                        if (!isEditingSkills) {
-                            tempSkills = DnDConstants.SKILL_NAMES.indices.associateWith { idx ->
-                                CharacterRules.skillProficiencyLevel(sheet, idx)
-                            }
-                            isEditingSkills = true
-                        } else {
-                            val savedMap = tempSkills.mapKeys { it.key.toString() }
-                            onUpdateSheet(sheet.copy(skills = savedMap))
-                            isEditingSkills = false
-                        }
-                    },
-                    onCycleSkill = { skillIdx, nextLevel ->
-                        tempSkills = tempSkills.toMutableMap().apply { put(skillIdx, nextLevel) }
-                    }
-                )
-
-                ProficienciesAndLanguagesSection(
-                    sheet = sheet,
-                    twoColumns = false,
-                    onUpdateSheet = onUpdateSheet
-                )
-
-                RestsSection(
-                    sheet = sheet,
-                    horizontalButtons = false,
-                    onShortRest = {
-                        if (shortRestsRemaining > 0) {
-                            showShortRestDialog = true
-                        } else {
-                            showNoShortRestsDialog = true
-                        }
-                    },
-                    onLongRest = { showLongRestConfirmDialog = true }
-                )
+                combatBlock(true, false)
+                abilitiesBlock()
+                savesBlock(Modifier)
+                skillsBlock(false, false)
+                proficienciesBlock(false)
+                restsBlock(false)
             }
-        } else {
+        } else if (isWideThreeColumn) {
+            val combatColWidth = (maxWidth * 0.24f).coerceIn(316.dp, 356.dp)
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -173,92 +198,36 @@ fun CharacterTabContent(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                 ) {
-                    Box(modifier = Modifier.weight(0.34f)) {
-                        CombatStatsSection(
-                            sheet = sheet,
-                            distanceUnit = distanceUnit,
-                            isCompact = false,
-                            movementMode = movementMode,
-                            onHpClick = { showHpModal = true },
-                            onAcClick = { showTempAcDialog = true },
-                            onInitClick = { showEditInitDialog = true },
-                            onSpeedClick = { movementMode = (movementMode + 1) % 3 },
-                            onConditionsClick = { showConditionsDialog = true },
-                            onProfClick = { showEditProfDialog = true },
-                            onInspirationClick = {
-                                onUpdateSheet(sheet.copy(inspiration = !sheet.inspiration))
-                            }
-                        )
+                    Box(
+                        modifier = Modifier
+                            .width(combatColWidth)
+                            .fillMaxHeight()
+                    ) {
+                        combatBlock(false, true)
                     }
 
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(0.66f)
+                        modifier = Modifier
+                            .weight(0.46f)
+                            .fillMaxHeight()
                     ) {
-                        AbilitiesSection(
-                            sheet = sheet,
-                            isEditing = isEditingStats,
-                            tempStats = tempStats,
-                            onToggleEdit = {
-                                if (!isEditingStats) {
-                                    tempStats = sheet.stats
-                                    isEditingStats = true
-                                } else {
-                                    val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
-                                    onUpdateSheet(sheet.copy(stats = sanitized))
-                                    isEditingStats = false
-                                }
-                            },
-                            onUpdateStat = { key, newValue ->
-                                tempStats = tempStats.toMutableMap().apply {
-                                    put(key, newValue.coerceIn(1, 50))
-                                }
-                            }
-                        )
+                        abilitiesBlock()
+                        savesBlock(Modifier.weight(1f))
+                    }
 
-                        SavingThrowsSection(
-                            sheet = sheet,
-                            isEditing = isEditingSavingThrows,
-                            tempSavingThrows = tempSavingThrows,
-                            onToggleEdit = {
-                                if (!isEditingSavingThrows) {
-                                    tempSavingThrows = sheet.saves
-                                    isEditingSavingThrows = true
-                                } else {
-                                    onUpdateSheet(sheet.copy(saves = tempSavingThrows))
-                                    isEditingSavingThrows = false
-                                }
-                            },
-                            onUpdateTemp = { key, checked ->
-                                tempSavingThrows = tempSavingThrows.toMutableMap().apply { put(key, checked) }
-                            }
-                        )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.54f)
+                            .fillMaxHeight()
+                    ) {
+                        skillsBlock(true, true)
                     }
                 }
-
-                SkillsSection(
-                    sheet = sheet,
-                    twoColumns = true,
-                    isEditing = isEditingSkills,
-                    tempSkills = tempSkills,
-                    onToggleEdit = {
-                        if (!isEditingSkills) {
-                            tempSkills = DnDConstants.SKILL_NAMES.indices.associateWith { idx ->
-                                CharacterRules.skillProficiencyLevel(sheet, idx)
-                            }
-                            isEditingSkills = true
-                        } else {
-                            val savedMap = tempSkills.mapKeys { it.key.toString() }
-                            onUpdateSheet(sheet.copy(skills = savedMap))
-                            isEditingSkills = false
-                        }
-                    },
-                    onCycleSkill = { skillIdx, nextLevel ->
-                        tempSkills = tempSkills.toMutableMap().apply { put(skillIdx, nextLevel) }
-                    }
-                )
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -266,26 +235,60 @@ fun CharacterTabContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        ProficienciesAndLanguagesSection(
-                            sheet = sheet,
-                            twoColumns = false,
-                            onUpdateSheet = onUpdateSheet
-                        )
+                        proficienciesBlock(false)
                     }
 
                     Box(modifier = Modifier.weight(1f)) {
-                        RestsSection(
-                            sheet = sheet,
-                            horizontalButtons = true,
-                            onShortRest = {
-                                if (shortRestsRemaining > 0) {
-                                    showShortRestDialog = true
-                                } else {
-                                    showNoShortRestsDialog = true
-                                }
-                            },
-                            onLongRest = { showLongRestConfirmDialog = true }
-                        )
+                        restsBlock(true)
+                    }
+                }
+            }
+        } else {
+            val combatColWidth = (maxWidth * 0.38f).coerceIn(308.dp, 356.dp)
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(combatColWidth)
+                            .fillMaxHeight()
+                    ) {
+                        combatBlock(false, true)
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        abilitiesBlock()
+                        savesBlock(Modifier.weight(1f))
+                    }
+                }
+
+                skillsBlock(true, false)
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        proficienciesBlock(false)
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        restsBlock(true)
                     }
                 }
             }
