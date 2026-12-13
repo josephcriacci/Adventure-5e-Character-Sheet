@@ -211,6 +211,7 @@ object CharacterRules {
             "none" -> 0
             "level" -> totalLvl
             "half_level" -> totalLvl / 2
+            "half_level_up" -> (totalLvl + 1) / 2
             else -> modifier(sheet.stats[feature.useScaling] ?: 10)
         }
         return maxOf(1, base + bonus)

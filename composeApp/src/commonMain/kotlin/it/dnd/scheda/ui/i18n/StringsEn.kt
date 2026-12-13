@@ -145,6 +145,7 @@ object StringsEn : AppStrings {
         "cha" -> "+ Charisma modifier"
         "level" -> "+ Character level"
         "half_level" -> "+ Half character level (rounded down)"
+        "half_level_up" -> "+ Half character level (rounded up)"
         else -> key
     }
 

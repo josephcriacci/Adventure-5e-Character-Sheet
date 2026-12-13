@@ -47,7 +47,7 @@ object DnDConstants {
     val FEATURE_CATEGORIES = listOf("Class Feature", "Racial Trait", "Misc")
 
     val FEATURE_USE_SCALING_KEYS = listOf(
-        "none", "str", "dex", "con", "int", "wis", "cha", "level", "half_level"
+        "none", "str", "dex", "con", "int", "wis", "cha", "level", "half_level", "half_level_up"
     )
 
     val COIN_KEYS = listOf("bronze", "silver", "electrum", "gold", "platinum")

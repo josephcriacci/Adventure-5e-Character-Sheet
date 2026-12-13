@@ -140,6 +140,7 @@ object StringsIt : AppStrings {
         "cha" -> "+ Modificatore Carisma"
         "level" -> "+ Livello personaggio"
         "half_level" -> "+ Metà livello personaggio (arrotondato per difetto)"
+        "half_level_up" -> "+ Metà livello personaggio (arrotondato per eccesso)"
         else -> key
     }
 
