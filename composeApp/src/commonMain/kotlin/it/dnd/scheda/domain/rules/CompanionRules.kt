@@ -11,7 +11,7 @@ object CompanionRules {
     fun armorClassBase(companion: CompanionSheet): Int {
         val asSheet = companion.toCharacterSheet()
         var armorBase = companion.baseAc
-        val dexMod = CharacterRules.modifier(companion.stats["dex"] ?: 10)
+        val dexMod = CharacterRules.abilityModifier(asSheet, "dex")
         var dexCap = -1
         var shieldBonus = 0
         var armorExtraBonus = 0

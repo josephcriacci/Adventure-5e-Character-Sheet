@@ -435,6 +435,11 @@ object StringsEn : AppStrings {
     override val resetZeroButton = "Reset (0)"
     override val tempAcNoteLabelFull = "Note (optional, e.g. Shield of Faith)"
     override val tempAcNoteLabelSimple = "Note (optional)"
+    override fun tempAbilityDialogTitle(abilityName: String) = "Temporary $abilityName Modifier"
+    override fun tempAbilitySummary(base: Int, total: Int, formattedMod: String) =
+        "Base: $base  ·  Total: $total ($formattedMod)"
+    override fun baseStatShort(base: Int) = "Base $base"
+    override val tempAbilityNoteLabel = "Note (optional, e.g. Belt of Giant Strength)"
     override val conditionsDialogTitle = "Conditions"
     override fun conditionsCharacterHeader(count: Int) = "Select active conditions on the character ($count):"
     override val conditionActiveSubtitle = "Active condition"

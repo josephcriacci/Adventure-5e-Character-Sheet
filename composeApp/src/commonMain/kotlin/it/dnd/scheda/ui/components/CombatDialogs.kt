@@ -285,6 +285,133 @@ fun TempAcDialog(
 }
 
 @Composable
+fun TempAbilityDialog(
+    abilityName: String,
+    baseScore: Int,
+    currentBonus: Int,
+    currentNote: String,
+    onDismiss: () -> Unit,
+    onSave: (Int, String) -> Unit
+) {
+    val strings = LocalStrings.current
+    val minBonus = maxOf(-30, 1 - baseScore)
+    val maxBonus = minOf(30, 50 - baseScore)
+    var bonus by remember { mutableIntStateOf(currentBonus.coerceIn(minBonus, maxBonus)) }
+    var note by remember { mutableStateOf(currentNote) }
+
+    val effectiveScore = (baseScore + bonus).coerceIn(1, 50)
+    val effectiveMod = CharacterRules.modifier(effectiveScore)
+
+    FormDialog(
+        title = strings.tempAbilityDialogTitle(abilityName),
+        onDismiss = onDismiss,
+        onSave = { onSave(bonus.coerceIn(minBonus, maxBonus), note.trim()) }
+    ) {
+        Text(
+            text = strings.tempAbilitySummary(baseScore, effectiveScore, CharacterRules.formatModifier(effectiveMod)),
+            color = AppColors.Text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppColors.CardLight, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = strings.tempAcModifierLabel,
+                color = AppColors.Text,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+            StepIconButton("−", AppColors.Muted, size = 38.dp, onClick = {
+                if (bonus > minBonus) bonus--
+            })
+            Text(
+                text = CharacterRules.formatModifier(bonus),
+                color = when {
+                    bonus > 0 -> AppColors.Teal
+                    bonus < 0 -> AppColors.RedAccent
+                    else -> AppColors.Text
+                },
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(52.dp)
+            )
+            StepIconButton("+", AppColors.Gold, size = 38.dp, onClick = {
+                if (bonus < maxBonus) bonus++
+            })
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Text(
+            text = strings.quickEffectsUpper,
+            color = AppColors.Gold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+        ) {
+            SmallActionButton(
+                label = "−4",
+                color = AppColors.RedAccent,
+                onClick = { bonus = (bonus - 4).coerceIn(minBonus, maxBonus) },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+            SmallActionButton(
+                label = "−2",
+                color = AppColors.RedAccent,
+                onClick = { bonus = (bonus - 2).coerceIn(minBonus, maxBonus) },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+            SmallActionButton(
+                label = "+2",
+                color = AppColors.Teal,
+                onClick = { bonus = (bonus + 2).coerceIn(minBonus, maxBonus) },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+            SmallActionButton(
+                label = "+4",
+                color = AppColors.Teal,
+                onClick = { bonus = (bonus + 4).coerceIn(minBonus, maxBonus) },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+        }
+
+        SmallActionButton(
+            label = strings.resetZeroButton,
+            color = AppColors.Muted,
+            onClick = {
+                bonus = 0
+                note = ""
+            },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            height = 38.dp
+        )
+
+        AppTextField(
+            label = strings.tempAbilityNoteLabel,
+            value = note,
+            onValueChange = { note = it }
+        )
+    }
+}
+
+@Composable
 fun ConditionsSelectionDialog(
     activeConditions: List<String>,
     title: String? = null,

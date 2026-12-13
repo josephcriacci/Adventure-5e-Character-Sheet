@@ -225,7 +225,7 @@ object PdfSheetFieldMapper {
             Triple("cha", "CHA", "CHamod")
         )
         statFields.forEach { (key, scoreField, modField) ->
-            val score = sheet.stats[key] ?: 10
+            val score = CharacterRules.effectiveAbilityScore(sheet, key)
             setText(scoreField, score.toString())
             setText(modField, formatMod(abilityMod(score)))
         }
@@ -372,7 +372,7 @@ object PdfSheetFieldMapper {
                 }
 
                 val statEntries = DnDConstants.ABILITY_KEYS.map { key ->
-                    val score = comp.stats[key] ?: 10
+                    val score = CharacterRules.effectiveAbilityScore(compSheet, key)
                     "${strings.abilityShort(key)} $score (${formatMod(abilityMod(score))})"
                 }
                 val statsLine1 = statEntries.take(3).joinToString(" | ")
@@ -438,14 +438,14 @@ object PdfSheetFieldMapper {
             setText(
                 "SpellSaveDC  2",
                 distinctAbilities.joinToString(" / ") { abil ->
-                    val mod = abilityMod(sheet.stats[abil] ?: 10)
+                    val mod = CharacterRules.abilityModifier(sheet, abil)
                     (8 + sheet.proficiency + mod).toString()
                 }
             )
             setText(
                 "SpellAtkBonus 2",
                 distinctAbilities.joinToString(" / ") { abil ->
-                    val mod = abilityMod(sheet.stats[abil] ?: 10)
+                    val mod = CharacterRules.abilityModifier(sheet, abil)
                     formatMod(sheet.proficiency + mod)
                 }
             )

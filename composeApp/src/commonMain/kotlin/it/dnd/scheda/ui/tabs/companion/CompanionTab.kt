@@ -20,6 +20,7 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.WeightUnit
+import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
@@ -36,6 +37,7 @@ import it.dnd.scheda.ui.components.SavingThrowsSection
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SkillsSection
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.components.TempAbilityDialog
 import it.dnd.scheda.ui.components.TempAcDialog
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
@@ -268,6 +270,7 @@ private fun CompanionDetailBody(
     val strings = LocalStrings.current
     var showHpModal by remember(companion.id) { mutableStateOf(false) }
     var showTempAcDialog by remember(companion.id) { mutableStateOf(false) }
+    var tempAbilityKey by remember(companion.id) { mutableStateOf<String?>(null) }
     var showConditionsDialog by remember(companion.id) { mutableStateOf(false) }
     var showEditInitDialog by remember(companion.id) { mutableStateOf(false) }
     var showEditProfDialog by remember(companion.id) { mutableStateOf(false) }
@@ -353,7 +356,8 @@ private fun CompanionDetailBody(
             },
             onUpdateStat = { key, value ->
                 tempStats = tempStats.toMutableMap().apply { put(key, value.coerceIn(1, 50)) }
-            }
+            },
+            onAbilityClick = { key -> tempAbilityKey = key }
         )
     }
 
@@ -615,6 +619,31 @@ private fun CompanionDetailBody(
                     )
                 )
                 showTempAcDialog = false
+            }
+        )
+    }
+
+    tempAbilityKey?.let { key ->
+        TempAbilityDialog(
+            abilityName = strings.abilityName(key),
+            baseScore = CharacterRules.baseAbilityScore(companionAsSheet, key),
+            currentBonus = CharacterRules.tempAbilityBonus(companionAsSheet, key),
+            currentNote = companion.tempStatNotes[key].orEmpty(),
+            onDismiss = { tempAbilityKey = null },
+            onSave = { bonus, note ->
+                val nextBonuses = companion.tempStatBonuses.toMutableMap().apply {
+                    if (bonus == 0) remove(key) else put(key, bonus)
+                }
+                val nextNotes = companion.tempStatNotes.toMutableMap().apply {
+                    if (bonus == 0 || note.isBlank()) remove(key) else put(key, note)
+                }
+                onUpdateCompanion(
+                    companion.copy(
+                        tempStatBonuses = nextBonuses,
+                        tempStatNotes = nextNotes
+                    )
+                )
+                tempAbilityKey = null
             }
         )
     }

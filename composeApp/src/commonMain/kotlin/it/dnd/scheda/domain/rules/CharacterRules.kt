@@ -17,6 +17,18 @@ object CharacterRules {
 
     fun formatModifier(value: Int): String = if (value >= 0) "+$value" else value.toString()
 
+    fun baseAbilityScore(sheet: CharacterSheet, key: String): Int =
+        (sheet.stats[key] ?: 10).coerceAtLeast(1)
+
+    fun tempAbilityBonus(sheet: CharacterSheet, key: String): Int =
+        sheet.tempStatBonuses[key] ?: 0
+
+    fun effectiveAbilityScore(sheet: CharacterSheet, key: String): Int =
+        (baseAbilityScore(sheet, key) + tempAbilityBonus(sheet, key)).coerceAtLeast(1)
+
+    fun abilityModifier(sheet: CharacterSheet, key: String): Int =
+        modifier(effectiveAbilityScore(sheet, key))
+
     fun abilityName(key: String, strings: AppStrings = StringsEn): String = strings.abilityName(key)
 
     fun abilityKeyFromName(name: String): String {
@@ -35,7 +47,7 @@ object CharacterRules {
 
     fun abilityModifierByName(sheet: CharacterSheet, name: String): Int {
         val key = abilityKeyFromName(name)
-        return modifier(sheet.stats[key] ?: 10)
+        return abilityModifier(sheet, key)
     }
 
     fun skillProficiencyLevel(sheet: CharacterSheet, index: Int): Int {
@@ -51,7 +63,7 @@ object CharacterRules {
 
     fun skillBonus(sheet: CharacterSheet, index: Int): Int {
         val abilityKey = DnDConstants.SKILL_ABILITIES[index]
-        val baseMod = modifier(sheet.stats[abilityKey] ?: 10)
+        val baseMod = abilityModifier(sheet, abilityKey)
         val level = skillProficiencyLevel(sheet, index)
         return baseMod + skillProficiencyBonus(level, sheet.proficiency)
     }
@@ -64,7 +76,7 @@ object CharacterRules {
     }
 
     fun savingThrowBonus(sheet: CharacterSheet, abilityKey: String): Int {
-        val baseMod = modifier(sheet.stats[abilityKey] ?: 10)
+        val baseMod = abilityModifier(sheet, abilityKey)
         val prof = if (sheet.saves[abilityKey] == true) sheet.proficiency else 0
         return baseMod + prof
     }
@@ -75,7 +87,7 @@ object CharacterRules {
     }
 
     fun initiativeTotal(sheet: CharacterSheet): Int {
-        return modifier(sheet.stats["dex"] ?: 10) + sheet.initiativeBonus
+        return abilityModifier(sheet, "dex") + sheet.initiativeBonus
     }
 
     fun defaultDexterityCap(category: String): Int = when (category) {
@@ -120,7 +132,7 @@ object CharacterRules {
 
     fun armorClassBase(sheet: CharacterSheet): Int {
         var armorBase = 10
-        val dexMod = modifier(sheet.stats["dex"] ?: 10)
+        val dexMod = abilityModifier(sheet, "dex")
         var dexCap = -1
         var shieldBonus = 0
         var armorExtraBonus = 0
@@ -174,7 +186,7 @@ object CharacterRules {
     }
 
     fun carryingCapacityPounds(sheet: CharacterSheet): Double {
-        val strScore = (sheet.stats["str"] ?: 10).coerceAtLeast(0)
+        val strScore = effectiveAbilityScore(sheet, "str")
         return strScore * 15.0 * sizeCarryMultiplier(sheet.size)
     }
 
@@ -212,7 +224,7 @@ object CharacterRules {
             "level" -> totalLvl
             "half_level" -> totalLvl / 2
             "half_level_up" -> (totalLvl + 1) / 2
-            else -> modifier(sheet.stats[feature.useScaling] ?: 10)
+            else -> abilityModifier(sheet, feature.useScaling)
         }
         return maxOf(1, base + bonus)
     }
@@ -356,7 +368,7 @@ object CharacterRules {
                 if (item.type == "Armor") {
                     if (item.category == "Special") {
                         val abilMod = abilityModifierByName(sheet, item.armorAbility)
-                        val dexMod = modifier(sheet.stats["dex"] ?: 10)
+                        val dexMod = abilityModifier(sheet, "dex")
                         val totalSpecialAc = 10 + abilMod + dexMod + item.armorClass
                         append(" · 10 + ").append(strings.abilityName(item.armorAbility))
                             .append(" + ").append(strings.abilityShort("dex"))
@@ -403,7 +415,7 @@ object CharacterRules {
 
     fun preparedSpellBaseLimit(sheet: CharacterSheet, caster: HitDieEntry): Int {
         val abilityKey = caster.castingAbility.ifBlank { "int" }
-        val abilityMod = modifier(sheet.stats[abilityKey] ?: 10)
+        val abilityMod = abilityModifier(sheet, abilityKey)
         val classLevel = caster.count.coerceAtLeast(1)
         val levelContribution = if (caster.isHalfCaster) classLevel / 2 else classLevel
         return maxOf(1, levelContribution + abilityMod)

@@ -42,7 +42,8 @@ fun AbilitiesSection(
     isEditing: Boolean,
     tempStats: Map<String, Int>,
     onToggleEdit: () -> Unit,
-    onUpdateStat: (String, Int) -> Unit
+    onUpdateStat: (String, Int) -> Unit,
+    onAbilityClick: (String) -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val focusManager = LocalFocusManager.current
@@ -68,15 +69,30 @@ fun AbilitiesSection(
                 for (col in 0 until 3) {
                     val idx = row * 3 + col
                     val key = DnDConstants.ABILITY_KEYS[idx]
-                    val score = if (isEditing) {
-                        tempStats[key] ?: (sheet.stats[key] ?: 10)
+                    val baseScore = if (isEditing) {
+                        tempStats[key] ?: CharacterRules.baseAbilityScore(sheet, key)
                     } else {
-                        sheet.stats[key] ?: 10
+                        CharacterRules.baseAbilityScore(sheet, key)
                     }
+                    val tempBonus = if (isEditing) 0 else CharacterRules.tempAbilityBonus(sheet, key)
+                    val hasTempMod = tempBonus != 0
+                    val score = if (isEditing) baseScore else CharacterRules.effectiveAbilityScore(sheet, key)
                     val mod = CharacterRules.modifier(score)
+                    val scoreColor = when {
+                        tempBonus > 0 -> AppColors.Green
+                        tempBonus < 0 -> AppColors.RedAccent
+                        else -> AppColors.Text
+                    }
+                    val modAccent = when {
+                        tempBonus > 0 -> AppColors.Green
+                        tempBonus < 0 -> AppColors.RedAccent
+                        else -> AppColors.Teal
+                    }
 
                     Box(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !isEditing) { onAbilityClick(key) }
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -169,14 +185,28 @@ fun AbilitiesSection(
                                             }
                                     )
                                 } else {
-                                    Text(
-                                        text = score.toString(),
-                                        color = AppColors.Text,
-                                        fontSize = 30.sp,
-                                        lineHeight = 32.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center
-                                    )
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = score.toString(),
+                                            color = scoreColor,
+                                            fontSize = if (hasTempMod) 26.sp else 30.sp,
+                                            lineHeight = if (hasTempMod) 28.sp else 32.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        if (hasTempMod) {
+                                            Text(
+                                                text = strings.baseStatShort(baseScore),
+                                                color = AppColors.Muted,
+                                                fontSize = 9.5.sp,
+                                                lineHeight = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -219,7 +249,7 @@ fun AbilitiesSection(
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = AppColors.Card,
-                                border = BorderStroke(1.5.dp, AppColors.Teal),
+                                border = BorderStroke(1.5.dp, modAccent),
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .widthIn(min = 58.dp)
@@ -231,7 +261,7 @@ fun AbilitiesSection(
                                 ) {
                                     Text(
                                         text = CharacterRules.formatModifier(mod),
-                                        color = AppColors.Teal,
+                                        color = modAccent,
                                         fontSize = 15.sp,
                                         lineHeight = 15.sp,
                                         fontWeight = FontWeight.Bold,
@@ -273,7 +303,7 @@ fun SavingThrowsSection(
             } else {
                 sheet.saves[key] == true
             }
-            val baseMod = CharacterRules.modifier(sheet.stats[key] ?: 10)
+            val baseMod = CharacterRules.abilityModifier(sheet, key)
             val bonus = baseMod + if (proficient) sheet.proficiency else 0
 
             Row(
@@ -443,7 +473,7 @@ private fun SkillAbilityGroup(
         } else {
             CharacterRules.skillProficiencyLevel(sheet, skillIdx)
         }
-        val baseMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
+        val baseMod = CharacterRules.abilityModifier(sheet, abilityKey)
         val profBonus = CharacterRules.skillProficiencyBonus(level, sheet.proficiency)
         val totalBonus = baseMod + profBonus
         val symbol = when (level) {

@@ -143,6 +143,10 @@ interface AppStrings {
     val resetZeroButton: String
     val tempAcNoteLabelFull: String
     val tempAcNoteLabelSimple: String
+    fun tempAbilityDialogTitle(abilityName: String): String
+    fun tempAbilitySummary(base: Int, total: Int, formattedMod: String): String
+    fun baseStatShort(base: Int): String
+    val tempAbilityNoteLabel: String
     val conditionsDialogTitle: String
     fun conditionsCharacterHeader(count: Int): String
     val conditionActiveSubtitle: String

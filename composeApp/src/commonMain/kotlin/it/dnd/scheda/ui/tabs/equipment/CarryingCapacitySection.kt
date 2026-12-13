@@ -33,7 +33,7 @@ internal fun CarryingCapacitySectionCard(
     val carriedLb = CharacterRules.totalEquipmentWeight(sheet).toDouble()
     val capacityLb = CharacterRules.carryingCapacityPounds(sheet)
     val pushDragLiftLb = CharacterRules.pushDragLiftPounds(sheet)
-    val strScore = (sheet.stats["str"] ?: 10).coerceAtLeast(0)
+    val strScore = CharacterRules.effectiveAbilityScore(sheet, "str")
     val sizeKey = sheet.size.ifBlank { "Medium" }
     val sizeLabel = strings.creatureSizeName(sizeKey)
     val sizeMultiplier = CharacterRules.sizeCarryMultiplier(sizeKey)

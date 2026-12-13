@@ -21,6 +21,7 @@ import it.dnd.scheda.ui.components.HpDamageOrHealDialog
 import it.dnd.scheda.ui.components.NumberInputDialog
 import it.dnd.scheda.ui.components.SavingThrowsSection
 import it.dnd.scheda.ui.components.SkillsSection
+import it.dnd.scheda.ui.components.TempAbilityDialog
 import it.dnd.scheda.ui.components.TempAcDialog
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
@@ -34,6 +35,7 @@ fun CharacterTabContent(
     val strings = LocalStrings.current
     var showHpModal by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
+    var tempAbilityKey by remember(sheet.id) { mutableStateOf<String?>(null) }
     var isEditingStats by remember { mutableStateOf(false) }
     var tempStats by remember(sheet.id) { mutableStateOf(sheet.stats) }
     var movementMode by remember { mutableIntStateOf(0) } // 0 = Terra, 1 = Acqua, 2 = Volo
@@ -99,7 +101,8 @@ fun CharacterTabContent(
                 tempStats = tempStats.toMutableMap().apply {
                     put(key, newValue.coerceIn(1, 50))
                 }
-            }
+            },
+            onAbilityClick = { key -> tempAbilityKey = key }
         )
     }
 
@@ -336,6 +339,31 @@ fun CharacterTabContent(
                     )
                 )
                 showTempAcDialog = false
+            }
+        )
+    }
+
+    tempAbilityKey?.let { key ->
+        TempAbilityDialog(
+            abilityName = strings.abilityName(key),
+            baseScore = CharacterRules.baseAbilityScore(sheet, key),
+            currentBonus = CharacterRules.tempAbilityBonus(sheet, key),
+            currentNote = sheet.tempStatNotes[key].orEmpty(),
+            onDismiss = { tempAbilityKey = null },
+            onSave = { bonus, note ->
+                val nextBonuses = sheet.tempStatBonuses.toMutableMap().apply {
+                    if (bonus == 0) remove(key) else put(key, bonus)
+                }
+                val nextNotes = sheet.tempStatNotes.toMutableMap().apply {
+                    if (bonus == 0 || note.isBlank()) remove(key) else put(key, note)
+                }
+                onUpdateSheet(
+                    sheet.copy(
+                        tempStatBonuses = nextBonuses,
+                        tempStatNotes = nextNotes
+                    )
+                )
+                tempAbilityKey = null
             }
         )
     }

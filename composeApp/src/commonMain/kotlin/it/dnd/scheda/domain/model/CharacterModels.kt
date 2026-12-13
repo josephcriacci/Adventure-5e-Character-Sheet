@@ -36,6 +36,8 @@ data class CompanionSheet(
     val tempHp: Int = 0,
     val tempAcBonus: Int = 0,
     val tempAcNote: String = "",
+    val tempStatBonuses: Map<String, Int> = emptyMap(),
+    val tempStatNotes: Map<String, String> = emptyMap(),
     val conditions: List<String> = emptyList(),
     val notes: String = "",
     val stats: Map<String, Int> = DnDConstants.ABILITY_KEYS.associateWith { 10 },
@@ -68,7 +70,9 @@ data class CompanionSheet(
         conditions = conditions,
         tempHp = tempHp,
         tempAcBonus = tempAcBonus,
-        tempAcNote = tempAcNote
+        tempAcNote = tempAcNote,
+        tempStatBonuses = tempStatBonuses,
+        tempStatNotes = tempStatNotes
     )
 }
 
@@ -125,6 +129,8 @@ data class CharacterSheet(
     val tempHp: Int = 0,
     val tempAcBonus: Int = 0,
     val tempAcNote: String = "",
+    val tempStatBonuses: Map<String, Int> = emptyMap(),
+    val tempStatNotes: Map<String, String> = emptyMap(),
     val notes: List<NoteItem> = emptyList()
 ) {
     val effectiveHitDice: List<HitDieEntry>

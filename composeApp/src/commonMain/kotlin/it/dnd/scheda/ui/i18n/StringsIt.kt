@@ -430,6 +430,11 @@ object StringsIt : AppStrings {
     override val resetZeroButton = "Azzera (0)"
     override val tempAcNoteLabelFull = "Nota (facoltativa, es. Scudo della fede)"
     override val tempAcNoteLabelSimple = "Nota (facoltativa)"
+    override fun tempAbilityDialogTitle(abilityName: String) = "Modifica temporanea $abilityName"
+    override fun tempAbilitySummary(base: Int, total: Int, formattedMod: String) =
+        "Base: $base  ·  Totale: $total ($formattedMod)"
+    override fun baseStatShort(base: Int) = "Base $base"
+    override val tempAbilityNoteLabel = "Nota (facoltativa, es. Cintura della Forza)"
     override val conditionsDialogTitle = "Condizioni"
     override fun conditionsCharacterHeader(count: Int) = "Seleziona le condizioni attive sul personaggio ($count):"
     override val conditionActiveSubtitle = "Condizione attiva"

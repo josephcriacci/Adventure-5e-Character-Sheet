@@ -381,7 +381,7 @@ private fun SpellStatsCard(
 ) {
     val strings = LocalStrings.current
     val abilityKey = caster.castingAbility.ifBlank { "int" }
-    val abilityMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
+    val abilityMod = CharacterRules.abilityModifier(sheet, abilityKey)
     val spellDc = 8 + sheet.proficiency + abilityMod
     val spellAtk = sheet.proficiency + abilityMod
     val casterTypeLabel = if (caster.isPreparedCaster) {
