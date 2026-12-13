@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.platform.touchTextInputSupport
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
@@ -142,7 +143,9 @@ internal fun CoinTransactionDialog(
                             unfocusedTextColor = AppColors.Text,
                             cursorColor = AppColors.Teal
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .touchTextInputSupport()
                     )
                 }
 

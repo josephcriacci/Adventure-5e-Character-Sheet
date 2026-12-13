@@ -130,13 +130,13 @@ fun SectionActionButton(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
         color = AppColors.CardLight,
-        modifier = Modifier.height(32.dp)
+        modifier = Modifier.height(36.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 10.dp)
+                .padding(horizontal = 12.dp)
         ) {
             Text(
                 text = label,
@@ -156,7 +156,7 @@ fun StepIconButton(
     label: String,
     color: Color,
     onClick: () -> Unit,
-    size: Dp = 36.dp
+    size: Dp = 40.dp
 ) {
     Surface(
         onClick = onClick,
@@ -224,7 +224,7 @@ fun ItemOptionsMenu(
     Box {
         IconButton(
             onClick = { expanded = true },
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(40.dp)
         ) {
             Text(
                 text = "⋮",

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -21,6 +20,8 @@ import it.dnd.scheda.domain.model.AppLanguage
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.WeightUnit
+import it.dnd.scheda.platform.DesktopVerticalScrollbar
+import it.dnd.scheda.platform.touchVerticalScroll
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
@@ -33,16 +34,21 @@ fun OptionsScreen(
     onBack: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val scrollState = rememberScrollState()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.Bg)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .touchVerticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+        ) {
         Box(
             modifier = Modifier
                 .widthIn(max = 820.dp)
@@ -164,6 +170,15 @@ fun OptionsScreen(
                 }
             }
         }
+        }
+
+        DesktopVerticalScrollbar(
+            scrollState = scrollState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(vertical = 8.dp, horizontal = 3.dp)
+        )
     }
 }
 

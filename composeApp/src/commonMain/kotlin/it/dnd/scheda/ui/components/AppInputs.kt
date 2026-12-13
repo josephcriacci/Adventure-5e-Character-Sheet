@@ -2,6 +2,7 @@ package it.dnd.scheda.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -13,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.dnd.scheda.platform.touchDragScrollOnly
+import it.dnd.scheda.platform.touchTextInputSupport
 import it.dnd.scheda.ui.theme.AppColors
 
 @Composable
@@ -52,7 +55,9 @@ fun AppTextField(
                 unfocusedBorderColor = Color.Transparent,
                 cursorColor = AppColors.Teal
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .touchTextInputSupport()
         )
     }
 }
@@ -120,10 +125,13 @@ fun DropdownSelector(
                     )
                 }
             }
+            val menuScrollState = rememberScrollState()
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                containerColor = AppColors.Card
+                scrollState = menuScrollState,
+                containerColor = AppColors.Card,
+                modifier = Modifier.touchDragScrollOnly(menuScrollState, vertical = true)
             ) {
                 options.forEachIndexed { idx, option ->
                     DropdownMenuItem(

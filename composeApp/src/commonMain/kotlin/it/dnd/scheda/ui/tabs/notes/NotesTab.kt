@@ -2,7 +2,6 @@ package it.dnd.scheda.ui.tabs.notes
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +21,8 @@ import it.dnd.scheda.domain.model.NoteItem
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
+import it.dnd.scheda.platform.DesktopHorizontalScrollbar
+import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.DropdownSelector
@@ -127,25 +128,34 @@ fun NotesTabContent(
             val useScroll = availableCategories.size > 4 && maxWidth < (availableCategories.size * 120).dp
 
             if (useScroll) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                ) {
-                    availableCategories.forEachIndexed { idx, categoryKey ->
-                        val isSelected = categoryKey == activeCategory
-                        val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
-                        NoteCategoryTabButton(
-                            label = strings.noteCategoryName(categoryKey),
-                            isSelected = isSelected,
-                            accent = btnAccent,
-                            onClick = { selectedCategory = categoryKey },
-                            modifier = Modifier
-                                .widthIn(min = 104.dp)
-                                .height(38.dp)
-                        )
+                val categoryScrollState = rememberScrollState()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .touchHorizontalScroll(categoryScrollState)
+                    ) {
+                        availableCategories.forEachIndexed { idx, categoryKey ->
+                            val isSelected = categoryKey == activeCategory
+                            val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
+                            NoteCategoryTabButton(
+                                label = strings.noteCategoryName(categoryKey),
+                                isSelected = isSelected,
+                                accent = btnAccent,
+                                onClick = { selectedCategory = categoryKey },
+                                modifier = Modifier
+                                    .widthIn(min = 104.dp)
+                                    .height(38.dp)
+                            )
+                        }
                     }
+                    DesktopHorizontalScrollbar(
+                        scrollState = categoryScrollState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                    )
                 }
             } else {
                 Row(
@@ -335,8 +345,9 @@ private fun NoteCardItem(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
+                        .padding(top = 2.dp)
                         .clickable(onClick = onInspect)
-                        .padding(top = 6.dp)
+                        .padding(vertical = 6.dp, horizontal = 4.dp)
                 )
             }
         }

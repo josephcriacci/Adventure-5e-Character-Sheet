@@ -2,7 +2,6 @@ package it.dnd.scheda.ui.tabs.spells
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +23,8 @@ import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
+import it.dnd.scheda.platform.DesktopHorizontalScrollbar
+import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
@@ -266,23 +267,32 @@ private fun CasterClassSwitcherBar(
         val useScroll = casters.size > 4 && maxWidth < (casters.size * 130).dp
 
         if (useScroll) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-            ) {
-                casters.forEachIndexed { idx, caster ->
-                    CasterClassSwitchButton(
-                        caster = caster,
-                        index = idx,
-                        isSelected = caster.id == selectedCasterId,
-                        onClick = { onSelect(caster.id) },
-                        modifier = Modifier
-                            .widthIn(min = 120.dp)
-                            .height(40.dp)
-                    )
+            val casterScrollState = rememberScrollState()
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .touchHorizontalScroll(casterScrollState)
+                ) {
+                    casters.forEachIndexed { idx, caster ->
+                        CasterClassSwitchButton(
+                            caster = caster,
+                            index = idx,
+                            isSelected = caster.id == selectedCasterId,
+                            onClick = { onSelect(caster.id) },
+                            modifier = Modifier
+                                .widthIn(min = 120.dp)
+                                .height(40.dp)
+                        )
+                    }
                 }
+                DesktopHorizontalScrollbar(
+                    scrollState = casterScrollState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                )
             }
         } else {
             Row(

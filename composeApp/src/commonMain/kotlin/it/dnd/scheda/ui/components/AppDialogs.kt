@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +18,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import it.dnd.scheda.platform.DesktopVerticalScrollbar
+import it.dnd.scheda.platform.touchTextInputSupport
+import it.dnd.scheda.platform.touchVerticalScroll
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
@@ -52,7 +54,9 @@ fun NumberInputDialog(
                     focusedBorderColor = AppColors.Teal,
                     unfocusedBorderColor = Color.Transparent
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .touchTextInputSupport()
             )
         },
         confirmButton = {
@@ -95,12 +99,27 @@ fun FormDialog(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
-                Column(
+                val dialogScrollState = rememberScrollState()
+                Box(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
                 ) {
-                    content()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .touchVerticalScroll(dialogScrollState)
+                            .padding(end = 6.dp)
+                    ) {
+                        content()
+                    }
+                    DesktopVerticalScrollbar(
+                        scrollState = dialogScrollState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .matchParentSize()
+                            .wrapContentWidth(Alignment.End)
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -179,35 +198,50 @@ fun DetailsOverlayDialog(
                     color = AppColors.CardLight,
                     modifier = Modifier.padding(vertical = 12.dp)
                 )
-                Column(
+                val detailsScrollState = rememberScrollState()
+                Box(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
                 ) {
-                    metadata.filter { it.second.isNotBlank() }.forEach { (label, value) ->
-                        Row(modifier = Modifier.padding(bottom = 6.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .touchVerticalScroll(detailsScrollState)
+                            .padding(end = 6.dp)
+                    ) {
+                        metadata.filter { it.second.isNotBlank() }.forEach { (label, value) ->
+                            Row(modifier = Modifier.padding(bottom = 6.dp)) {
+                                Text(
+                                    text = "$label: ",
+                                    color = AppColors.Text,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = value,
+                                    color = AppColors.Muted,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                        if (description.isNotBlank()) {
+                            if (metadata.isNotEmpty()) Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "$label: ",
+                                text = description.trim(),
                                 color = AppColors.Text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = value,
-                                color = AppColors.Muted,
-                                fontSize = 14.sp
+                                fontSize = 15.sp,
+                                lineHeight = 21.sp
                             )
                         }
                     }
-                    if (description.isNotBlank()) {
-                        if (metadata.isNotEmpty()) Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = description.trim(),
-                            color = AppColors.Text,
-                            fontSize = 15.sp,
-                            lineHeight = 21.sp
-                        )
-                    }
+                    DesktopVerticalScrollbar(
+                        scrollState = detailsScrollState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .matchParentSize()
+                            .wrapContentWidth(Alignment.End)
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
                 SmallActionButton(

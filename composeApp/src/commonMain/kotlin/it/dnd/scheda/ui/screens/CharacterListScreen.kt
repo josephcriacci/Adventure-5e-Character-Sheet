@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,7 +15,9 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.data.serialization.SheetSerializer
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.platform.DesktopVerticalScrollbar
 import it.dnd.scheda.platform.PlatformBridge
+import it.dnd.scheda.platform.touchVerticalScroll
 import it.dnd.scheda.ui.components.AdaptiveMasonryColumns
 import it.dnd.scheda.ui.components.CharacterPortrait
 import it.dnd.scheda.ui.components.SectionCard
@@ -45,13 +46,14 @@ fun CharacterListScreen(
             .background(AppColors.Bg)
     ) {
         val isCompactPhone = maxWidth < 420.dp
+        val scrollState = rememberScrollState()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .touchVerticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             Box(
@@ -275,6 +277,14 @@ fun CharacterListScreen(
                 }
             }
         }
+
+        DesktopVerticalScrollbar(
+            scrollState = scrollState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .padding(vertical = 8.dp, horizontal = 3.dp)
+        )
     }
 
     characterToDelete?.let { target ->

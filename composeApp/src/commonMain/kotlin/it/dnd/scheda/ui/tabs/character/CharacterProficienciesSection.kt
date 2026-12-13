@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.platform.touchTextInputSupport
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
@@ -424,7 +425,7 @@ private fun TagListEditor(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clickable { onRemove(item) }
-                                    .padding(horizontal = 4.dp)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -460,7 +461,9 @@ private fun TagListEditor(
                     unfocusedBorderColor = Color.Transparent,
                     cursorColor = accent
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .touchTextInputSupport()
             )
             SmallActionButton(
                 label = strings.addUpper,

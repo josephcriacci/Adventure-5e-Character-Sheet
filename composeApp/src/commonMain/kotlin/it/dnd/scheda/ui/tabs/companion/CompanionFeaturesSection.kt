@@ -306,14 +306,16 @@ private fun CompanionFeatureCardRow(
         if (feature.description.isNotBlank()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.padding(top = 2.dp)
             ) {
                 Text(
                     text = strings.description,
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onInspect)
+                    modifier = Modifier
+                        .clickable(onClick = onInspect)
+                        .padding(vertical = 6.dp, horizontal = 4.dp)
                 )
             }
         }
@@ -325,9 +327,9 @@ private fun CompanionFeatureCardRow(
             }.trim()
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(text = dots, color = AppColors.Gold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                StepIconButton("-", AppColors.Muted, size = 36.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
+                StepIconButton("-", AppColors.Muted, size = 40.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
                 Spacer(Modifier.width(6.dp))
-                StepIconButton("+", AppColors.Teal, size = 36.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
+                StepIconButton("+", AppColors.Teal, size = 40.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
             }
         }
     }

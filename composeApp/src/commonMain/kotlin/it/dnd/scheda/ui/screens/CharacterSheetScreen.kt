@@ -3,7 +3,6 @@ package it.dnd.scheda.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,7 +13,9 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.WeightUnit
+import it.dnd.scheda.platform.DesktopVerticalScrollbar
 import it.dnd.scheda.platform.PlatformBridge
+import it.dnd.scheda.platform.touchVerticalScroll
 import it.dnd.scheda.ui.components.CharacterPortrait
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.AppStrings
@@ -120,38 +121,51 @@ fun CharacterSheetScreen(
                     }
                 }
 
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 24.dp, vertical = 18.dp)
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .widthIn(max = 1560.dp)
-                            .align(Alignment.CenterHorizontally)
-                            .fillMaxWidth()
+                            .fillMaxSize()
+                            .touchVerticalScroll(scrollState)
+                            .padding(horizontal = 24.dp, vertical = 18.dp)
                     ) {
-                        Column {
-                            CharacterHeaderSection(
-                                sheet = sheet,
-                                currentTabTitle = activeTab.title(strings),
-                                bridge = bridge,
-                                onBack = onBackToRoster,
-                                onEdit = { showEditProfile = true }
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            when (activeTab) {
-                                SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                                SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                                SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
-                                SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
-                                SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                                SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet)
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = 1560.dp)
+                                .align(Alignment.CenterHorizontally)
+                                .fillMaxWidth()
+                        ) {
+                            Column {
+                                CharacterHeaderSection(
+                                    sheet = sheet,
+                                    currentTabTitle = activeTab.title(strings),
+                                    bridge = bridge,
+                                    onBack = onBackToRoster,
+                                    onEdit = { showEditProfile = true }
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                when (activeTab) {
+                                    SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
+                                    SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                                    SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
+                                    SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
+                                    SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                                    SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet)
+                                }
                             }
                         }
                     }
+
+                    DesktopVerticalScrollbar(
+                        scrollState = scrollState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .padding(vertical = 8.dp, horizontal = 3.dp)
+                    )
                 }
             }
         } else {
@@ -182,29 +196,42 @@ fun CharacterSheetScreen(
                     }
                 }
             ) { innerPadding ->
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    CharacterHeaderSection(
-                        sheet = sheet,
-                        currentTabTitle = activeTab.title(strings),
-                        bridge = bridge,
-                        onBack = onBackToRoster,
-                        onEdit = { showEditProfile = true }
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    when (activeTab) {
-                        SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                        SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                        SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
-                        SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
-                        SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                        SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .touchVerticalScroll(scrollState)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        CharacterHeaderSection(
+                            sheet = sheet,
+                            currentTabTitle = activeTab.title(strings),
+                            bridge = bridge,
+                            onBack = onBackToRoster,
+                            onEdit = { showEditProfile = true }
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        when (activeTab) {
+                            SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
+                            SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                            SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
+                            SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
+                            SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                            SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
+                        }
                     }
+
+                    DesktopVerticalScrollbar(
+                        scrollState = scrollState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .padding(vertical = 8.dp, horizontal = 3.dp)
+                    )
                 }
             }
         }

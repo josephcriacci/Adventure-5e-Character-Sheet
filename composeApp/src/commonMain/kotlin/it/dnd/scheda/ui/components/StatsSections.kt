@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.platform.touchTextInputSupport
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.drawAbilityCardTile
@@ -159,11 +160,13 @@ fun AbilitiesSection(
                                                 innerTextField()
                                             }
                                         },
-                                        modifier = Modifier.onFocusChanged { focusState ->
-                                            if (!focusState.isFocused && textValue.isEmpty()) {
-                                                textValue = score.toString()
+                                        modifier = Modifier
+                                            .touchTextInputSupport()
+                                            .onFocusChanged { focusState ->
+                                                if (!focusState.isFocused && textValue.isEmpty()) {
+                                                    textValue = score.toString()
+                                                }
                                             }
-                                        }
                                     )
                                 } else {
                                     Text(

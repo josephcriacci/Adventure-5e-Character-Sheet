@@ -1,7 +1,6 @@
 package it.dnd.scheda.ui.tabs.companion
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +22,8 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.platform.DesktopHorizontalScrollbar
+import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AbilitiesSection
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
@@ -187,13 +188,15 @@ private fun CompanionSelectorBar(
     onAddNew: () -> Unit
 ) {
     val strings = LocalStrings.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-    ) {
+    val scrollState = rememberScrollState()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .touchHorizontalScroll(scrollState)
+        ) {
         companions.forEach { comp ->
             val isSelected = comp.id == selectedId
             Surface(
@@ -242,6 +245,13 @@ private fun CompanionSelectorBar(
             color = AppColors.Gold,
             onClick = onAddNew,
             height = 44.dp
+        )
+        }
+        DesktopHorizontalScrollbar(
+            scrollState = scrollState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
         )
     }
 }

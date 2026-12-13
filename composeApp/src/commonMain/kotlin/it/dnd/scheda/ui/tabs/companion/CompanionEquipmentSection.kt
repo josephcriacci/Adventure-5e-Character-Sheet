@@ -359,7 +359,7 @@ private fun CompanionEquipmentCardRow(
                     color = AppColors.Teal,
                     enabled = totalUses > 0,
                     onClick = onUseConsumable,
-                    height = 32.dp
+                    height = 38.dp
                 )
                 Spacer(Modifier.width(4.dp))
             }
@@ -368,7 +368,7 @@ private fun CompanionEquipmentCardRow(
                     onClick = onToggleEquip,
                     shape = RoundedCornerShape(10.dp),
                     color = if (item.equipped) AppColors.Teal else AppColors.Card,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) { Text("✓", fontSize = 15.sp) }
                 }
@@ -386,8 +386,9 @@ private fun CompanionEquipmentCardRow(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
+                    .padding(top = 2.dp)
                     .clickable(onClick = onInspect)
-                    .padding(top = 6.dp)
+                    .padding(vertical = 6.dp, horizontal = 4.dp)
             )
         }
     }

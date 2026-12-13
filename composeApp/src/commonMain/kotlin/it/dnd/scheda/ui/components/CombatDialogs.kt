@@ -371,7 +371,7 @@ fun ConditionsSelectionDialog(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clickable { inspectCondition = condition }
-                                    .padding(top = 2.dp, bottom = 2.dp)
+                                    .padding(vertical = 6.dp, horizontal = 4.dp)
                             )
                         }
                     }

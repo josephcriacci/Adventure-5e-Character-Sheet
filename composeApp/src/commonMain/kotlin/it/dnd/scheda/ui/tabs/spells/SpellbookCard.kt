@@ -3,7 +3,6 @@ package it.dnd.scheda.ui.tabs.spells
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +24,8 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.platform.DesktopHorizontalScrollbar
+import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
@@ -265,13 +266,18 @@ internal fun SpellbookCard(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            val levelScrollState = rememberScrollState()
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(bottom = 12.dp)
             ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .touchHorizontalScroll(levelScrollState)
+                ) {
                 availableLevels.forEach { lvl ->
                     val isSelected = lvl in selectedLevels
                     val count = sortedIndicesByLevel[lvl]?.size ?: 0
@@ -313,6 +319,13 @@ internal fun SpellbookCard(
                         }
                     }
                 }
+                }
+                DesktopHorizontalScrollbar(
+                    scrollState = levelScrollState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                )
             }
 
             if (visibleLevels.isEmpty()) {
@@ -694,8 +707,9 @@ private fun SpellCardItem(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
+                        .padding(top = 2.dp)
                         .clickable(onClick = onInspect)
-                        .padding(top = 6.dp)
+                        .padding(vertical = 6.dp, horizontal = 4.dp)
                 )
             }
         }
