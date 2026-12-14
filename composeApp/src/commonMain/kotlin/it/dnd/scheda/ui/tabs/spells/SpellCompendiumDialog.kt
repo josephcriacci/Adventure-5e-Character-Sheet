@@ -348,7 +348,6 @@ internal fun SpellCompendiumDialog(
                                 CompendiumSpellRow(
                                     entry = entry,
                                     alreadyAdded = alreadyAdded,
-                                    showCompendiumBadge = compendiums.size > 1,
                                     onInspect = { inspectEntry = entry },
                                     onAdd = { onAddSpell(entry.spell) }
                                 )
@@ -444,7 +443,6 @@ private fun LevelFilterChip(
 private fun CompendiumSpellRow(
     entry: CompendiumEntryRow,
     alreadyAdded: Boolean,
-    showCompendiumBadge: Boolean,
     onInspect: () -> Unit,
     onAdd: () -> Unit
 ) {
@@ -489,13 +487,10 @@ private fun CompendiumSpellRow(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (spell.concentration) {
-                        CompendiumTagPill("C", AppColors.Gold)
+                        SpellTagBadge("C", AppColors.Gold)
                     }
                     if (spell.ritual) {
-                        CompendiumTagPill("R", AppColors.Teal)
-                    }
-                    if (showCompendiumBadge && !entry.isBuiltIn) {
-                        CompendiumTagPill(entry.compendiumName, AppColors.Muted)
+                        SpellTagBadge("R", AppColors.Teal)
                     }
                 }
                 Text(
@@ -515,24 +510,5 @@ private fun CompendiumSpellRow(
                 height = 38.dp
             )
         }
-    }
-}
-
-@Composable
-private fun CompendiumTagPill(text: String, color: Color) {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.7f))
-    ) {
-        Text(
-            text = text,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-        )
     }
 }

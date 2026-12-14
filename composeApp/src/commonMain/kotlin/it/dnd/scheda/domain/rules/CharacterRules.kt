@@ -355,9 +355,25 @@ object CharacterRules {
                 f.copy(used = 0)
             } else f
         }
+
+        val warlockPactSlots = SpellcastingProgression.pactMagicSlotsByLevel(sheet.effectiveHitDice)
+        val updatedSlots = if (warlockPactSlots.isEmpty()) {
+            sheet.slots
+        } else {
+            sheet.slots.mapValues { (levelKey, slot) ->
+                val pactCount = levelKey.toIntOrNull()?.let { warlockPactSlots[it] } ?: 0
+                if (pactCount > 0 && slot.used > 0) {
+                    slot.copy(used = (slot.used - pactCount).coerceIn(0, slot.max))
+                } else {
+                    slot
+                }
+            }
+        }
+
         return sheet.copy(
             hitDiceUsedBySize = nextUsedBySize,
             hitDiceUsed = nextUsedBySize.values.sum(),
+            slots = updatedSlots,
             features = updatedFeatures
         )
     }

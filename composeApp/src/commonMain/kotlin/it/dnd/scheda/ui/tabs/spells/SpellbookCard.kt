@@ -733,7 +733,7 @@ private fun SpellCardItem(
 }
 
 @Composable
-private fun SpellTagBadge(letter: String, accent: Color) {
+internal fun SpellTagBadge(letter: String, accent: Color) {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = accent.copy(alpha = 0.16f),

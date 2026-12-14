@@ -288,7 +288,6 @@ internal fun EquipmentCompendiumDialog(
                                     entry = entry,
                                     ownedCount = ownedCount,
                                     weightUnit = weightUnit,
-                                    showCompendiumBadge = compendiums.size > 1,
                                     onInspect = { inspectEntry = entry },
                                     onAdd = { onAddItem(entry.item, entry.isBuiltIn) }
                                 )
@@ -447,7 +446,6 @@ private fun EquipmentCompendiumEntryRow(
     entry: CompendiumEquipmentRow,
     ownedCount: Int,
     weightUnit: WeightUnit,
-    showCompendiumBadge: Boolean,
     onInspect: () -> Unit,
     onAdd: () -> Unit
 ) {
@@ -488,9 +486,6 @@ private fun EquipmentCompendiumEntryRow(
                     if (owned) {
                         EquipmentTagPill(strings.equipmentCompendiumOwnedCount(ownedCount), AppColors.Gold)
                     }
-                    if (showCompendiumBadge && !entry.isBuiltIn) {
-                        EquipmentTagPill(entry.compendiumName, AppColors.Muted)
-                    }
                 }
                 Text(
                     text = subtitle,
@@ -517,16 +512,22 @@ private fun EquipmentTagPill(text: String, color: Color) {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = color.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.7f))
+        border = BorderStroke(1.dp, color),
+        modifier = Modifier.height(22.dp)
     ) {
-        Text(
-            text = text,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        ) {
+            Text(
+                text = text,
+                color = color,
+                fontSize = 11.sp,
+                lineHeight = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

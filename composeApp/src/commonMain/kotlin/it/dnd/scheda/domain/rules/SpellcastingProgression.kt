@@ -114,6 +114,37 @@ object SpellcastingProgression {
     }
 
     /**
+     * Returns Warlock Pact Magic slots as a map of `spellLevel -> slotCount`
+     * (used both for total slot calculation and for restoring Warlock slots on a Short Rest).
+     */
+    fun pactMagicSlotsByLevel(
+        classEntries: List<HitDieEntry>,
+        catalog: MergedCharacterCatalog? = null
+    ): Map<Int, Int> {
+        val result = mutableMapOf<Int, Int>()
+        classEntries.forEach { entry ->
+            if (!entry.isSpellcaster) return@forEach
+            if (canonicalClassId(entry.className, catalog) != "warlock") return@forEach
+            val lvl = entry.count.coerceIn(1, 20)
+            val pactCount = when {
+                lvl == 1 -> 1
+                lvl <= 10 -> 2
+                lvl <= 16 -> 3
+                else -> 4
+            }
+            val pactSlotLevel = when {
+                lvl <= 2 -> 1
+                lvl <= 4 -> 2
+                lvl <= 6 -> 3
+                lvl <= 8 -> 4
+                else -> 5
+            }
+            result[pactSlotLevel] = (result[pactSlotLevel] ?: 0) + pactCount
+        }
+        return result
+    }
+
+    /**
      * Computes combined 5e spell slots (levels 1..9) across all spellcasting classes,
      * supporting single-class full/half/third casters, Warlock Pact Magic, and 5e multiclassing rules.
      * Existing `used` slot counts are preserved and clamped to the new maximums.
@@ -126,14 +157,11 @@ object SpellcastingProgression {
         val slotMax = IntArray(9)
 
         val casters = classEntries.filter { it.isSpellcaster }
-        val warlocks = mutableListOf<HitDieEntry>()
         val standardCasters = mutableListOf<Pair<HitDieEntry, String>>()
 
         casters.forEach { entry ->
             val clsId = canonicalClassId(entry.className, catalog)
-            if (clsId == "warlock") {
-                warlocks.add(entry)
-            } else {
+            if (clsId != "warlock") {
                 standardCasters.add(entry to clsId)
             }
         }
@@ -167,21 +195,7 @@ object SpellcastingProgression {
         }
 
         // Warlock Pact Magic slots (stack cleanly with multiclass slots in unified slot map)
-        warlocks.forEach { entry ->
-            val lvl = entry.count.coerceIn(1, 20)
-            val pactCount = when {
-                lvl == 1 -> 1
-                lvl <= 10 -> 2
-                lvl <= 16 -> 3
-                else -> 4
-            }
-            val pactSlotLevel = when {
-                lvl <= 2 -> 1
-                lvl <= 4 -> 2
-                lvl <= 6 -> 3
-                lvl <= 8 -> 4
-                else -> 5
-            }
+        pactMagicSlotsByLevel(classEntries, catalog).forEach { (pactSlotLevel, pactCount) ->
             slotMax[pactSlotLevel - 1] += pactCount
         }
 
