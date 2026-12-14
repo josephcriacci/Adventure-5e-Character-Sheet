@@ -41,5 +41,7 @@ data class EquipmentItem(
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
     val currentUnitUsed: Int = 0,
-    val description: String = ""
+    val description: String = "",
+    val sourceTag: String = "",
+    val customText: Boolean = false
 )

@@ -141,6 +141,8 @@ object StringsIt : AppStrings {
         "level" -> if (useClassLevel) "+ Livello nella classe" else "+ Livello personaggio"
         "half_level" -> if (useClassLevel) "+ Metà livello nella classe (arrotondato per difetto)" else "+ Metà livello personaggio (arrotondato per difetto)"
         "half_level_up" -> if (useClassLevel) "+ Metà livello nella classe (arrotondato per eccesso)" else "+ Metà livello personaggio (arrotondato per eccesso)"
+        "level_x5" -> if (useClassLevel) "+ 5 × Livello nella classe" else "+ 5 × Livello personaggio"
+        "thresholds" -> if (useClassLevel) "A soglie per livello di classe" else "A soglie per livello personaggio"
         else -> key
     }
 
@@ -482,6 +484,15 @@ object StringsIt : AppStrings {
     override val noToolsAdded = "Nessuno strumento aggiunto"
     override val languagesPlaceholder = "Es. Comune, Elfico, Draconico"
     override val toolsPlaceholder = "Es. Attrezzi da scasso, Liuto"
+    override val toolProficiencyLevelLabel = "Livello competenza"
+    override val toolAbilityLabel = "Caratteristica (facoltativa)"
+    override val toolAbilityNoneOption = "Nessuna"
+    override fun toolProficiencyLevelName(level: Int): String = when (level) {
+        1 -> "½ Mezza competenza"
+        2 -> "★ Competenza"
+        3 -> "★★ Maestria"
+        else -> "☆ Nessuna"
+    }
     override val specificWeaponsTitle = "ARMI SPECIFICHE (FACOLTATIVE)"
     override val specificWeaponsPlaceholder = "Es. Spada corta, Stocco, Balestra a mano"
     override val specificArmorsTitle = "ARMATURE O SCUDI SPECIFICI (FACOLTATIVI)"
@@ -746,4 +757,116 @@ object StringsIt : AppStrings {
     override val pdfSavingThrowsPrefix = "Tiri Salvezza"
     override val pdfSkillsPrefix = "Abilità"
     override val pdfFeaturesPrefix = "Capacità"
+
+    // Spell compendium & legal attribution
+    override val addFromCompendiumUpper = "+ DA COMPENDIO"
+    override val spellCompendiumTitle = "Compendio incantesimi"
+    override fun compendiumSpellCount(count: Int) = if (count == 1) "1 incantesimo" else "$count incantesimi"
+    override val compendiumSearchPlaceholder = "Cerca incantesimo per nome..."
+    override val compendiumAllFilter = "Tutti"
+    override val compendiumSourceLabel = "Compendio"
+    override val compendiumClassFilterLabel = "Classe"
+    override val compendiumSchoolFilterLabel = "Scuola"
+    override val compendiumNoMatches = "Nessun incantesimo corrisponde ai filtri selezionati."
+    override val compendiumAddedUpper = "✓ AGGIUNTO"
+    override val compendiumImportJsonUpper = "+ IMPORTA JSON"
+    override val compendiumExportTemplateUpper = "ESPORTA MODELLO"
+    override val compendiumBuiltInBadge = "INTEGRATO"
+    override val compendiumCustomBadge = "CUSTOM"
+    override val compendiumDefaultCustomName = "Compendio personalizzato"
+    override fun compendiumImportedMessage(name: String, count: Int) =
+        "Importato \"$name\" ($count incantesimi)."
+    override val compendiumInvalidJsonMessage =
+        "JSON compendio non valido: atteso un array di incantesimi o un oggetto con lista \"spells\"."
+    override fun compendiumDeletedMessage(name: String) = "Compendio \"$name\" rimosso."
+    override val compendiumDeleteTitle = "Rimuovi compendio"
+    override fun compendiumDeleteMessage(name: String) =
+        "Rimuovere il compendio personalizzato \"$name\"? Gli incantesimi già aggiunti ai personaggi resteranno."
+    override val compendiumSectionTitle = "COMPENDI INCANTESIMI"
+    override val compendiumSectionDescription =
+        "Gestisci il compendio integrato SRD 5.1 e importa compendi JSON personalizzati (homebrew o pacchetti personali)."
+    override val compendiumEmptyCustomNote =
+        "Nessun compendio personalizzato importato. Importa un file JSON oppure esporta il modello di esempio per crearne uno tuo."
+    override val legalAttributionSectionTitle = "NOTE LEGALI E LICENZA"
+    override val legalAttributionSubtitle = "System Reference Document 5.1 · CC-BY-4.0"
+    override val legalAttributionText =
+        "Questo lavoro include materiale del System Reference Document 5.1 (“SRD 5.1”) di Wizards of the Coast LLC disponibile al sito https://dnd.wizards.com/it/resources/systems-reference-document. L’SRD 5.1 è concesso in licenza sotto l’Attribuzione 4.0 Internazionale di Creative Commons disponibile al sito https://creativecommons.org/licenses/by/4.0/legalcode.it."
+    override fun spellClassDisplayName(classKey: String): String = when (classKey) {
+        "Bard" -> "Bardo"
+        "Cleric" -> "Chierico"
+        "Druid" -> "Druido"
+        "Paladin" -> "Paladino"
+        "Ranger" -> "Ranger"
+        "Sorcerer" -> "Stregone"
+        "Warlock" -> "Warlock"
+        "Wizard" -> "Mago"
+        "Artificer" -> "Artefice"
+        else -> classKey
+    }
+
+    // Character compendium (races, backgrounds, classes, subclasses)
+    override val raceLabel = "Razza"
+    override val backgroundLabel = "Background"
+    override val backgroundPlaceholderLabel = "Background personalizzato (es. Accolito, Soldato)"
+    override val subclassLabel = "Sottoclasse"
+    override val subclassPlaceholderLabel = "Sottoclasse personalizzata (es. Campione, Maestro di Battaglia)"
+    override val customOptionLabel = "Personalizzata..."
+    override val noneOptionLabel = "Nessuno"
+    override val autoAddCompendiumFeaturesLabel =
+        "Aggiorna automaticamente capacità, bonus competenza, slot e limiti incantesimi da razza, background, classe e sottoclasse"
+    override fun compendiumRaceTraitsPreview(count: Int) =
+        "Tratti razziali dal compendio: $count"
+    override fun compendiumBackgroundFeaturesPreview(names: String) =
+        "Privilegio background: $names"
+    override fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int) =
+        if (subclassCount > 0) {
+            "Sbloccate al liv. $level: $classCount di classe + $subclassCount di sottoclasse"
+        } else {
+            "Sbloccate al liv. $level: $classCount capacità di classe"
+        }
+    override val characterCompendiumSectionTitle = "COMPENDI PERSONAGGIO (RAZZE, CLASSI, BACKGROUND)"
+    override val characterCompendiumSectionDescription =
+        "Gestisci razze, background, classi e sottoclassi integrate SRD 5.1 o importa pacchetti JSON personalizzati (homebrew o sottoclassi extra)."
+    override val characterCompendiumEmptyCustomNote =
+        "Nessun compendio personaggio personalizzato importato. Importa un file JSON oppure esporta il modello di esempio per aggiungere razze, background, classi o sottoclassi."
+    override val characterCompendiumDefaultCustomName = "Compendio personaggio personalizzato"
+    override fun characterCompendiumCounts(races: Int, backgrounds: Int, classes: Int) =
+        "$races razze  ·  $backgrounds background  ·  $classes classi"
+    override fun characterCompendiumImportedMessage(name: String, count: Int) =
+        "Importato \"$name\" ($count voci)."
+    override val characterCompendiumInvalidJsonMessage =
+        "JSON compendio personaggio non valido: attese razze, background o classi."
+
+    // Equipment compendium
+    override val equipmentCompendiumTitle = "Compendio equipaggiamento"
+    override fun equipmentCompendiumCount(count: Int) = if (count == 1) "1 oggetto" else "$count oggetti"
+    override val equipmentCompendiumSearchPlaceholder = "Cerca oggetto per nome o proprietà..."
+    override val equipmentCompendiumNoMatches = "Nessun oggetto corrisponde ai filtri selezionati."
+    override val equipmentCompendiumSectionTitle = "COMPENDI EQUIPAGGIAMENTO"
+    override val equipmentCompendiumSectionDescription =
+        "Gestisci armi, armature, scudi, consumabili, strumenti e attrezzatura SRD 5.1 o importa pacchetti JSON personalizzati."
+    override val equipmentCompendiumEmptyCustomNote =
+        "Nessun compendio equipaggiamento personalizzato importato. Importa un file JSON oppure esporta il modello di esempio per aggiungere oggetti custom."
+    override val equipmentCompendiumDefaultCustomName = "Compendio equipaggiamento personalizzato"
+    override fun equipmentCompendiumImportedMessage(name: String, count: Int) =
+        "Importato \"$name\" ($count oggetti)."
+    override val equipmentCompendiumInvalidJsonMessage =
+        "JSON compendio equipaggiamento non valido: atteso un array di oggetti o un oggetto con lista \"items\"."
+    override fun equipmentCompendiumOwnedCount(count: Int) = "×$count"
+    override val equipmentCostLabel = "Costo"
+
+    // Compendiums master toggle
+    override val compendiumsMasterSectionTitle = "COMPENDI"
+    override val compendiumsMasterToggleTitle = "Attiva compendi"
+    override val compendiumsMasterEnabledSubtitle = "Attivi · SRD 5.1 integrato e compendi custom abilitati"
+    override val compendiumsMasterDisabledSubtitle = "Disattivati · Modalità completamente manuale"
+    override val compendiumsMasterDescription =
+        "Se disattivati, l'app torna alla modalità manuale pura (nessun selettore da compendio, nessuna aggiunta automatica di capacità o calcolo automatico degli slot). I dati già sulle schede e i compendi custom importati restano salvati se li riattivi."
+
+    // Feature level thresholds editor
+    override val featureThresholdsTitle = "Soglie utilizzi per livello"
+    override val featureThresholdsHint = "Imposta livello minimo e numero di usi (tocca ∞ per usi illimitati da quel livello)."
+    override val featureThresholdLevelShort = "Liv"
+    override val featureThresholdUsesShort = "Usi"
+    override val addThresholdUpper = "+ AGGIUNGI SOGLIA"
 }

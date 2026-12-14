@@ -17,7 +17,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.CompendiumEquipment
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.EquipmentCompendium
 import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
@@ -36,6 +38,8 @@ fun EquipmentTabContent(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
     weightUnit: WeightUnit,
+    equipmentCompendiums: List<EquipmentCompendium> = emptyList(),
+    onImportEquipmentCompendium: () -> Unit = {},
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
@@ -46,6 +50,7 @@ fun EquipmentTabContent(
     var editingEquipment by remember { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
     var inspectEquipment by remember { mutableStateOf<EquipmentItem?>(null) }
     var editingCoinKey by remember { mutableStateOf<String?>(null) }
+    var showCompendiumDialog by remember { mutableStateOf(false) }
 
     val tabLabels = listOf(
         strings.equipmentTabWeapons,
@@ -111,6 +116,34 @@ fun EquipmentTabContent(
             }
         }
         currentOnUpdateSheet(currentSheet.copy(equipment = list))
+    }
+
+    fun addFromCompendium(compItem: CompendiumEquipment, isBuiltIn: Boolean) {
+        val created = compItem.toEquipmentItem(isBuiltIn = isBuiltIn)
+        val list = currentSheet.equipment.toMutableList()
+        val isStackable = created.type == "Consumable" || created.type == "Other"
+        if (isStackable) {
+            val matchIdx = list.indexOfFirst { existing ->
+                existing.type == created.type &&
+                    existing.name.trim().equals(created.name.trim(), ignoreCase = true) &&
+                    existing.usesPerUnit == created.usesPerUnit
+            }
+            if (matchIdx >= 0) {
+                val existing = list[matchIdx]
+                list[matchIdx] = existing.copy(quantity = maxOf(0, existing.quantity) + maxOf(1, created.quantity))
+            } else {
+                list.add(created)
+            }
+        } else {
+            list.add(created)
+        }
+        currentOnUpdateSheet(currentSheet.copy(equipment = list))
+        selectedTabIdx = when {
+            created.type == "Weapon" -> 0
+            CharacterRules.isDefensiveType(created.type) -> 1
+            created.type == "Consumable" -> 2
+            else -> 3
+        }
     }
 
     val equipmentSectionBlock: @Composable () -> Unit = {
@@ -247,26 +280,40 @@ fun EquipmentTabContent(
                 else -> strings.addMiscUpper
             }
 
-            SmallActionButton(
-                label = addLabel,
-                color = activeAccent,
-                onClick = {
-                    editingEquipment = -1 to when (selectedTabIdx) {
-                        0 -> EquipmentItem(name = strings.equipmentTypeName("Weapon"), type = "Weapon", category = "Simple")
-                        1 -> EquipmentItem(
-                            name = strings.equipmentTypeName("Armor"),
-                            type = "Armor",
-                            category = "Light",
-                            armorBase = 11,
-                            maxDexBonus = -1
-                        )
-                        2 -> EquipmentItem(name = strings.equipmentTypeName("Consumable"), type = "Consumable", quantity = 1, usesPerUnit = 1)
-                        else -> EquipmentItem(name = strings.equipmentTypeName("Other"), type = "Other", quantity = 1)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                height = 42.dp
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (equipmentCompendiums.isNotEmpty()) {
+                    SmallActionButton(
+                        label = strings.addFromCompendiumUpper,
+                        color = AppColors.Gold,
+                        onClick = { showCompendiumDialog = true },
+                        modifier = Modifier.weight(1f),
+                        height = 42.dp
+                    )
+                }
+                SmallActionButton(
+                    label = addLabel,
+                    color = activeAccent,
+                    onClick = {
+                        editingEquipment = -1 to when (selectedTabIdx) {
+                            0 -> EquipmentItem(name = strings.equipmentTypeName("Weapon"), type = "Weapon", category = "Simple")
+                            1 -> EquipmentItem(
+                                name = strings.equipmentTypeName("Armor"),
+                                type = "Armor",
+                                category = "Light",
+                                armorBase = 11,
+                                maxDexBonus = -1
+                            )
+                            2 -> EquipmentItem(name = strings.equipmentTypeName("Consumable"), type = "Consumable", quantity = 1, usesPerUnit = 1)
+                            else -> EquipmentItem(name = strings.equipmentTypeName("Other"), type = "Other", quantity = 1)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    height = 42.dp
+                )
+            }
         }
     }
 
@@ -345,6 +392,28 @@ fun EquipmentTabContent(
         },
         onDismissInspect = { inspectEquipment = null }
     )
+
+    if (showCompendiumDialog) {
+        val existingCounts = remember(sheet.equipment, strings.language) {
+            val counts = mutableMapOf<String, Int>()
+            sheet.equipment.forEach { eq ->
+                val key = eq.name.trim().lowercase(strings.locale)
+                val addQty = if (eq.type == "Consumable" || eq.type == "Other") maxOf(0, eq.quantity) else 1
+                counts[key] = (counts[key] ?: 0) + addQty
+            }
+            counts
+        }
+        EquipmentCompendiumDialog(
+            compendiums = equipmentCompendiums,
+            initialTabFilter = selectedTabIdx,
+            distanceUnit = distanceUnit,
+            weightUnit = weightUnit,
+            existingCountByNameLower = existingCounts,
+            onAddItem = { item, isBuiltIn -> addFromCompendium(item, isBuiltIn) },
+            onImportCompendium = onImportEquipmentCompendium,
+            onDismiss = { showCompendiumDialog = false }
+        )
+    }
 }
 
 @Composable

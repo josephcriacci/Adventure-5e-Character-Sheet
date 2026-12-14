@@ -211,6 +211,9 @@ object PdfSheetFieldMapper {
         if (sheet.race.isNotBlank()) {
             setText("Race ", sheet.race)
         }
+        if (sheet.background.isNotBlank()) {
+            setText("Background", sheet.background)
+        }
         setText("ClassLevel", classLevelStr)
         setText("ProfBonus", formatMod(sheet.proficiency))
         setText("Inspiration", if (sheet.inspiration) "1" else "")
@@ -335,10 +338,20 @@ object PdfSheetFieldMapper {
                 )
             if (armorAndShields.isNotEmpty()) add("${strings.pdfArmorsPrefix}: ${armorAndShields.joinToString(", ")}")
 
-            val tools = CharacterRules.sortStringsByLocale(
-                sheet.toolProficiencies.map { it.trim() }.filter { it.isNotBlank() },
+            val effectiveTools = sheet.effectiveToolProficiencies
+            val tools = CharacterRules.sortByLocaleName(
+                effectiveTools.map { it.name },
                 strings.locale
-            )
+            ).map { idx ->
+                val tool = effectiveTools[idx]
+                val hasAbility = tool.abilityKey in DnDConstants.ABILITY_KEYS
+                val bonus = CharacterRules.formatModifier(CharacterRules.toolProficiencyBonus(sheet, tool))
+                when {
+                    hasAbility -> "${tool.name} (${strings.abilityShort(tool.abilityKey)} $bonus)"
+                    tool.proficiencyLevel > 0 -> "${tool.name} ($bonus)"
+                    else -> tool.name
+                }
+            }
             if (tools.isNotEmpty()) add("${strings.pdfToolsPrefix}: ${tools.joinToString(", ")}")
         }.joinToString("\n")
         setText("ProficienciesLang", profLines)

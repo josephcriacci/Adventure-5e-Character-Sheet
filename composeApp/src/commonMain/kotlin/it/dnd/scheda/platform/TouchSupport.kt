@@ -1,6 +1,7 @@
 package it.dnd.scheda.platform
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -17,8 +18,17 @@ expect fun Modifier.touchDragScrollOnly(
 ): Modifier
 
 @Composable
+expect fun Modifier.touchLazyVerticalDragScroll(state: LazyListState): Modifier
+
+@Composable
 expect fun DesktopVerticalScrollbar(
     scrollState: ScrollState,
+    modifier: Modifier = Modifier
+)
+
+@Composable
+expect fun DesktopLazyVerticalScrollbar(
+    lazyListState: LazyListState,
     modifier: Modifier = Modifier
 )
 

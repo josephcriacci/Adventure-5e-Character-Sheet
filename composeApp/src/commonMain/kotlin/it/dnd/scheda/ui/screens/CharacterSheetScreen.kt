@@ -10,8 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.EquipmentCompendium
+import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.platform.DesktopVerticalScrollbar
 import it.dnd.scheda.platform.PlatformBridge
@@ -54,6 +57,11 @@ fun CharacterSheetScreen(
     bridge: PlatformBridge,
     distanceUnit: DistanceUnit,
     weightUnit: WeightUnit,
+    spellCompendiums: List<SpellCompendium> = emptyList(),
+    characterCompendiums: List<CharacterCompendium> = emptyList(),
+    equipmentCompendiums: List<EquipmentCompendium> = emptyList(),
+    onImportCompendium: () -> Unit = {},
+    onImportEquipmentCompendium: () -> Unit = {},
     onUpdateSheet: (CharacterSheet) -> Unit,
     onBackToRoster: () -> Unit
 ) {
@@ -149,9 +157,21 @@ fun CharacterSheetScreen(
                                 Spacer(Modifier.height(14.dp))
                                 when (activeTab) {
                                     SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                                    SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                                    SheetTab.EQUIPMENT -> EquipmentTabContent(
+                                        sheet = sheet,
+                                        distanceUnit = distanceUnit,
+                                        weightUnit = weightUnit,
+                                        equipmentCompendiums = equipmentCompendiums,
+                                        onImportEquipmentCompendium = onImportEquipmentCompendium,
+                                        onUpdateSheet = onUpdateSheet
+                                    )
                                     SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
-                                    SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
+                                    SheetTab.SPELLS -> SpellsTabContent(
+                                        sheet = sheet,
+                                        spellCompendiums = spellCompendiums,
+                                        onImportCompendium = onImportCompendium,
+                                        onUpdateSheet = onUpdateSheet
+                                    )
                                     SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
                                     SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet)
                                 }
@@ -217,9 +237,21 @@ fun CharacterSheetScreen(
                         Spacer(Modifier.height(12.dp))
                         when (activeTab) {
                             SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                            SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                            SheetTab.EQUIPMENT -> EquipmentTabContent(
+                                sheet = sheet,
+                                distanceUnit = distanceUnit,
+                                weightUnit = weightUnit,
+                                equipmentCompendiums = equipmentCompendiums,
+                                onImportEquipmentCompendium = onImportEquipmentCompendium,
+                                onUpdateSheet = onUpdateSheet
+                            )
                             SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
-                            SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
+                            SheetTab.SPELLS -> SpellsTabContent(
+                                sheet = sheet,
+                                spellCompendiums = spellCompendiums,
+                                onImportCompendium = onImportCompendium,
+                                onUpdateSheet = onUpdateSheet
+                            )
                             SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
                             SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
                         }
@@ -242,6 +274,7 @@ fun CharacterSheetScreen(
             sheet = sheet,
             bridge = bridge,
             distanceUnit = distanceUnit,
+            characterCompendiums = characterCompendiums,
             onDismiss = { showEditProfile = false },
             onSave = { updated ->
                 onUpdateSheet(updated)
@@ -334,8 +367,19 @@ private fun CharacterHeaderSection(
             if (cleanRace.isNotBlank()) {
                 parts.add(cleanRace)
             }
+            val cleanBackground = sheet.background.trim()
+            if (cleanBackground.isNotBlank()) {
+                parts.add(cleanBackground)
+            }
             classLevels.values.forEach { (displayClass, lvl) ->
-                parts.add("$displayClass $lvl")
+                val sub = entries.firstOrNull {
+                    it.className.trim().equals(displayClass, ignoreCase = true) && it.subclassName.isNotBlank()
+                }?.subclassName?.trim().orEmpty()
+                if (sub.isNotBlank()) {
+                    parts.add("$displayClass ($sub) $lvl")
+                } else {
+                    parts.add("$displayClass $lvl")
+                }
             }
             if (unnamedCount > 0) {
                 if (classLevels.isNotEmpty() || unnamedCount > 1) {

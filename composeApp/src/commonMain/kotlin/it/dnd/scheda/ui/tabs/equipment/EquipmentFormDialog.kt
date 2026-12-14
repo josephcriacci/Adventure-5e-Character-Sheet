@@ -76,6 +76,14 @@ private class EquipmentFormState(
         val baseId = initial.id.ifBlank { UUID.randomUUID().toString() }
         val cleanWeight = maxOf(0, weightUnit.parseToPounds(weightText) ?: initial.weight)
         val cleanDesc = description.trim()
+        val cleanProps = properties.trim()
+        val textEditedManually = initial.customText || (
+            initial.sourceTag.isNotBlank() && (
+                name.trim() != initial.name.trim() ||
+                    cleanDesc != initial.description.trim() ||
+                    (selectedType == "Weapon" && cleanProps != initial.properties.trim())
+                )
+            )
 
         return when (selectedType) {
             "Weapon" -> initial.copy(
@@ -85,7 +93,7 @@ private class EquipmentFormState(
                 category = DnDConstants.WEAPON_CATEGORIES[weaponCatIdx],
                 attackType = DnDConstants.WEAPON_TYPES[weaponTypeIdx],
                 twoHanded = twoHanded,
-                properties = properties.trim(),
+                properties = cleanProps,
                 reach = if (weaponTypeIdx == 0) distanceUnit.parseRangeStringToCells(reach) else "",
                 range = if (weaponTypeIdx == 1) distanceUnit.parseRangeStringToCells(range) else "",
                 dice = dice.trim(),
@@ -97,7 +105,9 @@ private class EquipmentFormState(
                 extraDamage = extraDamages.filter { it.dice.isNotBlank() },
                 manualProficient = manualProficient,
                 weight = cleanWeight,
-                description = cleanDesc
+                description = cleanDesc,
+                sourceTag = initial.sourceTag,
+                customText = textEditedManually
             )
             "Armor" -> {
                 val armorCategory = DnDConstants.ARMOR_CATEGORIES[armorCatIdx]
@@ -114,7 +124,9 @@ private class EquipmentFormState(
                     equipped = equipped,
                     manualProficient = if (isSpecial) true else manualProficient,
                     weight = cleanWeight,
-                    description = cleanDesc
+                    description = cleanDesc,
+                    sourceTag = initial.sourceTag,
+                    customText = textEditedManually
                 )
             }
             "Shield" -> initial.copy(
@@ -126,7 +138,9 @@ private class EquipmentFormState(
                 equipped = equipped,
                 manualProficient = manualProficient,
                 weight = cleanWeight,
-                description = cleanDesc
+                description = cleanDesc,
+                sourceTag = initial.sourceTag,
+                customText = textEditedManually
             )
             "Consumable" -> initial.copy(
                 id = baseId,
@@ -136,7 +150,9 @@ private class EquipmentFormState(
                 usesPerUnit = maxOf(1, usesPerUnit),
                 currentUnitUsed = initial.currentUnitUsed.coerceIn(0, maxOf(1, usesPerUnit) - 1),
                 weight = cleanWeight,
-                description = cleanDesc
+                description = cleanDesc,
+                sourceTag = initial.sourceTag,
+                customText = textEditedManually
             )
             else -> initial.copy(
                 id = baseId,
@@ -144,7 +160,9 @@ private class EquipmentFormState(
                 type = "Other",
                 quantity = maxOf(1, quantity),
                 weight = cleanWeight,
-                description = cleanDesc
+                description = cleanDesc,
+                sourceTag = initial.sourceTag,
+                customText = textEditedManually
             )
         }
     }

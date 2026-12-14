@@ -6,10 +6,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import it.dnd.scheda.data.serialization.CharacterCompendiumSerializer
+import it.dnd.scheda.data.serialization.EquipmentCompendiumSerializer
 import it.dnd.scheda.data.serialization.SettingsSerializer
 import it.dnd.scheda.data.serialization.SheetSerializer
+import it.dnd.scheda.data.serialization.SpellCompendiumSerializer
 import it.dnd.scheda.domain.model.AppSettings
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.EquipmentCompendium
+import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.ui.i18n.AppStrings
 import org.jetbrains.skia.Image
 import java.awt.FileDialog
@@ -36,6 +42,9 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
         val portraitsDir = File(appDir, "portraits").apply { mkdirs() }
         val rosterFile = File(appDir, "characters.json")
         val settingsFile = File(appDir, "settings.json")
+        val compendiumsFile = File(appDir, "custom_spell_compendiums.json")
+        val charCompendiumsFile = File(appDir, "custom_character_compendiums.json")
+        val equipCompendiumsFile = File(appDir, "custom_equipment_compendiums.json")
 
         object : PlatformBridge {
             override fun loadCharacters(): List<CharacterSheet> {
@@ -65,6 +74,54 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
                 runCatching {
                     settingsFile.writeText(
                         SettingsSerializer.encode(settings),
+                        StandardCharsets.UTF_8
+                    )
+                }
+            }
+
+            override fun loadCustomSpellCompendiums(): List<SpellCompendium> {
+                if (!compendiumsFile.exists()) return emptyList()
+                return runCatching {
+                    SpellCompendiumSerializer.decodeList(compendiumsFile.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(emptyList())
+            }
+
+            override fun saveCustomSpellCompendiums(compendiums: List<SpellCompendium>) {
+                runCatching {
+                    compendiumsFile.writeText(
+                        SpellCompendiumSerializer.encodeList(compendiums),
+                        StandardCharsets.UTF_8
+                    )
+                }
+            }
+
+            override fun loadCustomCharacterCompendiums(): List<CharacterCompendium> {
+                if (!charCompendiumsFile.exists()) return emptyList()
+                return runCatching {
+                    CharacterCompendiumSerializer.decodeList(charCompendiumsFile.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(emptyList())
+            }
+
+            override fun saveCustomCharacterCompendiums(compendiums: List<CharacterCompendium>) {
+                runCatching {
+                    charCompendiumsFile.writeText(
+                        CharacterCompendiumSerializer.encodeList(compendiums),
+                        StandardCharsets.UTF_8
+                    )
+                }
+            }
+
+            override fun loadCustomEquipmentCompendiums(): List<EquipmentCompendium> {
+                if (!equipCompendiumsFile.exists()) return emptyList()
+                return runCatching {
+                    EquipmentCompendiumSerializer.decodeList(equipCompendiumsFile.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(emptyList())
+            }
+
+            override fun saveCustomEquipmentCompendiums(compendiums: List<EquipmentCompendium>) {
+                runCatching {
+                    equipCompendiumsFile.writeText(
+                        EquipmentCompendiumSerializer.encodeList(compendiums),
                         StandardCharsets.UTF_8
                     )
                 }

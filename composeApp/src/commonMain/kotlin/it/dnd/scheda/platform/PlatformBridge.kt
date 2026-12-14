@@ -3,7 +3,10 @@ package it.dnd.scheda.platform
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import it.dnd.scheda.domain.model.AppSettings
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.EquipmentCompendium
+import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
 
@@ -19,6 +22,12 @@ interface PlatformBridge {
 
     fun loadSettings(): AppSettings = AppSettings()
     fun saveSettings(settings: AppSettings) {}
+    fun loadCustomSpellCompendiums(): List<SpellCompendium> = emptyList()
+    fun saveCustomSpellCompendiums(compendiums: List<SpellCompendium>) {}
+    fun loadCustomCharacterCompendiums(): List<CharacterCompendium> = emptyList()
+    fun saveCustomCharacterCompendiums(compendiums: List<CharacterCompendium>) {}
+    fun loadCustomEquipmentCompendiums(): List<EquipmentCompendium> = emptyList()
+    fun saveCustomEquipmentCompendiums(compendiums: List<EquipmentCompendium>) {}
     fun exportPdfFile(suggestedFileName: String, sheet: CharacterSheet, onResult: (String) -> Unit)
 }
 

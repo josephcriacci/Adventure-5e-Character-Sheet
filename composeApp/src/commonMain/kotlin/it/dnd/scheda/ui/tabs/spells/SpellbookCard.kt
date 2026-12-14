@@ -38,9 +38,11 @@ internal fun SpellbookCard(
     activeCaster: HitDieEntry,
     casterDisplayName: String,
     hasMultipleCasters: Boolean,
+    showCompendiumButton: Boolean = true,
     sortedIndicesByLevel: Map<Int, List<Int>>,
     onUpdateSheet: (CharacterSheet) -> Unit,
     onAddSpell: () -> Unit,
+    onAddFromCompendium: () -> Unit,
     onEditSpell: (Int, SpellItem) -> Unit,
     onDeleteSpell: (Int, SpellItem) -> Unit,
     onInspectSpell: (SpellItem) -> Unit
@@ -435,17 +437,31 @@ internal fun SpellbookCard(
 
         if (!isEditingPrepared) {
             Spacer(Modifier.height(4.dp))
-            SmallActionButton(
-                label = if (hasMultipleCasters) {
-                    strings.addSpellForClassUpper(casterDisplayName.uppercase(strings.locale))
-                } else {
-                    strings.addSpellUpper
-                },
-                color = AppColors.Teal,
-                onClick = onAddSpell,
-                modifier = Modifier.fillMaxWidth(),
-                height = 48.dp
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (showCompendiumButton) {
+                    SmallActionButton(
+                        label = strings.addFromCompendiumUpper,
+                        color = AppColors.Gold,
+                        onClick = onAddFromCompendium,
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp
+                    )
+                }
+                SmallActionButton(
+                    label = if (hasMultipleCasters) {
+                        strings.addSpellForClassUpper(casterDisplayName.uppercase(strings.locale))
+                    } else {
+                        strings.addSpellUpper
+                    },
+                    color = AppColors.Teal,
+                    onClick = onAddSpell,
+                    modifier = Modifier.weight(1f),
+                    height = 48.dp
+                )
+            }
         }
     }
 }

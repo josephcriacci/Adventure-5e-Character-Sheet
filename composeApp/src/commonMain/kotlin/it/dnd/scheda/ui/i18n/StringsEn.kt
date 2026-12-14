@@ -146,6 +146,8 @@ object StringsEn : AppStrings {
         "level" -> if (useClassLevel) "+ Class level" else "+ Character level"
         "half_level" -> if (useClassLevel) "+ Half class level (rounded down)" else "+ Half character level (rounded down)"
         "half_level_up" -> if (useClassLevel) "+ Half class level (rounded up)" else "+ Half character level (rounded up)"
+        "level_x5" -> if (useClassLevel) "+ 5 × Class level" else "+ 5 × Character level"
+        "thresholds" -> if (useClassLevel) "By class level thresholds" else "By character level thresholds"
         else -> key
     }
 
@@ -487,6 +489,15 @@ object StringsEn : AppStrings {
     override val noToolsAdded = "No tools added"
     override val languagesPlaceholder = "E.g. Common, Elvish, Draconic"
     override val toolsPlaceholder = "E.g. Thieves' Tools, Lute"
+    override val toolProficiencyLevelLabel = "Proficiency level"
+    override val toolAbilityLabel = "Ability (optional)"
+    override val toolAbilityNoneOption = "None"
+    override fun toolProficiencyLevelName(level: Int): String = when (level) {
+        1 -> "½ Half proficiency"
+        2 -> "★ Proficiency"
+        3 -> "★★ Expertise"
+        else -> "☆ None"
+    }
     override val specificWeaponsTitle = "SPECIFIC WEAPONS (OPTIONAL)"
     override val specificWeaponsPlaceholder = "E.g. Shortsword, Rapier, Hand Crossbow"
     override val specificArmorsTitle = "SPECIFIC ARMOR OR SHIELDS (OPTIONAL)"
@@ -751,4 +762,105 @@ object StringsEn : AppStrings {
     override val pdfSavingThrowsPrefix = "Saving Throws"
     override val pdfSkillsPrefix = "Skills"
     override val pdfFeaturesPrefix = "Features"
+
+    // Spell compendium & legal attribution
+    override val addFromCompendiumUpper = "+ COMPENDIUM"
+    override val spellCompendiumTitle = "Spell Compendium"
+    override fun compendiumSpellCount(count: Int) = if (count == 1) "1 spell" else "$count spells"
+    override val compendiumSearchPlaceholder = "Search spell by name..."
+    override val compendiumAllFilter = "All"
+    override val compendiumSourceLabel = "Compendium"
+    override val compendiumClassFilterLabel = "Class"
+    override val compendiumSchoolFilterLabel = "School"
+    override val compendiumNoMatches = "No spells match the selected filters."
+    override val compendiumAddedUpper = "✓ ADDED"
+    override val compendiumImportJsonUpper = "+ IMPORT JSON"
+    override val compendiumExportTemplateUpper = "EXPORT TEMPLATE"
+    override val compendiumBuiltInBadge = "BUILT-IN"
+    override val compendiumCustomBadge = "CUSTOM"
+    override val compendiumDefaultCustomName = "Custom Compendium"
+    override fun compendiumImportedMessage(name: String, count: Int) =
+        "Imported \"$name\" ($count spells)."
+    override val compendiumInvalidJsonMessage =
+        "Invalid compendium JSON: expected a spell array or an object with a \"spells\" list."
+    override fun compendiumDeletedMessage(name: String) = "Compendium \"$name\" removed."
+    override val compendiumDeleteTitle = "Remove compendium"
+    override fun compendiumDeleteMessage(name: String) =
+        "Remove custom compendium \"$name\"? Spells already added to characters will be kept."
+    override val compendiumSectionTitle = "SPELL COMPENDIUMS"
+    override val compendiumSectionDescription =
+        "Manage built-in SRD 5.1 spells and import custom JSON spell compendiums (homebrew or personal packs)."
+    override val compendiumEmptyCustomNote =
+        "No custom compendiums imported yet. Import a JSON file or export the sample template to create your own."
+    override val legalAttributionSectionTitle = "LEGAL NOTICE & LICENSE"
+    override val legalAttributionSubtitle = "System Reference Document 5.1 · CC-BY-4.0"
+    override val legalAttributionText =
+        "This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode."
+    override fun spellClassDisplayName(classKey: String): String = classKey
+
+    // Character compendium (races, backgrounds, classes, subclasses)
+    override val raceLabel = "Race"
+    override val backgroundLabel = "Background"
+    override val backgroundPlaceholderLabel = "Custom background (e.g. Acolyte, Soldier)"
+    override val subclassLabel = "Subclass"
+    override val subclassPlaceholderLabel = "Custom subclass (e.g. Champion, Battle Master)"
+    override val customOptionLabel = "Custom..."
+    override val noneOptionLabel = "None"
+    override val autoAddCompendiumFeaturesLabel =
+        "Automatically update features, proficiency bonus, spell slots, and spell limits from race, background, class, and subclass"
+    override fun compendiumRaceTraitsPreview(count: Int) =
+        "Compendium racial traits: $count"
+    override fun compendiumBackgroundFeaturesPreview(names: String) =
+        "Background feature: $names"
+    override fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int) =
+        if (subclassCount > 0) {
+            "Unlocked at lvl $level: $classCount class + $subclassCount subclass features"
+        } else {
+            "Unlocked at lvl $level: $classCount class features"
+        }
+    override val characterCompendiumSectionTitle = "CHARACTER COMPENDIUMS (RACES, CLASSES, BACKGROUNDS)"
+    override val characterCompendiumSectionDescription =
+        "Manage built-in SRD 5.1 races, backgrounds, classes, and subclasses, or import custom JSON packs (homebrew or extra subclasses)."
+    override val characterCompendiumEmptyCustomNote =
+        "No custom character compendiums imported yet. Import a JSON file or export the sample template to add custom races, backgrounds, classes, or subclasses."
+    override val characterCompendiumDefaultCustomName = "Custom Character Compendium"
+    override fun characterCompendiumCounts(races: Int, backgrounds: Int, classes: Int) =
+        "$races races  ·  $backgrounds backgrounds  ·  $classes classes"
+    override fun characterCompendiumImportedMessage(name: String, count: Int) =
+        "Imported \"$name\" ($count entries)."
+    override val characterCompendiumInvalidJsonMessage =
+        "Invalid character compendium JSON: expected races, backgrounds, or classes."
+
+    // Equipment compendium
+    override val equipmentCompendiumTitle = "Equipment Compendium"
+    override fun equipmentCompendiumCount(count: Int) = if (count == 1) "1 item" else "$count items"
+    override val equipmentCompendiumSearchPlaceholder = "Search equipment by name or property..."
+    override val equipmentCompendiumNoMatches = "No equipment matches the selected filters."
+    override val equipmentCompendiumSectionTitle = "EQUIPMENT COMPENDIUMS"
+    override val equipmentCompendiumSectionDescription =
+        "Manage built-in SRD 5.1 weapons, armor, shields, consumables, tools, and gear, or import custom JSON packs."
+    override val equipmentCompendiumEmptyCustomNote =
+        "No custom equipment compendiums imported yet. Import a JSON file or export the sample template to add custom items."
+    override val equipmentCompendiumDefaultCustomName = "Custom Equipment Compendium"
+    override fun equipmentCompendiumImportedMessage(name: String, count: Int) =
+        "Imported \"$name\" ($count items)."
+    override val equipmentCompendiumInvalidJsonMessage =
+        "Invalid equipment compendium JSON: expected an item array or an object with an \"items\" list."
+    override fun equipmentCompendiumOwnedCount(count: Int) = "×$count"
+    override val equipmentCostLabel = "Cost"
+
+    // Compendiums master toggle
+    override val compendiumsMasterSectionTitle = "COMPENDIUMS"
+    override val compendiumsMasterToggleTitle = "Enable compendiums"
+    override val compendiumsMasterEnabledSubtitle = "Active · Built-in SRD 5.1 & custom packs enabled"
+    override val compendiumsMasterDisabledSubtitle = "Disabled · Full manual mode"
+    override val compendiumsMasterDescription =
+        "When disabled, the app returns to pure manual mode (no compendium pickers, no auto-added features or auto-calculated spell slots). Existing character data and imported packs are kept safe if you turn them back on."
+
+    // Feature level thresholds editor
+    override val featureThresholdsTitle = "Uses by level thresholds"
+    override val featureThresholdsHint = "Set the minimum level and total uses (tap ∞ for unlimited at that level)."
+    override val featureThresholdLevelShort = "Lv"
+    override val featureThresholdUsesShort = "Uses"
+    override val addThresholdUpper = "+ ADD THRESHOLD"
 }

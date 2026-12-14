@@ -7,9 +7,11 @@ import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -66,7 +68,16 @@ actual fun Modifier.touchDragScrollOnly(
 ): Modifier =
     this.desktopDragScroll(
         state = state,
-        orientation = if (vertical) Orientation.Vertical else Orientation.Horizontal
+        orientation = if (vertical) Orientation.Vertical else Orientation.Horizontal,
+        canScroll = { state.maxValue > 0 }
+    )
+
+@Composable
+actual fun Modifier.touchLazyVerticalDragScroll(state: LazyListState): Modifier =
+    this.desktopDragScroll(
+        state = state,
+        orientation = Orientation.Vertical,
+        canScroll = { state.canScrollForward || state.canScrollBackward }
     )
 
 @Composable
@@ -77,6 +88,19 @@ actual fun DesktopVerticalScrollbar(
     if (scrollState.maxValue <= 0) return
     VerticalScrollbar(
         adapter = rememberScrollbarAdapter(scrollState),
+        style = DesktopScrollbarStyle,
+        modifier = modifier
+    )
+}
+
+@Composable
+actual fun DesktopLazyVerticalScrollbar(
+    lazyListState: LazyListState,
+    modifier: Modifier
+) {
+    if (!lazyListState.canScrollForward && !lazyListState.canScrollBackward) return
+    VerticalScrollbar(
+        adapter = rememberScrollbarAdapter(lazyListState),
         style = DesktopScrollbarStyle,
         modifier = modifier
     )
@@ -118,8 +142,11 @@ actual fun Modifier.touchTextInputSupport(): Modifier =
 
 @Composable
 private fun Modifier.desktopDragScroll(
-    state: ScrollState,
-    orientation: Orientation
+    state: ScrollableState,
+    orientation: Orientation,
+    canScroll: () -> Boolean = {
+        if (state is ScrollState) state.maxValue > 0 else true
+    }
 ): Modifier {
     val scope = rememberCoroutineScope()
     val flingBehavior = ScrollableDefaults.flingBehavior()
@@ -133,7 +160,7 @@ private fun Modifier.desktopDragScroll(
             // touchscreen single-finger input into PointerType.Mouse primary-button drags.
             if (down.type != PointerType.Mouse) return@awaitEachGesture
             if (!currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-            if (state.maxValue <= 0) return@awaitEachGesture
+            if (!canScroll()) return@awaitEachGesture
 
             val hadActiveFling = flingHolder.job?.isActive == true
             if (hadActiveFling) {

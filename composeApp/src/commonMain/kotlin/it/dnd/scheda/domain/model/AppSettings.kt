@@ -146,5 +146,6 @@ enum class WeightUnit(
 data class AppSettings(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val distanceUnit: DistanceUnit = DistanceUnit.FEET,
-    val weightUnit: WeightUnit = WeightUnit.POUNDS
+    val weightUnit: WeightUnit = WeightUnit.POUNDS,
+    val compendiumsEnabled: Boolean = true
 )

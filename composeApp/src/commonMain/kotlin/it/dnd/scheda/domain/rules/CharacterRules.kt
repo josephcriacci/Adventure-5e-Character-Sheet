@@ -6,6 +6,7 @@ import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
+import it.dnd.scheda.domain.model.ToolProficiency
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
 import java.text.Collator
@@ -13,6 +14,9 @@ import java.util.Locale
 import kotlin.math.floor
 
 object CharacterRules {
+    fun proficiencyBonusForLevel(totalLevel: Int): Int =
+        2 + ((totalLevel.coerceIn(1, 20) - 1) / 4)
+
     fun modifier(score: Int): Int = floor((score - 10) / 2.0).toInt()
 
     fun formatModifier(value: Int): String = if (value >= 0) "+$value" else value.toString()
@@ -66,6 +70,17 @@ object CharacterRules {
         val baseMod = abilityModifier(sheet, abilityKey)
         val level = skillProficiencyLevel(sheet, index)
         return baseMod + skillProficiencyBonus(level, sheet.proficiency)
+    }
+
+    fun toolProficiencyBonus(sheet: CharacterSheet, tool: ToolProficiency): Int {
+        val level = tool.proficiencyLevel.coerceIn(0, 3)
+        val profBonus = skillProficiencyBonus(level, sheet.proficiency)
+        val abilMod = if (tool.abilityKey in DnDConstants.ABILITY_KEYS) {
+            abilityModifier(sheet, tool.abilityKey)
+        } else {
+            0
+        }
+        return abilMod + profBonus
     }
 
     fun skillsForAbilitySorted(abilityKey: String, strings: AppStrings = StringsEn): List<Int> {
@@ -236,15 +251,61 @@ object CharacterRules {
         return sheet.totalLevel.coerceIn(1, 20)
     }
 
+    fun isFeatureUnlimited(sheet: CharacterSheet, feature: FeatureItem): Boolean {
+        if (feature.isPassive || feature.unlimitedUses) return true
+        if (feature.usesByLevel.isNotEmpty()) {
+            val scalingLvl = featureScalingLevel(sheet, feature)
+            val threshold = feature.usesByLevel.entries
+                .filter { it.key <= scalingLvl }
+                .maxByOrNull { it.key }
+                ?.value
+            if (threshold != null && threshold < 0) return true
+        }
+        return false
+    }
+
+    fun effectiveFeatureRecharge(sheet: CharacterSheet, feature: FeatureItem): String {
+        if (feature.rechargeByLevel.isNotEmpty()) {
+            val scalingLvl = featureScalingLevel(sheet, feature)
+            val matched = feature.rechargeByLevel.entries
+                .filter { it.key <= scalingLvl }
+                .maxByOrNull { it.key }
+                ?.value
+            if (!matched.isNullOrBlank()) return matched
+        }
+        return feature.recharge
+    }
+
     fun featureMaxUses(sheet: CharacterSheet, feature: FeatureItem): Int {
-        if (feature.isPassive || feature.unlimitedUses) return 0
-        val base = maxOf(0, feature.baseUses)
+        if (isFeatureUnlimited(sheet, feature)) return 0
         val scalingLvl = featureScalingLevel(sheet, feature)
+        val thresholdValue = if (feature.usesByLevel.isNotEmpty()) {
+            feature.usesByLevel.entries
+                .filter { it.key <= scalingLvl }
+                .maxByOrNull { it.key }
+                ?.value
+        } else {
+            null
+        }
+        if (thresholdValue != null) {
+            if (thresholdValue < 0) return 0
+            val extra = when (feature.useScaling) {
+                "none", "thresholds" -> 0
+                "level" -> scalingLvl
+                "half_level" -> scalingLvl / 2
+                "half_level_up" -> (scalingLvl + 1) / 2
+                "level_x5" -> scalingLvl * 5
+                else -> abilityModifier(sheet, feature.useScaling)
+            }
+            return maxOf(1, thresholdValue + extra)
+        }
+        val base = maxOf(0, feature.baseUses)
         val bonus = when (feature.useScaling) {
-            "none" -> 0
+            "none", "thresholds" -> 0
             "level" -> scalingLvl
             "half_level" -> scalingLvl / 2
             "half_level_up" -> (scalingLvl + 1) / 2
+            "level_x5" -> scalingLvl * 5
             else -> abilityModifier(sheet, feature.useScaling)
         }
         return maxOf(1, base + bonus)
@@ -290,7 +351,7 @@ object CharacterRules {
         }
 
         val updatedFeatures = sheet.features.map { f ->
-            if (f.recharge == "Short Rest" && featureMaxUses(sheet, f) > 0) {
+            if (effectiveFeatureRecharge(sheet, f) == "Short Rest" && featureMaxUses(sheet, f) > 0) {
                 f.copy(used = 0)
             } else f
         }
@@ -326,7 +387,8 @@ object CharacterRules {
     fun completeLongRest(sheet: CharacterSheet): CharacterSheet {
         val resetSlots = sheet.slots.mapValues { (_, slot) -> slot.copy(used = 0) }
         val resetFeatures = sheet.features.map { f ->
-            if ((f.recharge == "Long Rest" || f.recharge == "Short Rest") && featureMaxUses(sheet, f) > 0) {
+            val rec = effectiveFeatureRecharge(sheet, f)
+            if ((rec == "Long Rest" || rec == "Short Rest") && featureMaxUses(sheet, f) > 0) {
                 f.copy(used = 0)
             } else f
         }

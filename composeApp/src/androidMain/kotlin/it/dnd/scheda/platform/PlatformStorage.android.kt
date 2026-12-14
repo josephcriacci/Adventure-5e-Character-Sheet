@@ -17,10 +17,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import it.dnd.scheda.data.serialization.CharacterCompendiumSerializer
+import it.dnd.scheda.data.serialization.EquipmentCompendiumSerializer
 import it.dnd.scheda.data.serialization.SettingsSerializer
 import it.dnd.scheda.data.serialization.SheetSerializer
+import it.dnd.scheda.data.serialization.SpellCompendiumSerializer
 import it.dnd.scheda.domain.model.AppSettings
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.EquipmentCompendium
+import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.ui.i18n.AppStrings
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -162,6 +168,60 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
                     .edit()
                     .putString("settings", raw)
                     .apply()
+            }
+
+            override fun loadCustomSpellCompendiums(): List<SpellCompendium> {
+                val file = File(context.filesDir, "custom_spell_compendiums.json")
+                if (!file.exists()) return emptyList()
+                return runCatching {
+                    SpellCompendiumSerializer.decodeList(file.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(emptyList())
+            }
+
+            override fun saveCustomSpellCompendiums(compendiums: List<SpellCompendium>) {
+                runCatching {
+                    val file = File(context.filesDir, "custom_spell_compendiums.json")
+                    file.writeText(
+                        SpellCompendiumSerializer.encodeList(compendiums),
+                        StandardCharsets.UTF_8
+                    )
+                }
+            }
+
+            override fun loadCustomCharacterCompendiums(): List<CharacterCompendium> {
+                val file = File(context.filesDir, "custom_character_compendiums.json")
+                if (!file.exists()) return emptyList()
+                return runCatching {
+                    CharacterCompendiumSerializer.decodeList(file.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(emptyList())
+            }
+
+            override fun saveCustomCharacterCompendiums(compendiums: List<CharacterCompendium>) {
+                runCatching {
+                    val file = File(context.filesDir, "custom_character_compendiums.json")
+                    file.writeText(
+                        CharacterCompendiumSerializer.encodeList(compendiums),
+                        StandardCharsets.UTF_8
+                    )
+                }
+            }
+
+            override fun loadCustomEquipmentCompendiums(): List<EquipmentCompendium> {
+                val file = File(context.filesDir, "custom_equipment_compendiums.json")
+                if (!file.exists()) return emptyList()
+                return runCatching {
+                    EquipmentCompendiumSerializer.decodeList(file.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(emptyList())
+            }
+
+            override fun saveCustomEquipmentCompendiums(compendiums: List<EquipmentCompendium>) {
+                runCatching {
+                    val file = File(context.filesDir, "custom_equipment_compendiums.json")
+                    file.writeText(
+                        EquipmentCompendiumSerializer.encodeList(compendiums),
+                        StandardCharsets.UTF_8
+                    )
+                }
             }
 
             override fun pickPortraitImage(onSelected: (String) -> Unit) {

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
+import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
@@ -40,6 +41,8 @@ internal val CenteredTagTextStyle = TextStyle(
 @Composable
 fun SpellsTabContent(
     sheet: CharacterSheet,
+    spellCompendiums: List<SpellCompendium> = emptyList(),
+    onImportCompendium: () -> Unit = {},
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
@@ -71,6 +74,7 @@ fun SpellsTabContent(
 
     var editingSpell by remember { mutableStateOf<Pair<Int, SpellItem>?>(null) }
     var inspectSpell by remember { mutableStateOf<SpellItem?>(null) }
+    var showCompendiumDialog by remember { mutableStateOf(false) }
 
     val sortedIndicesByLevel = remember(
         sheet.spells,
@@ -161,9 +165,11 @@ fun SpellsTabContent(
             activeCaster = activeCaster,
             casterDisplayName = activeCasterName,
             hasMultipleCasters = hasMultipleCasters,
+            showCompendiumButton = spellCompendiums.isNotEmpty(),
             sortedIndicesByLevel = sortedIndicesByLevel,
             onUpdateSheet = { currentOnUpdateSheet(it) },
             onAddSpell = { editingSpell = -1 to SpellItem(name = strings.defaultSpellName, casterClassId = activeCaster.id) },
+            onAddFromCompendium = { showCompendiumDialog = true },
             onEditSpell = { idx, spell ->
                 val resolvedSpell = spell.copy(
                     casterClassId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
@@ -231,6 +237,25 @@ fun SpellsTabContent(
                 saveSpell(index, saved)
                 editingSpell = null
             }
+        )
+    }
+
+    if (showCompendiumDialog) {
+        val existingSpellNamesLower = remember(sheet.spells, activeCaster.id, strings.language) {
+            sheet.spells
+                .filter { CharacterRules.effectiveSpellCasterClassId(sheet, it) == activeCaster.id }
+                .map { it.name.trim().lowercase(strings.locale) }
+                .toSet()
+        }
+        SpellCompendiumDialog(
+            compendiums = spellCompendiums,
+            activeCasterClassName = activeCaster.className,
+            existingSpellNamesLower = existingSpellNamesLower,
+            onAddSpell = { compendiumSpell ->
+                saveSpell(-1, compendiumSpell.toSpellItem(casterClassId = activeCaster.id))
+            },
+            onImportCompendium = onImportCompendium,
+            onDismiss = { showCompendiumDialog = false }
         )
     }
 

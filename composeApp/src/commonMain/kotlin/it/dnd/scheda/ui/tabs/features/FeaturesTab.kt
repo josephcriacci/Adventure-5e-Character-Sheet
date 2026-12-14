@@ -318,7 +318,8 @@ fun FeaturesTabContent(
 
     inspectFeature?.let { feature ->
         val maxUses = CharacterRules.featureMaxUses(sheet, feature)
-        val isUnlimited = feature.unlimitedUses || maxUses <= 0
+        val isUnlimited = CharacterRules.isFeatureUnlimited(sheet, feature) || maxUses <= 0
+        val effectiveRecharge = CharacterRules.effectiveFeatureRecharge(sheet, feature)
         val catLabel = strings.featureCategoryName(feature.category)
         val classLabel = if (feature.category == "Class Feature" && hasMultipleClasses) {
             val effectiveId = CharacterRules.effectiveFeatureClassId(sheet, feature)
@@ -336,7 +337,7 @@ fun FeaturesTabContent(
                 add(strings.type to strings.passiveTypeLabel)
             } else {
                 if (!isUnlimited) {
-                    add(strings.rechargeLabel to strings.rechargeName(feature.recharge))
+                    add(strings.rechargeLabel to strings.rechargeName(effectiveRecharge))
                 }
                 add(
                     strings.usesDetailLabel to if (isUnlimited) strings.unlimitedLabel
@@ -473,6 +474,8 @@ private fun FeatureCardRow(
 ) {
     val strings = LocalStrings.current
     val maxUses = CharacterRules.featureMaxUses(sheet, feature)
+    val isUnlimited = CharacterRules.isFeatureUnlimited(sheet, feature) || maxUses <= 0
+    val effectiveRecharge = CharacterRules.effectiveFeatureRecharge(sheet, feature)
     val used = feature.used.coerceIn(0, maxUses)
 
     Column(
@@ -494,8 +497,8 @@ private fun FeatureCardRow(
 
         val metaText = when {
             feature.isPassive -> strings.passiveShortLabel
-            feature.unlimitedUses || maxUses <= 0 -> strings.unlimitedUsesLabel
-            else -> strings.usesRemainingLabel(maxUses - used, maxUses, strings.rechargeName(feature.recharge))
+            isUnlimited -> strings.unlimitedUsesLabel
+            else -> strings.usesRemainingLabel(maxUses - used, maxUses, strings.rechargeName(effectiveRecharge))
         }
         Text(
             text = metaText,
@@ -521,16 +524,36 @@ private fun FeatureCardRow(
             }
         }
 
-        if (!feature.isPassive && maxUses > 0) {
+        if (!feature.isPassive && !isUnlimited && maxUses > 0) {
             Spacer(Modifier.height(8.dp))
-            val dots = buildString {
-                repeat(maxUses) { u -> append(if (u < maxUses - used) "●" else "○") }
-            }.trim()
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(text = dots, color = AppColors.Gold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                StepIconButton("-", AppColors.Muted, size = 40.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
-                Spacer(Modifier.width(6.dp))
-                StepIconButton("+", AppColors.Teal, size = 40.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
+            if (maxUses > 20) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "${maxUses - used} / $maxUses",
+                        color = AppColors.Gold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StepIconButton("-5", AppColors.Muted, size = 38.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 5)) })
+                    StepIconButton("-", AppColors.Muted, size = 38.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
+                    StepIconButton("+", AppColors.Teal, size = 38.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
+                    StepIconButton("+5", AppColors.Teal, size = 38.dp, onClick = { onUpdateUsed(maxOf(0, used - 5)) })
+                }
+            } else {
+                val dots = buildString {
+                    repeat(maxUses) { u -> append(if (u < maxUses - used) "●" else "○") }
+                }.trim()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(text = dots, color = AppColors.Gold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    StepIconButton("-", AppColors.Muted, size = 40.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
+                    Spacer(Modifier.width(6.dp))
+                    StepIconButton("+", AppColors.Teal, size = 40.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
+                }
             }
         }
     }
@@ -558,16 +581,30 @@ fun FeatureFormDialog(
     var isPassive by remember { mutableStateOf(initialFeature.isPassive) }
     var unlimitedUses by remember { mutableStateOf(initialFeature.unlimitedUses) }
     var baseUses by remember { mutableIntStateOf(maxOf(0, initialFeature.baseUses)) }
+    val initialScalingKey = if (initialFeature.usesByLevel.isNotEmpty() && initialFeature.useScaling == "none") {
+        "thresholds"
+    } else {
+        initialFeature.useScaling
+    }
     var scalingIdx by remember {
-        mutableIntStateOf(DnDConstants.FEATURE_USE_SCALING_KEYS.indexOf(initialFeature.useScaling).coerceAtLeast(0))
+        mutableIntStateOf(DnDConstants.FEATURE_USE_SCALING_KEYS.indexOf(initialScalingKey).coerceAtLeast(0))
     }
-    var rechargeIdx by remember {
-        mutableIntStateOf(DnDConstants.ABILITY_RECHARGES.indexOf(initialFeature.recharge).coerceAtLeast(0))
+    var thresholdRows by remember {
+        val initialRows = if (initialFeature.usesByLevel.isNotEmpty()) {
+            initialFeature.usesByLevel.entries.sortedBy { it.key }.map { it.key to it.value }
+        } else {
+            listOf(1 to maxOf(1, initialFeature.baseUses))
+        }
+        mutableStateOf(initialRows)
     }
+    val initialRechargeIdx = DnDConstants.ABILITY_RECHARGES.indexOf(initialFeature.recharge).coerceAtLeast(0)
+    var rechargeIdx by remember { mutableIntStateOf(initialRechargeIdx) }
     var description by remember { mutableStateOf(initialFeature.description) }
 
     val selectedCategory = DnDConstants.FEATURE_CATEGORIES[catIdx]
     val isClassFeature = selectedCategory == "Class Feature"
+    val selectedScalingKey = DnDConstants.FEATURE_USE_SCALING_KEYS.getOrElse(scalingIdx) { "none" }
+    val isThresholdScaling = selectedScalingKey == "thresholds"
 
     val categoryLabels = remember(strings.language) {
         DnDConstants.FEATURE_CATEGORIES.map { strings.featureCategoryName(it) }
@@ -595,18 +632,41 @@ fun FeatureFormDialog(
             } else {
                 ""
             }
+            val trimmedName = name.trim().ifBlank { strings.defaultFeatureName }
+            val trimmedDesc = description.trim()
+            val textEditedManually = initialFeature.customText || (
+                !isNew && initialFeature.sourceTag.isNotBlank() && (
+                    trimmedName != initialFeature.name.trim() || trimmedDesc != initialFeature.description.trim()
+                )
+            )
+            val savedThresholds = if (!isPassive && !unlimitedUses && isThresholdScaling) {
+                thresholdRows
+                    .associate { (lvl, uses) -> lvl.coerceIn(1, 20) to if (uses < 0) -1 else maxOf(1, uses) }
+                    .toSortedMap()
+            } else {
+                emptyMap()
+            }
+            val savedRechargeByLevel = if (rechargeIdx == initialRechargeIdx && !isPassive && !unlimitedUses) {
+                initialFeature.rechargeByLevel
+            } else {
+                emptyMap()
+            }
             onSave(
                 initialFeature.copy(
                     id = initialFeature.id.ifBlank { UUID.randomUUID().toString() },
-                    name = name.trim().ifBlank { strings.defaultFeatureName },
+                    name = trimmedName,
                     category = selectedCategory,
                     classId = chosenClassId,
                     isPassive = isPassive,
                     unlimitedUses = isPassive || unlimitedUses,
                     baseUses = maxOf(0, baseUses),
-                    useScaling = DnDConstants.FEATURE_USE_SCALING_KEYS[scalingIdx],
+                    useScaling = selectedScalingKey,
                     recharge = if (isPassive || unlimitedUses) "Never" else DnDConstants.ABILITY_RECHARGES[rechargeIdx],
-                    description = description.trim()
+                    usesByLevel = savedThresholds,
+                    rechargeByLevel = savedRechargeByLevel,
+                    description = trimmedDesc,
+                    sourceTag = initialFeature.sourceTag,
+                    customText = textEditedManually
                 )
             )
         }
@@ -626,13 +686,20 @@ fun FeatureFormDialog(
         if (!isPassive) {
             AppCheckRow(strings.unlimitedUsesCheckLabel, unlimitedUses, { unlimitedUses = it })
             if (!unlimitedUses) {
-                AppIntField(strings.baseUsesLabel, baseUses, { baseUses = it })
                 DropdownSelector(
                     label = strings.useScalingLabel,
                     options = scalingLabels,
                     selectedIndex = scalingIdx,
                     onSelect = { scalingIdx = it }
                 )
+                if (isThresholdScaling) {
+                    FeatureThresholdsEditor(
+                        rows = thresholdRows,
+                        onChange = { thresholdRows = it }
+                    )
+                } else {
+                    AppIntField(strings.baseUsesLabel, baseUses, { baseUses = it })
+                }
                 DropdownSelector(
                     label = strings.rechargeLabel,
                     options = rechargeLabels,
@@ -643,5 +710,119 @@ fun FeatureFormDialog(
         }
 
         AppTextField(strings.description, description, { description = it }, singleLine = false, minLines = 10)
+    }
+}
+
+@Composable
+private fun FeatureThresholdsEditor(
+    rows: List<Pair<Int, Int>>,
+    onChange: (List<Pair<Int, Int>>) -> Unit
+) {
+    val strings = LocalStrings.current
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(AppColors.Bg.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            .padding(10.dp)
+    ) {
+        Text(
+            text = strings.featureThresholdsTitle,
+            color = AppColors.Gold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = strings.featureThresholdsHint,
+            color = AppColors.Muted,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp
+        )
+        rows.forEachIndexed { idx, (lvl, uses) ->
+            val isUnlim = uses < 0
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    AppIntField(
+                        label = strings.featureThresholdLevelShort,
+                        value = lvl,
+                        onValueChange = { newLvl ->
+                            onChange(rows.toMutableList().apply {
+                                this[idx] = newLvl.coerceIn(1, 20) to uses
+                            })
+                        }
+                    )
+                }
+                Box(modifier = Modifier.weight(1.2f)) {
+                    if (isUnlim) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AppColors.CardEquipped,
+                            border = BorderStroke(1.dp, AppColors.Teal),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "∞ ${strings.unlimitedLabel}",
+                                    color = AppColors.Teal,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    } else {
+                        AppIntField(
+                            label = strings.featureThresholdUsesShort,
+                            value = maxOf(1, uses),
+                            onValueChange = { newUses ->
+                                onChange(rows.toMutableList().apply {
+                                    this[idx] = lvl to maxOf(1, newUses)
+                                })
+                            }
+                        )
+                    }
+                }
+                SmallActionButton(
+                    label = "∞",
+                    color = if (isUnlim) AppColors.Teal else AppColors.Muted,
+                    onClick = {
+                        onChange(rows.toMutableList().apply {
+                            this[idx] = lvl to if (isUnlim) 1 else -1
+                        })
+                    },
+                    modifier = Modifier.width(40.dp),
+                    height = 42.dp
+                )
+                if (rows.size > 1) {
+                    SmallActionButton(
+                        label = "×",
+                        color = AppColors.RedAccent,
+                        onClick = {
+                            onChange(rows.toMutableList().apply { removeAt(idx) })
+                        },
+                        modifier = Modifier.width(40.dp),
+                        height = 42.dp
+                    )
+                }
+            }
+        }
+        SmallActionButton(
+            label = strings.addThresholdUpper,
+            color = AppColors.Teal,
+            onClick = {
+                val maxLvl = rows.maxOfOrNull { it.first } ?: 1
+                val maxUses = rows.filter { it.second > 0 }.maxOfOrNull { it.second } ?: 1
+                val nextLvl = (maxLvl + 3).coerceAtMost(20)
+                onChange(rows + (nextLvl to (maxUses + 1)))
+            },
+            modifier = Modifier.fillMaxWidth(),
+            height = 36.dp
+        )
     }
 }

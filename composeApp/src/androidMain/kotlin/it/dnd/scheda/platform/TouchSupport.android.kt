@@ -2,6 +2,7 @@ package it.dnd.scheda.platform
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,8 +22,17 @@ actual fun Modifier.touchDragScrollOnly(
 ): Modifier = this
 
 @Composable
+actual fun Modifier.touchLazyVerticalDragScroll(state: LazyListState): Modifier = this
+
+@Composable
 actual fun DesktopVerticalScrollbar(
     scrollState: ScrollState,
+    modifier: Modifier
+) = Unit
+
+@Composable
+actual fun DesktopLazyVerticalScrollbar(
+    lazyListState: LazyListState,
     modifier: Modifier
 ) = Unit
 

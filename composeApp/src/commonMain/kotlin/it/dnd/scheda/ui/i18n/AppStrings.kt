@@ -189,6 +189,10 @@ interface AppStrings {
     val noToolsAdded: String
     val languagesPlaceholder: String
     val toolsPlaceholder: String
+    val toolProficiencyLevelLabel: String
+    val toolAbilityLabel: String
+    val toolAbilityNoneOption: String
+    fun toolProficiencyLevelName(level: Int): String
     val specificWeaponsTitle: String
     val specificWeaponsPlaceholder: String
     val specificArmorsTitle: String
@@ -431,6 +435,83 @@ interface AppStrings {
     val pdfSavingThrowsPrefix: String
     val pdfSkillsPrefix: String
     val pdfFeaturesPrefix: String
+
+    // Spell compendium & legal attribution
+    val addFromCompendiumUpper: String
+    val spellCompendiumTitle: String
+    fun compendiumSpellCount(count: Int): String
+    val compendiumSearchPlaceholder: String
+    val compendiumAllFilter: String
+    val compendiumSourceLabel: String
+    val compendiumClassFilterLabel: String
+    val compendiumSchoolFilterLabel: String
+    val compendiumNoMatches: String
+    val compendiumAddedUpper: String
+    val compendiumImportJsonUpper: String
+    val compendiumExportTemplateUpper: String
+    val compendiumBuiltInBadge: String
+    val compendiumCustomBadge: String
+    val compendiumDefaultCustomName: String
+    fun compendiumImportedMessage(name: String, count: Int): String
+    val compendiumInvalidJsonMessage: String
+    fun compendiumDeletedMessage(name: String): String
+    val compendiumDeleteTitle: String
+    fun compendiumDeleteMessage(name: String): String
+    val compendiumSectionTitle: String
+    val compendiumSectionDescription: String
+    val compendiumEmptyCustomNote: String
+    val legalAttributionSectionTitle: String
+    val legalAttributionSubtitle: String
+    val legalAttributionText: String
+    fun spellClassDisplayName(classKey: String): String
+
+    // Character compendium (races, backgrounds, classes, subclasses)
+    val raceLabel: String
+    val backgroundLabel: String
+    val backgroundPlaceholderLabel: String
+    val subclassLabel: String
+    val subclassPlaceholderLabel: String
+    val customOptionLabel: String
+    val noneOptionLabel: String
+    val autoAddCompendiumFeaturesLabel: String
+    fun compendiumRaceTraitsPreview(count: Int): String
+    fun compendiumBackgroundFeaturesPreview(names: String): String
+    fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int): String
+    val characterCompendiumSectionTitle: String
+    val characterCompendiumSectionDescription: String
+    val characterCompendiumEmptyCustomNote: String
+    val characterCompendiumDefaultCustomName: String
+    fun characterCompendiumCounts(races: Int, backgrounds: Int, classes: Int): String
+    fun characterCompendiumImportedMessage(name: String, count: Int): String
+    val characterCompendiumInvalidJsonMessage: String
+
+    // Equipment compendium
+    val equipmentCompendiumTitle: String
+    fun equipmentCompendiumCount(count: Int): String
+    val equipmentCompendiumSearchPlaceholder: String
+    val equipmentCompendiumNoMatches: String
+    val equipmentCompendiumSectionTitle: String
+    val equipmentCompendiumSectionDescription: String
+    val equipmentCompendiumEmptyCustomNote: String
+    val equipmentCompendiumDefaultCustomName: String
+    fun equipmentCompendiumImportedMessage(name: String, count: Int): String
+    val equipmentCompendiumInvalidJsonMessage: String
+    fun equipmentCompendiumOwnedCount(count: Int): String
+    val equipmentCostLabel: String
+
+    // Compendiums master toggle
+    val compendiumsMasterSectionTitle: String
+    val compendiumsMasterToggleTitle: String
+    val compendiumsMasterEnabledSubtitle: String
+    val compendiumsMasterDisabledSubtitle: String
+    val compendiumsMasterDescription: String
+
+    // Feature level thresholds editor
+    val featureThresholdsTitle: String
+    val featureThresholdsHint: String
+    val featureThresholdLevelShort: String
+    val featureThresholdUsesShort: String
+    val addThresholdUpper: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

@@ -12,10 +12,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.HitDieEntry
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
+import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
+import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.platform.PlatformBridge
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
@@ -32,11 +37,14 @@ import java.util.UUID
 private data class HitDieDraft(
     val id: String = UUID.randomUUID().toString(),
     val className: String = "",
+    val subclassName: String = "",
+    val useCustomClass: Boolean = true,
+    val useCustomSubclass: Boolean = false,
     val dieSizeIdx: Int = 1, // default d8
     val count: Int = 1,
-    val casterTypeIdx: Int = 0, // 0 = Nessuno, 1 = Incantatore Preparato, 2 = Incantatore Innato
+    val casterTypeIdx: Int = 0, // 0 = None, 1 = Prepared Caster, 2 = Innate Caster
     val isHalfCaster: Boolean = false,
-    val castingAbilityIdx: Int = 0, // default Intelligenza
+    val castingAbilityIdx: Int = 0, // default Intelligence
     val preparedSpellLimit: Int = 0,
     val preparedSpellBonus: Int = 0,
     val cantripLimit: Int = 0
@@ -48,6 +56,9 @@ private data class HitDieDraft(
 private data class CharacterProfileDraft(
     val name: String,
     val race: String,
+    val useCustomRace: Boolean,
+    val background: String,
+    val useCustomBackground: Boolean,
     val sizeIdx: Int,
     val hitDice: List<HitDieDraft>,
     val hpMax: Int,
@@ -55,7 +66,8 @@ private data class CharacterProfileDraft(
     val swimSpeedText: String,
     val flySpeedText: String,
     val portraitUri: String,
-    val hasCompanions: Boolean
+    val hasCompanions: Boolean,
+    val autoSyncCompendiumFeatures: Boolean = true
 ) {
     val totalLevel: Int
         get() = hitDice.sumOf { maxOf(1, it.count) }.coerceAtLeast(1)
@@ -63,12 +75,18 @@ private data class CharacterProfileDraft(
 
 private fun CharacterSheet.toProfileDraft(
     distanceUnit: DistanceUnit,
-    strings: AppStrings
+    strings: AppStrings,
+    catalog: MergedCharacterCatalog
 ): CharacterProfileDraft {
     val initialEntries = effectiveHitDice.map { entry ->
+        val matchedClass = catalog.findClassByName(entry.className)
+        val matchedSubclass = catalog.findSubclass(matchedClass, entry.subclassName)
         HitDieDraft(
             id = entry.id.ifBlank { UUID.randomUUID().toString() },
             className = entry.className,
+            subclassName = entry.subclassName,
+            useCustomClass = matchedClass == null,
+            useCustomSubclass = entry.subclassName.isNotBlank() && matchedSubclass == null,
             dieSizeIdx = DnDConstants.HIT_DIE_SIZES.indexOf(entry.dieSize).coerceAtLeast(0),
             count = entry.count.coerceAtLeast(1),
             casterTypeIdx = when {
@@ -88,10 +106,15 @@ private fun CharacterSheet.toProfileDraft(
     val resolvedSizeIdx = DnDConstants.CREATURE_SIZES.indexOf(size).let {
         if (it >= 0) it else defaultMediumIdx
     }
+    val matchedRace = catalog.findRaceByName(race)
+    val matchedBg = catalog.findBackgroundByName(background)
 
     return CharacterProfileDraft(
         name = name,
         race = race,
+        useCustomRace = matchedRace == null,
+        background = background,
+        useCustomBackground = background.isNotBlank() && matchedBg == null,
         sizeIdx = resolvedSizeIdx,
         hitDice = initialEntries,
         hpMax = hpMax,
@@ -99,20 +122,23 @@ private fun CharacterSheet.toProfileDraft(
         swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false, strings = strings),
         flySpeedText = distanceUnit.format(flySpeed, includeUnit = false, strings = strings),
         portraitUri = portraitUri,
-        hasCompanions = effectiveHasCompanions
+        hasCompanions = effectiveHasCompanions,
+        autoSyncCompendiumFeatures = true
     )
 }
 
 private fun CharacterSheet.applyProfileDraft(
     draft: CharacterProfileDraft,
     distanceUnit: DistanceUnit,
-    strings: AppStrings
+    strings: AppStrings,
+    catalog: MergedCharacterCatalog
 ): CharacterSheet {
-    val normalizedEntries = draft.hitDice
+    val rawEntries = draft.hitDice
         .map { item ->
             HitDieEntry(
                 id = item.id.ifBlank { UUID.randomUUID().toString() },
                 className = item.className.trim(),
+                subclassName = item.subclassName.trim(),
                 dieSize = DnDConstants.HIT_DIE_SIZES[item.dieSizeIdx],
                 count = item.count.coerceIn(1, 20),
                 isSpellcaster = item.isSpellcaster,
@@ -128,7 +154,67 @@ private fun CharacterSheet.applyProfileDraft(
             listOf(HitDieEntry(className = "", dieSize = 8, count = 1))
         }
 
+    val hasCompendiums = catalog.races.isNotEmpty() || catalog.backgrounds.isNotEmpty() || catalog.classes.isNotEmpty()
+    val shouldAutoSync = draft.autoSyncCompendiumFeatures && hasCompendiums
+
+    val prevById = effectiveHitDice.associateBy { it.id }
+    val normalizedEntries = if (shouldAutoSync) {
+        rawEntries.map { entry ->
+            if (!entry.isSpellcaster) {
+                entry
+            } else {
+                val prev = prevById[entry.id]
+                val classConfigChanged = prev == null ||
+                    !prev.className.trim().equals(entry.className, ignoreCase = true) ||
+                    !prev.subclassName.trim().equals(entry.subclassName, ignoreCase = true) ||
+                    prev.count != entry.count ||
+                    prev.isSpellcaster != entry.isSpellcaster ||
+                    prev.isPreparedCaster != entry.isPreparedCaster ||
+                    prev.isHalfCaster != entry.isHalfCaster
+                val hasUnsetLimits = entry.cantripLimit == 0 && (entry.isPreparedCaster || entry.preparedSpellLimit == 0)
+                if (classConfigChanged || hasUnsetLimits) {
+                    val limits = SpellcastingProgression.computeClassSpellLimits(entry, catalog)
+                    if (limits != null) {
+                        entry.copy(
+                            cantripLimit = limits.cantrips.coerceIn(0, 99),
+                            preparedSpellLimit = (limits.knownSpells ?: entry.preparedSpellLimit).coerceIn(0, 99)
+                        )
+                    } else {
+                        entry
+                    }
+                } else {
+                    entry
+                }
+            }
+        }
+    } else {
+        rawEntries
+    }
+
+    val casterConfigChanged = effectiveHitDice.size != normalizedEntries.size ||
+        normalizedEntries.any { entry ->
+            val prev = prevById[entry.id]
+            prev == null ||
+                !prev.className.trim().equals(entry.className, ignoreCase = true) ||
+                !prev.subclassName.trim().equals(entry.subclassName, ignoreCase = true) ||
+                prev.count != entry.count ||
+                prev.isSpellcaster != entry.isSpellcaster ||
+                prev.isPreparedCaster != entry.isPreparedCaster ||
+                prev.isHalfCaster != entry.isHalfCaster
+        }
+    val hasEmptySlotsForCaster = normalizedEntries.any { it.isSpellcaster } && slots.values.all { it.max == 0 }
+    val finalSlots = if (shouldAutoSync && (casterConfigChanged || hasEmptySlotsForCaster)) {
+        SpellcastingProgression.computeSpellSlots(normalizedEntries, slots, catalog)
+    } else {
+        slots
+    }
+
     val newTotalLevel = normalizedEntries.sumOf { it.count }.coerceAtLeast(1)
+    val finalProficiency = if (shouldAutoSync && (newTotalLevel != totalLevel || proficiency == 2)) {
+        CharacterRules.proficiencyBonusForLevel(newTotalLevel)
+    } else {
+        proficiency
+    }
     val totalsBySize = normalizedEntries
         .groupBy { it.dieSize }
         .mapValues { (_, items) -> items.sumOf { it.count } }
@@ -165,7 +251,7 @@ private fun CharacterSheet.applyProfileDraft(
         spells
     }
 
-    val updatedFeatures = if (features.any { it.category == "Class Feature" && it.classId.isBlank() }) {
+    val anchoredFeatures = if (features.any { it.category == "Class Feature" && it.classId.isBlank() }) {
         features.map { feature ->
             if (feature.category == "Class Feature" && feature.classId.isBlank()) {
                 feature.copy(classId = primaryEntry.id)
@@ -177,9 +263,25 @@ private fun CharacterSheet.applyProfileDraft(
         features
     }
 
+    val cleanRace = draft.race.trim()
+    val cleanBackground = draft.background.trim()
+    val finalFeatures = if (shouldAutoSync) {
+        CharacterCompendiumSync.syncFeatures(
+            existingFeatures = anchoredFeatures,
+            raceName = cleanRace,
+            backgroundName = cleanBackground,
+            classEntries = normalizedEntries,
+            catalog = catalog,
+            language = strings.language
+        )
+    } else {
+        anchoredFeatures
+    }
+
     return copy(
         name = draft.name.trim().ifBlank { strings.defaultCharacterFallbackName },
-        race = draft.race.trim(),
+        race = cleanRace,
+        background = cleanBackground,
         size = DnDConstants.CREATURE_SIZES.getOrElse(draft.sizeIdx) { "Medium" },
         hitDice = normalizedEntries,
         hitDiceUsedBySize = clampedUsedBySize,
@@ -188,6 +290,7 @@ private fun CharacterSheet.applyProfileDraft(
             .mapNotNull { it.className.takeIf(String::isNotBlank) }
             .joinToString(" / "),
         level = newTotalLevel,
+        proficiency = finalProficiency,
         hitDie = primaryEntry.dieSize,
         hitDiceUsed = clampedUsedBySize.values.sum().coerceIn(0, newTotalLevel),
         hpMax = safeHpMax,
@@ -200,8 +303,9 @@ private fun CharacterSheet.applyProfileDraft(
         castingAbility = firstCaster?.castingAbility ?: castingAbility,
         preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
         cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
+        slots = finalSlots,
         spells = updatedSpells,
-        features = updatedFeatures,
+        features = finalFeatures,
         hasCompanions = draft.hasCompanions
     )
 }
@@ -211,22 +315,50 @@ fun EditCharacterProfileDialog(
     sheet: CharacterSheet,
     bridge: PlatformBridge,
     distanceUnit: DistanceUnit,
+    characterCompendiums: List<CharacterCompendium> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
-    var draft by remember(sheet, distanceUnit, strings.language) {
-        mutableStateOf(sheet.toProfileDraft(distanceUnit, strings))
+    val catalog = remember(characterCompendiums) {
+        CharacterCompendiumSync.mergeCatalog(characterCompendiums)
+    }
+    var draft by remember(sheet, distanceUnit, strings.language, catalog) {
+        mutableStateOf(sheet.toProfileDraft(distanceUnit, strings, catalog))
     }
     val sizeLabels = remember(strings.language) {
         DnDConstants.CREATURE_SIZES.map { strings.creatureSizeName(it) }
     }
     val unitShort = strings.distanceUnitShort(distanceUnit)
 
+    val raceOptions = remember(catalog.races, strings.language) {
+        catalog.races.map { it.name } + strings.customOptionLabel
+    }
+    val selectedRaceIdx = if (draft.useCustomRace) {
+        raceOptions.lastIndex
+    } else {
+        catalog.races.indexOfFirst { it.name.equals(draft.race, ignoreCase = true) }
+            .let { if (it >= 0) it else raceOptions.lastIndex }
+    }
+    val matchedRace = if (!draft.useCustomRace) catalog.findRaceByName(draft.race) else null
+
+    val backgroundOptions = remember(catalog.backgrounds, strings.language) {
+        listOf(strings.noneOptionLabel) + catalog.backgrounds.map { it.name } + strings.customOptionLabel
+    }
+    val selectedBgIdx = when {
+        draft.useCustomBackground -> backgroundOptions.lastIndex
+        draft.background.isBlank() -> 0
+        else -> {
+            val found = catalog.backgrounds.indexOfFirst { it.name.equals(draft.background, ignoreCase = true) }
+            if (found >= 0) found + 1 else backgroundOptions.lastIndex
+        }
+    }
+    val matchedBg = if (!draft.useCustomBackground) catalog.findBackgroundByName(draft.background) else null
+
     FormDialog(
         title = strings.editProfileDialogTitle,
         onDismiss = onDismiss,
-        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit, strings)) }
+        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit, strings, catalog)) }
     ) {
         CharacterPortraitPickerRow(
             portraitUri = draft.portraitUri,
@@ -235,7 +367,72 @@ fun EditCharacterProfileDialog(
         )
 
         AppTextField(strings.characterNameLabel, draft.name, { draft = draft.copy(name = it) })
-        AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
+
+        if (catalog.races.isNotEmpty()) {
+            DropdownSelector(
+                label = strings.raceLabel,
+                options = raceOptions,
+                selectedIndex = selectedRaceIdx.coerceIn(0, raceOptions.lastIndex),
+                onSelect = { idx ->
+                    if (idx == raceOptions.lastIndex) {
+                        draft = draft.copy(useCustomRace = true)
+                    } else {
+                        val picked = catalog.races[idx]
+                        val nextSizeIdx = DnDConstants.CREATURE_SIZES.indexOf(picked.size)
+                            .let { if (it >= 0) it else draft.sizeIdx }
+                        draft = draft.copy(
+                            race = picked.name,
+                            useCustomRace = false,
+                            sizeIdx = nextSizeIdx,
+                            speedText = distanceUnit.format(picked.speedCells, includeUnit = false, strings = strings)
+                        )
+                    }
+                }
+            )
+            if (draft.useCustomRace) {
+                AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
+            } else if (matchedRace != null && matchedRace.traits.isNotEmpty()) {
+                Text(
+                    text = strings.compendiumRaceTraitsPreview(matchedRace.traits.size),
+                    color = AppColors.Teal,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+        } else {
+            AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
+        }
+
+        if (catalog.backgrounds.isNotEmpty()) {
+            DropdownSelector(
+                label = strings.backgroundLabel,
+                options = backgroundOptions,
+                selectedIndex = selectedBgIdx.coerceIn(0, backgroundOptions.lastIndex),
+                onSelect = { idx ->
+                    when (idx) {
+                        0 -> draft = draft.copy(background = "", useCustomBackground = false)
+                        backgroundOptions.lastIndex -> draft = draft.copy(useCustomBackground = true)
+                        else -> {
+                            val picked = catalog.backgrounds[idx - 1]
+                            draft = draft.copy(background = picked.name, useCustomBackground = false)
+                        }
+                    }
+                }
+            )
+            if (draft.useCustomBackground) {
+                AppTextField(strings.backgroundPlaceholderLabel, draft.background, { draft = draft.copy(background = it) })
+            } else if (matchedBg != null && matchedBg.features.isNotEmpty()) {
+                Text(
+                    text = strings.compendiumBackgroundFeaturesPreview(matchedBg.features.joinToString(", ") { it.name }),
+                    color = AppColors.Teal,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+        } else {
+            AppTextField(strings.backgroundPlaceholderLabel, draft.background, { draft = draft.copy(background = it) })
+        }
+
         DropdownSelector(
             label = strings.sizeLabel,
             options = sizeLabels,
@@ -246,6 +443,7 @@ fun EditCharacterProfileDialog(
         HitDiceClassesEditor(
             entries = draft.hitDice,
             totalLevel = draft.totalLevel,
+            catalog = catalog,
             onChange = { updated -> draft = draft.copy(hitDice = updated) }
         )
 
@@ -253,6 +451,15 @@ fun EditCharacterProfileDialog(
         AppTextField(strings.groundSpeedLabel(unitShort), draft.speedText, { draft = draft.copy(speedText = it) })
         AppTextField(strings.swimSpeedLabel(unitShort), draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
         AppTextField(strings.flySpeedLabel(unitShort), draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
+
+        if (catalog.races.isNotEmpty() || catalog.backgrounds.isNotEmpty() || catalog.classes.isNotEmpty()) {
+            HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
+            AppCheckRow(
+                label = strings.autoAddCompendiumFeaturesLabel,
+                checked = draft.autoSyncCompendiumFeatures,
+                onCheckedChange = { draft = draft.copy(autoSyncCompendiumFeatures = it) }
+            )
+        }
 
         HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
         AppCheckRow(
@@ -267,11 +474,15 @@ fun EditCharacterProfileDialog(
 private fun HitDiceClassesEditor(
     entries: List<HitDieDraft>,
     totalLevel: Int,
+    catalog: MergedCharacterCatalog,
     onChange: (List<HitDieDraft>) -> Unit
 ) {
     val strings = LocalStrings.current
     val castingAbilityLabels = remember(strings.language) {
         DnDConstants.CASTING_ABILITY_KEYS.map { strings.abilityName(it) }
+    }
+    val classOptions = remember(catalog.classes, strings.language) {
+        catalog.classes.map { it.name } + strings.customOptionLabel
     }
 
     HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
@@ -299,6 +510,28 @@ private fun HitDiceClassesEditor(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         entries.forEachIndexed { idx, entry ->
             key(entry.id) {
+                val matchedClass = if (!entry.useCustomClass) catalog.findClassByName(entry.className) else null
+                val selectedClassIdx = if (entry.useCustomClass) {
+                    classOptions.lastIndex
+                } else {
+                    catalog.classes.indexOfFirst { it.name.equals(entry.className, ignoreCase = true) }
+                        .let { if (it >= 0) it else classOptions.lastIndex }
+                }
+
+                val availableSubclasses = matchedClass?.subclasses.orEmpty()
+                val subclassOptions = listOf(strings.noneOptionLabel) +
+                    availableSubclasses.map { it.name } +
+                    strings.customOptionLabel
+                val selectedSubIdx = when {
+                    entry.useCustomSubclass -> subclassOptions.lastIndex
+                    entry.subclassName.isBlank() -> 0
+                    else -> {
+                        val found = availableSubclasses.indexOfFirst { it.name.equals(entry.subclassName, ignoreCase = true) }
+                        if (found >= 0) found + 1 else subclassOptions.lastIndex
+                    }
+                }
+                val matchedSub = if (!entry.useCustomSubclass) catalog.findSubclass(matchedClass, entry.subclassName) else null
+
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
@@ -335,15 +568,140 @@ private fun HitDiceClassesEditor(
                         }
                     }
 
-                    AppTextField(
-                        label = strings.associatedClassLabel,
-                        value = entry.className,
-                        onValueChange = { newClass ->
-                            onChange(entries.toMutableList().apply {
-                                this[idx] = entry.copy(className = newClass)
-                            })
+                    if (catalog.classes.isNotEmpty()) {
+                        DropdownSelector(
+                            label = strings.classFieldLabel,
+                            options = classOptions,
+                            selectedIndex = selectedClassIdx.coerceIn(0, classOptions.lastIndex),
+                            onSelect = { selIdx ->
+                                onChange(entries.toMutableList().apply {
+                                    if (selIdx == classOptions.lastIndex) {
+                                        this[idx] = entry.copy(useCustomClass = true)
+                                    } else {
+                                        val picked = catalog.classes[selIdx]
+                                        val nextDieIdx = DnDConstants.HIT_DIE_SIZES.indexOf(picked.hitDie)
+                                            .let { if (it >= 0) it else entry.dieSizeIdx }
+                                        val nextCasterType = when {
+                                            !picked.isSpellcaster -> 0
+                                            picked.isPreparedCaster -> 1
+                                            else -> 2
+                                        }
+                                        val nextCastAbilIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf(picked.castingAbility)
+                                            .let { if (it >= 0) it else entry.castingAbilityIdx }
+                                        val keepSub = picked.subclasses.any { it.name.equals(entry.subclassName, ignoreCase = true) }
+                                        this[idx] = entry.copy(
+                                            className = picked.name,
+                                            useCustomClass = false,
+                                            subclassName = if (keepSub) entry.subclassName else "",
+                                            useCustomSubclass = false,
+                                            dieSizeIdx = nextDieIdx,
+                                            casterTypeIdx = nextCasterType,
+                                            isHalfCaster = picked.isHalfCaster,
+                                            castingAbilityIdx = nextCastAbilIdx
+                                        )
+                                    }
+                                })
+                            }
+                        )
+                        if (entry.useCustomClass) {
+                            AppTextField(
+                                label = strings.associatedClassLabel,
+                                value = entry.className,
+                                onValueChange = { newClass ->
+                                    onChange(entries.toMutableList().apply {
+                                        this[idx] = entry.copy(className = newClass)
+                                    })
+                                }
+                            )
                         }
-                    )
+                    } else {
+                        AppTextField(
+                            label = strings.associatedClassLabel,
+                            value = entry.className,
+                            onValueChange = { newClass ->
+                                onChange(entries.toMutableList().apply {
+                                    this[idx] = entry.copy(className = newClass)
+                                })
+                            }
+                        )
+                    }
+
+                    if (catalog.classes.isNotEmpty()) {
+                        DropdownSelector(
+                            label = strings.subclassLabel,
+                            options = subclassOptions,
+                            selectedIndex = selectedSubIdx.coerceIn(0, subclassOptions.lastIndex),
+                            onSelect = { selSub ->
+                                onChange(entries.toMutableList().apply {
+                                    val nextSubName = when (selSub) {
+                                        0 -> ""
+                                        subclassOptions.lastIndex -> entry.subclassName
+                                        else -> availableSubclasses[selSub - 1].name
+                                    }
+                                    val isThirdCaster = selSub != subclassOptions.lastIndex &&
+                                        SpellcastingProgression.isThirdCasterSubclass(nextSubName)
+                                    val wasThirdCaster = SpellcastingProgression.isThirdCasterSubclass(entry.subclassName)
+                                    val intIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf("int").coerceAtLeast(0)
+                                    val updatedCasterType = when {
+                                        isThirdCaster -> 2 // Known / Innate
+                                        wasThirdCaster && matchedClass != null && !matchedClass.isSpellcaster -> 0
+                                        else -> entry.casterTypeIdx
+                                    }
+                                    val updatedCastAbil = if (isThirdCaster) intIdx else entry.castingAbilityIdx
+
+                                    when (selSub) {
+                                        0 -> this[idx] = entry.copy(
+                                            subclassName = "",
+                                            useCustomSubclass = false,
+                                            casterTypeIdx = updatedCasterType,
+                                            castingAbilityIdx = updatedCastAbil
+                                        )
+                                        subclassOptions.lastIndex -> this[idx] = entry.copy(useCustomSubclass = true)
+                                        else -> {
+                                            this[idx] = entry.copy(
+                                                subclassName = nextSubName,
+                                                useCustomSubclass = false,
+                                                casterTypeIdx = updatedCasterType,
+                                                castingAbilityIdx = updatedCastAbil
+                                            )
+                                        }
+                                    }
+                                })
+                            }
+                        )
+                        if (entry.useCustomSubclass) {
+                            AppTextField(
+                                label = strings.subclassPlaceholderLabel,
+                                value = entry.subclassName,
+                                onValueChange = { newSub ->
+                                    onChange(entries.toMutableList().apply {
+                                        this[idx] = entry.copy(subclassName = newSub)
+                                    })
+                                }
+                            )
+                        }
+                    } else if (entry.subclassName.isNotBlank()) {
+                        AppTextField(
+                            label = strings.subclassPlaceholderLabel,
+                            value = entry.subclassName,
+                            onValueChange = { newSub ->
+                                onChange(entries.toMutableList().apply {
+                                    this[idx] = entry.copy(subclassName = newSub)
+                                })
+                            }
+                        )
+                    }
+
+                    if (matchedClass != null) {
+                        val lvl = entry.count.coerceIn(1, 20)
+                        val clsCount = matchedClass.features.count { it.minLevel <= lvl }
+                        val subCount = CharacterCompendiumSync.effectiveSubclassFeatureCount(matchedClass, matchedSub, lvl)
+                        Text(
+                            text = strings.compendiumClassFeaturesPreview(lvl, clsCount, subCount),
+                            color = AppColors.Teal,
+                            fontSize = 11.5.sp
+                        )
+                    }
 
                     DropdownSelector(
                         label = strings.hitDieTypeLabel,

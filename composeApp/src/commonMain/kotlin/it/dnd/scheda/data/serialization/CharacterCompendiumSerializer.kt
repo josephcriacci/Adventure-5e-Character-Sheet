@@ -1,0 +1,247 @@
+package it.dnd.scheda.data.serialization
+
+import it.dnd.scheda.domain.model.AppLanguage
+import it.dnd.scheda.domain.model.CharacterCompendium
+import it.dnd.scheda.domain.model.CompendiumBackground
+import it.dnd.scheda.domain.model.CompendiumClass
+import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
+import it.dnd.scheda.domain.model.CompendiumRace
+import it.dnd.scheda.domain.model.CompendiumSubclass
+import it.dnd.scheda.domain.rules.DnDConstants
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+object CharacterCompendiumSerializer {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
+
+    private val prettyJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    fun encodeList(compendiums: List<CharacterCompendium>): String = json.encodeToString(compendiums)
+
+    fun decodeList(raw: String): List<CharacterCompendium> {
+        return runCatching {
+            json.decodeFromString<List<CharacterCompendium>>(raw)
+                .map { normalize(it, isBuiltIn = false) }
+                .filter { it.totalEntries > 0 }
+        }.getOrDefault(emptyList())
+    }
+
+    fun decodeBuiltIn(raw: String, id: String, defaultName: String): CharacterCompendium? {
+        return runCatching {
+            val parsed = json.decodeFromString<CharacterCompendium>(raw)
+            normalize(
+                parsed.copy(id = id, name = parsed.name.ifBlank { defaultName }),
+                isBuiltIn = true
+            )
+        }.getOrNull()
+    }
+
+    fun decodeImported(raw: String, fallbackName: String): CharacterCompendium? {
+        return runCatching {
+            val parsed = json.decodeFromString<CharacterCompendium>(raw)
+            val normalized = normalize(
+                parsed.copy(
+                    id = UUID.randomUUID().toString(),
+                    name = parsed.name.trim().ifBlank { fallbackName }
+                ),
+                isBuiltIn = false
+            )
+            if (normalized.totalEntries <= 0) null else normalized
+        }.getOrNull()
+    }
+
+    private fun normalize(comp: CharacterCompendium, isBuiltIn: Boolean): CharacterCompendium {
+        return comp.copy(
+            id = comp.id.ifBlank { UUID.randomUUID().toString() },
+            name = comp.name.trim(),
+            source = comp.source.trim(),
+            isBuiltIn = isBuiltIn,
+            races = comp.races.mapNotNull { r ->
+                val cleanName = r.name.trim()
+                if (cleanName.isEmpty()) null else r.copy(
+                    id = r.id.ifBlank { slug(cleanName) },
+                    name = cleanName,
+                    size = r.size.takeIf { it in DnDConstants.CREATURE_SIZES } ?: "Medium",
+                    speedCells = r.speedCells.coerceIn(1, 50),
+                    traits = r.traits.filter { it.name.isNotBlank() }
+                )
+            },
+            backgrounds = comp.backgrounds.mapNotNull { bg ->
+                val cleanName = bg.name.trim()
+                if (cleanName.isEmpty()) null else bg.copy(
+                    id = bg.id.ifBlank { slug(cleanName) },
+                    name = cleanName,
+                    features = bg.features.filter { it.name.isNotBlank() }
+                )
+            },
+            classes = comp.classes.mapNotNull { cls ->
+                val cleanName = cls.name.trim()
+                if (cleanName.isEmpty()) null else cls.copy(
+                    id = cls.id.ifBlank { slug(cleanName) },
+                    name = cleanName,
+                    hitDie = cls.hitDie.takeIf { it in DnDConstants.HIT_DIE_SIZES } ?: 8,
+                    castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
+                    subclassLevel = cls.subclassLevel.coerceIn(1, 20),
+                    features = cls.features.filter { it.name.isNotBlank() },
+                    subclasses = cls.subclasses.mapNotNull { sub ->
+                        val subName = sub.name.trim()
+                        if (subName.isEmpty()) null else sub.copy(
+                            id = sub.id.ifBlank { slug(subName) },
+                            name = subName,
+                            features = sub.features.filter { it.name.isNotBlank() }
+                        )
+                    }
+                )
+            }
+        )
+    }
+
+    private fun slug(name: String): String =
+        name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { UUID.randomUUID().toString() }
+
+    fun sampleTemplateJson(language: AppLanguage): String {
+        val sample = if (language == AppLanguage.ITALIAN) {
+            CharacterCompendium(
+                id = "custom-character-template",
+                name = "Il mio compendio personaggio",
+                source = "Homebrew",
+                isBuiltIn = false,
+                races = listOf(
+                    CompendiumRace(
+                        id = "elfo_silvano_esempio",
+                        name = "Elfo dei Boschi (Esempio)",
+                        size = "Medium",
+                        speedCells = 7,
+                        traits = listOf(
+                            CompendiumFeatureTemplate(
+                                name = "Maschera della Selva",
+                                minLevel = 1,
+                                description = "Puoi tentare di nasconderti anche quando sei solo leggermente oscurato da fogliame, pioggia intensa o nebbia.",
+                                isPassive = true
+                            )
+                        )
+                    )
+                ),
+                backgrounds = listOf(
+                    CompendiumBackground(
+                        id = "soldato_esempio",
+                        name = "Soldato (Esempio)",
+                        description = "Hai servito in un esercito regolare o in una compagnia mercenaria.",
+                        features = listOf(
+                            CompendiumFeatureTemplate(
+                                name = "Grado Militare",
+                                minLevel = 1,
+                                description = "I soldati fedeli alla tua vecchia organizzazione militare riconoscono ancora la tua autorità e influenza.",
+                                isPassive = true
+                            )
+                        )
+                    )
+                ),
+                classes = listOf(
+                    CompendiumClass(
+                        id = "fighter",
+                        name = "Guerriero",
+                        hitDie = 10,
+                        isSpellcaster = false,
+                        subclassLevel = 3,
+                        features = emptyList(),
+                        subclasses = listOf(
+                            CompendiumSubclass(
+                                id = "maestro_battaglia_esempio",
+                                name = "Maestro di Battaglia (Esempio)",
+                                features = listOf(
+                                    CompendiumFeatureTemplate(
+                                        name = "Superiorità in Combattimento",
+                                        minLevel = 3,
+                                        description = "Ottieni 4 dadi di superiorità (d8) da spendere per le manovre; li recuperi con un riposo breve o lungo.",
+                                        isPassive = false,
+                                        unlimitedUses = false,
+                                        baseUses = 4,
+                                        useScaling = "none",
+                                        recharge = "Short Rest"
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        } else {
+            CharacterCompendium(
+                id = "custom-character-template",
+                name = "My Custom Character Compendium",
+                source = "Homebrew",
+                isBuiltIn = false,
+                races = listOf(
+                    CompendiumRace(
+                        id = "wood_elf_example",
+                        name = "Wood Elf (Example)",
+                        size = "Medium",
+                        speedCells = 7,
+                        traits = listOf(
+                            CompendiumFeatureTemplate(
+                                name = "Mask of the Wild",
+                                minLevel = 1,
+                                description = "You can attempt to hide even when you are only lightly obscured by foliage, heavy rain, falling snow, mist, and other natural phenomena.",
+                                isPassive = true
+                            )
+                        )
+                    )
+                ),
+                backgrounds = listOf(
+                    CompendiumBackground(
+                        id = "soldier_example",
+                        name = "Soldier (Example)",
+                        description = "War has been your life for as long as you care to remember.",
+                        features = listOf(
+                            CompendiumFeatureTemplate(
+                                name = "Military Rank",
+                                minLevel = 1,
+                                description = "Soldiers loyal to your former military organization still recognize your authority and influence.",
+                                isPassive = true
+                            )
+                        )
+                    )
+                ),
+                classes = listOf(
+                    CompendiumClass(
+                        id = "fighter",
+                        name = "Fighter",
+                        hitDie = 10,
+                        isSpellcaster = false,
+                        subclassLevel = 3,
+                        features = emptyList(),
+                        subclasses = listOf(
+                            CompendiumSubclass(
+                                id = "battle_master_example",
+                                name = "Battle Master (Example)",
+                                features = listOf(
+                                    CompendiumFeatureTemplate(
+                                        name = "Combat Superiority",
+                                        minLevel = 3,
+                                        description = "You gain 4 superiority dice (d8) to fuel maneuvers, regained on a short or long rest.",
+                                        isPassive = false,
+                                        unlimitedUses = false,
+                                        baseUses = 4,
+                                        useScaling = "none",
+                                        recharge = "Short Rest"
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        }
+        return prettyJson.encodeToString(sample)
+    }
+}

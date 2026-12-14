@@ -5,9 +5,18 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 
 @Serializable
+data class ToolProficiency(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "",
+    val proficiencyLevel: Int = 2, // 0 = none, 1 = half, 2 = proficient, 3 = expertise
+    val abilityKey: String = ""    // "" = none/optional, or "str"/"dex"/"con"/"int"/"wis"/"cha"
+)
+
+@Serializable
 data class HitDieEntry(
     val id: String = UUID.randomUUID().toString(),
     val className: String = "",
+    val subclassName: String = "",
     val dieSize: Int = 8,
     val count: Int = 1,
     val isSpellcaster: Boolean = false,
@@ -82,6 +91,7 @@ data class CharacterSheet(
     val schemaVersion: Int = DnDConstants.CURRENT_SCHEMA_VERSION,
     val name: String = "New Character",
     val race: String = "",
+    val background: String = "",
     val size: String = "Medium",
     val className: String = "",
     val level: Int = 1,
@@ -117,6 +127,7 @@ data class CharacterSheet(
     val otherWeaponProficiencies: List<String> = emptyList(),
     val otherArmorProficiencies: List<String> = emptyList(),
     val toolProficiencies: List<String> = emptyList(),
+    val toolEntries: List<ToolProficiency> = emptyList(),
     val languages: List<String> = emptyList(),
     val slots: Map<String, SpellSlot> = (1..9).associate { it.toString() to SpellSlot() },
     val spells: List<SpellItem> = emptyList(),
@@ -177,4 +188,35 @@ data class CharacterSheet(
 
     val totalLevel: Int
         get() = effectiveHitDice.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
+
+    val effectiveToolProficiencies: List<ToolProficiency>
+        get() {
+            if (toolEntries.isNotEmpty()) {
+                return toolEntries.mapNotNull { entry ->
+                    val cleanName = entry.name.trim()
+                    if (cleanName.isEmpty()) {
+                        null
+                    } else {
+                        entry.copy(
+                            name = cleanName,
+                            proficiencyLevel = entry.proficiencyLevel.coerceIn(0, 3),
+                            abilityKey = entry.abilityKey.trim().lowercase().takeIf { it in DnDConstants.ABILITY_KEYS }.orEmpty()
+                        )
+                    }
+                }
+            }
+            return toolProficiencies.mapNotNull { raw ->
+                val cleanName = raw.trim()
+                if (cleanName.isEmpty()) {
+                    null
+                } else {
+                    ToolProficiency(
+                        id = "legacy_${cleanName.lowercase()}",
+                        name = cleanName,
+                        proficiencyLevel = 2,
+                        abilityKey = ""
+                    )
+                }
+            }
+        }
 }
