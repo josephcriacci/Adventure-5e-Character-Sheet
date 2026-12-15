@@ -26,8 +26,9 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.dp
 import it.dnd.scheda.ui.theme.AppColors
@@ -41,11 +42,11 @@ private class FlingJobHolder {
 }
 
 private val DesktopScrollbarStyle = ScrollbarStyle(
-    minimalHeight = 40.dp,
-    thickness = 10.dp,
+    minimalHeight = 48.dp,
+    thickness = 12.dp,
     shape = RoundedCornerShape(6.dp),
     hoverDurationMillis = 250,
-    unhoverColor = AppColors.Muted.copy(alpha = 0.35f),
+    unhoverColor = AppColors.Muted.copy(alpha = 0.38f),
     hoverColor = AppColors.Teal.copy(alpha = 0.85f)
 )
 
@@ -153,13 +154,20 @@ private fun Modifier.desktopDragScroll(
     val flingHolder = remember(state, orientation) { FlingJobHolder() }
 
     return this.pointerInput(state, orientation) {
-        val touchSlop = maxOf(viewConfiguration.touchSlop, 10.dp.toPx())
+        val touchSlop = maxOf(viewConfiguration.touchSlop, 8.dp.toPx())
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
+            // Observe in Initial (Parent -> Child) so drag-scrolling works reliably even when
+            // the gesture starts on top of clickable children (skill rows, race cards, buttons).
+            // We do NOT consume `down` (unless stopping an active fling) so normal taps still
+            // pass straight through to clickable children unmodified.
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             // Compose Foundation natively handles PointerType.Touch; desktop AWT translates
-            // touchscreen single-finger input into PointerType.Mouse primary-button drags.
-            if (down.type != PointerType.Mouse) return@awaitEachGesture
-            if (!currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+            // Windows touchscreen single-finger input into PointerType.Mouse (or Stylus/Unknown).
+            if (down.type == PointerType.Touch) return@awaitEachGesture
+            if (!down.pressed) return@awaitEachGesture
+            if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) {
+                return@awaitEachGesture
+            }
             if (!canScroll()) return@awaitEachGesture
 
             val hadActiveFling = flingHolder.job?.isActive == true
@@ -173,17 +181,19 @@ private fun Modifier.desktopDragScroll(
             velocityTracker.addPosition(down.uptimeMillis, down.position)
 
             val pointerId = down.id
+            var prevPosition = down.position
             var totalDragX = 0f
             var totalDragY = 0f
             var isDragging = false
 
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Main)
+                val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
 
                 if (change.changedToUpIgnoreConsumed() || !change.pressed) {
                     if (isDragging) {
                         change.consume()
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
                         val velocity = velocityTracker.calculateVelocity()
                         val axisVelocity = (
                             if (orientation == Orientation.Vertical) velocity.y else velocity.x
@@ -202,11 +212,13 @@ private fun Modifier.desktopDragScroll(
                     break
                 }
 
+                // If an outer drag container already claimed this move in Initial, yield cleanly.
                 if (change.isConsumed) {
                     break
                 }
 
-                val delta = change.positionChange()
+                val delta = change.position - prevPosition
+                prevPosition = change.position
                 if (delta == Offset.Zero) continue
 
                 velocityTracker.addPosition(change.uptimeMillis, change.position)
@@ -223,6 +235,8 @@ private fun Modifier.desktopDragScroll(
 
                     if (primaryAbs > touchSlop && primaryAbs >= crossAbs) {
                         isDragging = true
+                        // Consuming in Initial cancels any child clickable press immediately so
+                        // lifting the finger at the end of a drag never fires an accidental click.
                         change.consume()
                         val initialDelta = if (orientation == Orientation.Vertical) totalDragY else totalDragX
                         val adjustedDelta = initialDelta - sign(initialDelta) * touchSlop

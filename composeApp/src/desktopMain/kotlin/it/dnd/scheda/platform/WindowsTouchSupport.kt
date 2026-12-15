@@ -8,6 +8,10 @@ import com.sun.jna.WString
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.W32APIOptions
+import java.awt.AWTEvent
+import java.awt.Toolkit
+import java.awt.Window
+import java.awt.event.AWTEventListener
 import java.awt.event.HierarchyEvent
 import java.awt.event.HierarchyListener
 import java.awt.event.WindowAdapter
@@ -149,14 +153,30 @@ internal object WindowsTouchSupport {
             }
         }
 
+        // Compose Desktop dialogs (RacePickerDialog, FormDialog, SpellCompendiumDialog, etc.)
+        // create separate top-level AWT Windows/JDialogs. Listen globally so every popup window
+        // also disables legacy Win32 WM_GESTURE panning interception as soon as it opens.
+        val awtWindowListener = AWTEventListener { event ->
+            val we = event as? WindowEvent ?: return@AWTEventListener
+            if (we.id == WindowEvent.WINDOW_OPENED || we.id == WindowEvent.WINDOW_ACTIVATED) {
+                we.window?.let { configureWindowGestures(it) }
+            }
+        }
+
         window.addWindowListener(windowAdapter)
         window.addWindowStateListener(windowAdapter)
         window.rootPane?.addHierarchyListener(hierarchyListener)
+        runCatching {
+            Toolkit.getDefaultToolkit().addAWTEventListener(awtWindowListener, AWTEvent.WINDOW_EVENT_MASK)
+        }
 
         return {
             window.removeWindowListener(windowAdapter)
             window.removeWindowStateListener(windowAdapter)
             window.rootPane?.removeHierarchyListener(hierarchyListener)
+            runCatching {
+                Toolkit.getDefaultToolkit().removeAWTEventListener(awtWindowListener)
+            }
         }
     }
 
@@ -188,7 +208,7 @@ internal object WindowsTouchSupport {
         }
     }
 
-    private fun configureWindowGestures(window: ComposeWindow) {
+    private fun configureWindowGestures(window: Window) {
         runCatching {
             val rootHwnd = resolveHwnd(window) ?: return
             val user32 = User32TouchApi.INSTANCE
@@ -288,10 +308,12 @@ internal object WindowsTouchSupport {
         )
     }
 
-    private fun resolveHwnd(window: ComposeWindow): Pointer? {
+    private fun resolveHwnd(window: Window): Pointer? {
         if (!window.isDisplayable) return null
-        val handle = runCatching { window.windowHandle }.getOrDefault(0L)
-        if (handle != 0L) return Pointer(handle)
+        if (window is ComposeWindow) {
+            val handle = runCatching { window.windowHandle }.getOrDefault(0L)
+            if (handle != 0L) return Pointer(handle)
+        }
         return runCatching { Native.getWindowPointer(window) }.getOrNull()
     }
 }
