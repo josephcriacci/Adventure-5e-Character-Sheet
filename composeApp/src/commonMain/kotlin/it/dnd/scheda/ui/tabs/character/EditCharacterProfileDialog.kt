@@ -1,15 +1,18 @@
 package it.dnd.scheda.ui.tabs.character
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterCompendium
@@ -331,15 +334,7 @@ fun EditCharacterProfileDialog(
     }
     val unitShort = strings.distanceUnitShort(distanceUnit)
 
-    val raceOptions = remember(catalog.races, strings.language) {
-        catalog.races.map { it.name } + strings.customOptionLabel
-    }
-    val selectedRaceIdx = if (draft.useCustomRace) {
-        raceOptions.lastIndex
-    } else {
-        catalog.races.indexOfFirst { it.name.equals(draft.race, ignoreCase = true) }
-            .let { if (it >= 0) it else raceOptions.lastIndex }
-    }
+    var showRacePicker by remember { mutableStateOf(false) }
     val matchedRace = if (!draft.useCustomRace) catalog.findRaceByName(draft.race) else null
 
     val backgroundOptions = remember(catalog.backgrounds, strings.language) {
@@ -369,35 +364,77 @@ fun EditCharacterProfileDialog(
         AppTextField(strings.characterNameLabel, draft.name, { draft = draft.copy(name = it) })
 
         if (catalog.races.isNotEmpty()) {
-            DropdownSelector(
-                label = strings.raceLabel,
-                options = raceOptions,
-                selectedIndex = selectedRaceIdx.coerceIn(0, raceOptions.lastIndex),
-                onSelect = { idx ->
-                    if (idx == raceOptions.lastIndex) {
-                        draft = draft.copy(useCustomRace = true)
-                    } else {
-                        val picked = catalog.races[idx]
-                        val nextSizeIdx = DnDConstants.CREATURE_SIZES.indexOf(picked.size)
-                            .let { if (it >= 0) it else draft.sizeIdx }
-                        draft = draft.copy(
-                            race = picked.name,
-                            useCustomRace = false,
-                            sizeIdx = nextSizeIdx,
-                            speedText = distanceUnit.format(picked.speedCells, includeUnit = false, strings = strings)
-                        )
-                    }
-                }
-            )
-            if (draft.useCustomRace) {
-                AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
-            } else if (matchedRace != null && matchedRace.traits.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 Text(
-                    text = strings.compendiumRaceTraitsPreview(matchedRace.traits.size),
-                    color = AppColors.Teal,
-                    fontSize = 11.5.sp,
+                    text = strings.raceLabel,
+                    color = AppColors.Muted,
+                    fontSize = 12.sp,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
+                Surface(
+                    onClick = { showRacePicker = true },
+                    shape = RoundedCornerShape(10.dp),
+                    color = AppColors.CardLight,
+                    border = BorderStroke(
+                        1.dp,
+                        if (matchedRace != null) AppColors.Teal.copy(alpha = 0.45f) else AppColors.CardLight
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    draft.useCustomRace -> draft.race.ifBlank { strings.customOptionLabel }
+                                    matchedRace != null -> matchedRace.name
+                                    else -> draft.race.ifBlank { strings.racePickerTitle }
+                                },
+                                color = AppColors.Text,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!draft.useCustomRace && matchedRace != null && matchedRace.traits.isNotEmpty()) {
+                                val spd = distanceUnit.format(matchedRace.speedCells, includeUnit = true, strings = strings)
+                                val sz = strings.creatureSizeName(matchedRace.size)
+                                Text(
+                                    text = "$sz · $spd · ${strings.compendiumRaceTraitsPreview(matchedRace.traits.size)}",
+                                    color = AppColors.Teal,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            } else if (draft.useCustomRace) {
+                                Text(
+                                    text = strings.customOptionLabel,
+                                    color = AppColors.Gold,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = AppColors.Teal.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = strings.racePickerChangeUpper,
+                                color = AppColors.Teal,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            if (draft.useCustomRace) {
+                AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
             }
         } else {
             AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
@@ -466,6 +503,31 @@ fun EditCharacterProfileDialog(
             label = strings.hasCompanionsCheckLabel,
             checked = draft.hasCompanions,
             onCheckedChange = { draft = draft.copy(hasCompanions = it) }
+        )
+    }
+
+    if (showRacePicker && catalog.races.isNotEmpty()) {
+        RacePickerDialog(
+            races = catalog.races,
+            selectedRaceName = draft.race,
+            isCustomRace = draft.useCustomRace,
+            distanceUnit = distanceUnit,
+            onSelectRace = { picked ->
+                val nextSizeIdx = DnDConstants.CREATURE_SIZES.indexOf(picked.size)
+                    .let { if (it >= 0) it else draft.sizeIdx }
+                draft = draft.copy(
+                    race = picked.name,
+                    useCustomRace = false,
+                    sizeIdx = nextSizeIdx,
+                    speedText = distanceUnit.format(picked.speedCells, includeUnit = false, strings = strings)
+                )
+                showRacePicker = false
+            },
+            onSelectCustom = {
+                draft = draft.copy(useCustomRace = true)
+                showRacePicker = false
+            },
+            onDismiss = { showRacePicker = false }
         )
     }
 }

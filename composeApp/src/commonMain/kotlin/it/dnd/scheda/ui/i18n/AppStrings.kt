@@ -475,6 +475,17 @@ interface AppStrings {
     val noneOptionLabel: String
     val autoAddCompendiumFeaturesLabel: String
     fun compendiumRaceTraitsPreview(count: Int): String
+    val racePickerTitle: String
+    fun racePickerCount(count: Int): String
+    val racePickerSearchPlaceholder: String
+    val racePickerCustomUpper: String
+    val racePickerSelectUpper: String
+    val racePickerChangeUpper: String
+    val racePickerNoResults: String
+    val racePickerTraitsHeader: String
+    val racePickerNoTraits: String
+    val racePickerTapForDetails: String
+    fun racePickerTraitCountShort(count: Int): String
     fun compendiumBackgroundFeaturesPreview(names: String): String
     fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int): String
     val characterCompendiumSectionTitle: String

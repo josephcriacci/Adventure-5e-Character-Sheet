@@ -810,6 +810,17 @@ object StringsEn : AppStrings {
         "Automatically update features, proficiency bonus, spell slots, and spell limits from race, background, class, and subclass"
     override fun compendiumRaceTraitsPreview(count: Int) =
         "Compendium racial traits: $count"
+    override val racePickerTitle = "Choose Race"
+    override fun racePickerCount(count: Int) = if (count == 1) "1 race" else "$count races"
+    override val racePickerSearchPlaceholder = "Search race or trait (e.g. Elf, Darkvision, Fly)..."
+    override val racePickerCustomUpper = "CUSTOM"
+    override val racePickerSelectUpper = "SELECT"
+    override val racePickerChangeUpper = "CHOOSE"
+    override val racePickerNoResults = "No race matches the search filter."
+    override val racePickerTraitsHeader = "RACIAL TRAITS & ABILITIES"
+    override val racePickerNoTraits = "No racial traits listed."
+    override val racePickerTapForDetails = "Tap to view full traits & abilities"
+    override fun racePickerTraitCountShort(count: Int) = if (count == 1) "1 trait" else "$count traits"
     override fun compendiumBackgroundFeaturesPreview(names: String) =
         "Background feature: $names"
     override fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int) =

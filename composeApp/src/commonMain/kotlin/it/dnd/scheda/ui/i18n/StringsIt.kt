@@ -816,6 +816,17 @@ object StringsIt : AppStrings {
         "Aggiorna automaticamente capacità, bonus competenza, slot e limiti incantesimi da razza, background, classe e sottoclasse"
     override fun compendiumRaceTraitsPreview(count: Int) =
         "Tratti razziali dal compendio: $count"
+    override val racePickerTitle = "Scegli Razza"
+    override fun racePickerCount(count: Int) = if (count == 1) "1 razza" else "$count razze"
+    override val racePickerSearchPlaceholder = "Cerca razza o capacità (es. Elfo, Scurovisione, Volo)..."
+    override val racePickerCustomUpper = "PERSONALIZZATA"
+    override val racePickerSelectUpper = "SELEZIONA"
+    override val racePickerChangeUpper = "SCEGLI"
+    override val racePickerNoResults = "Nessuna razza corrisponde alla ricerca."
+    override val racePickerTraitsHeader = "CAPACITÀ E TRATTI RAZZIALI"
+    override val racePickerNoTraits = "Nessun tratto razziale elencato."
+    override val racePickerTapForDetails = "Tocca per leggere tratti e capacità complete"
+    override fun racePickerTraitCountShort(count: Int) = if (count == 1) "1 tratto" else "$count tratti"
     override fun compendiumBackgroundFeaturesPreview(names: String) =
         "Privilegio background: $names"
     override fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int) =
