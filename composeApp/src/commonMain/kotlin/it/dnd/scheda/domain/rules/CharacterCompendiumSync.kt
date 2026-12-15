@@ -7,10 +7,12 @@ import it.dnd.scheda.domain.model.CompendiumBackground
 import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
 import it.dnd.scheda.domain.model.CompendiumRace
+import it.dnd.scheda.domain.model.CompendiumSpell
 import it.dnd.scheda.domain.model.CompendiumSubclass
 import it.dnd.scheda.domain.model.EquipmentCompendium
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
+import it.dnd.scheda.domain.model.SpellCompendium
 import java.util.Locale
 import java.util.UUID
 
@@ -308,30 +310,33 @@ object CharacterCompendiumSync {
     }
 
     /**
-     * Localizes built-in compendium-sourced profile fields (race, background, class & subclass names)
-     * and compendium-sourced features (name, description, and canonical sourceTag) into [targetBuiltIn].
-     * Manually created entries (blank sourceTag) and custom compendium entries are left untouched.
+     * Localizes compendium-sourced profile fields (race, background, class & subclass names)
+     * and compendium-sourced features (name, description, and canonical sourceTag) into the
+     * merged catalog built from [targetCompendiums] (built-in + custom compendiums in target language).
+     * Manually created entries (blank sourceTag) and manually edited entries (customText) are left untouched.
      */
     fun localizeSheet(
         sheet: CharacterSheet,
-        targetBuiltIn: CharacterCompendium,
-        referenceBuiltIns: List<CharacterCompendium>,
+        targetCompendiums: List<CharacterCompendium>,
+        referenceCompendiums: List<CharacterCompendium>,
         targetLanguage: AppLanguage = AppLanguage.ENGLISH
     ): CharacterSheet {
-        val targetRacesById = targetBuiltIn.races.associateBy { it.id.lowercase(Locale.ROOT) }
-        val targetBgsById = targetBuiltIn.backgrounds.associateBy { it.id.lowercase(Locale.ROOT) }
-        val targetClassesById = targetBuiltIn.classes.associateBy { it.id.lowercase(Locale.ROOT) }
+        if (targetCompendiums.isEmpty()) return sheet
+        val targetCatalog = mergeCatalog(targetCompendiums)
+        val targetRacesById = targetCatalog.races.associateBy { it.id.lowercase(Locale.ROOT) }
+        val targetBgsById = targetCatalog.backgrounds.associateBy { it.id.lowercase(Locale.ROOT) }
+        val targetClassesById = targetCatalog.classes.associateBy { it.id.lowercase(Locale.ROOT) }
 
         val targetFeatures = mutableMapOf<Triple<String, String, String>, CompendiumFeatureTemplate>()
-        targetBuiltIn.races.forEach { r ->
+        targetCatalog.races.forEach { r ->
             val rid = r.id.lowercase(Locale.ROOT)
             r.traits.forEach { t -> targetFeatures[Triple("race", rid, featureKey(t))] = t }
         }
-        targetBuiltIn.backgrounds.forEach { bg ->
+        targetCatalog.backgrounds.forEach { bg ->
             val bid = bg.id.lowercase(Locale.ROOT)
             bg.features.forEach { f -> targetFeatures[Triple("bg", bid, featureKey(f))] = f }
         }
-        targetBuiltIn.classes.forEach { cls ->
+        targetCatalog.classes.forEach { cls ->
             val cid = cls.id.lowercase(Locale.ROOT)
             cls.features.forEach { f -> targetFeatures[Triple("cls", cid, featureKey(f))] = f }
             cls.subclasses.forEach { sub ->
@@ -347,7 +352,7 @@ object CharacterCompendiumSync {
         val subclassNameToId = mutableMapOf<Pair<String, String>, String>()
         val legacyTagKeyToCanonical = mutableMapOf<Triple<String, String, String>, String>()
 
-        referenceBuiltIns.forEach { ref ->
+        referenceCompendiums.forEach { ref ->
             ref.races.forEach { r ->
                 val rid = r.id.lowercase(Locale.ROOT)
                 raceNameToId[r.name.trim().lowercase(Locale.ROOT)] = rid
@@ -509,24 +514,97 @@ object CharacterCompendiumSync {
 
     fun localizeEquipment(
         sheet: CharacterSheet,
-        targetBuiltIn: EquipmentCompendium
+        targetCompendiums: List<EquipmentCompendium>,
+        referenceCompendiums: List<EquipmentCompendium> = targetCompendiums
     ): CharacterSheet {
-        val byId = targetBuiltIn.items.associateBy { it.id.trim().lowercase(Locale.ROOT) }
+        if (targetCompendiums.isEmpty()) return sheet
+        val byId = linkedMapOf<String, it.dnd.scheda.domain.model.CompendiumEquipment>()
+        targetCompendiums.forEach { comp ->
+            comp.items.forEach { item ->
+                val key = item.id.trim().lowercase(Locale.ROOT)
+                if (key.isNotEmpty()) byId[key] = item
+            }
+        }
+        if (byId.isEmpty()) return sheet
+
+        val nameToId = mutableMapOf<String, String>()
+        referenceCompendiums.forEach { comp ->
+            comp.items.forEach { item ->
+                val key = item.id.trim().lowercase(Locale.ROOT)
+                val nameKey = item.name.trim().lowercase(Locale.ROOT)
+                if (key.isNotEmpty() && nameKey.isNotEmpty()) {
+                    nameToId.putIfAbsent(nameKey, key)
+                }
+            }
+        }
+
         val localizedItems = sheet.equipment.map { item ->
+            if (item.customText) return@map item
             val tag = item.sourceTag.trim()
-            if (!tag.startsWith("eq:") || item.customText) return@map item
-            val key = tag.removePrefix("eq:").trim().lowercase(Locale.ROOT)
+            val key = when {
+                tag.startsWith("eq:") -> tag.removePrefix("eq:").trim().lowercase(Locale.ROOT)
+                tag.isEmpty() -> nameToId[item.name.trim().lowercase(Locale.ROOT)] ?: return@map item
+                else -> return@map item
+            }
             val target = byId[key] ?: return@map item
+            val nextTag = "eq:${target.id.trim()}"
             val nextName = target.name.trim()
             val nextDesc = target.description.trim()
             val nextProps = if (item.type == "Weapon") target.properties.trim() else item.properties
-            if (item.name != nextName || item.description != nextDesc || item.properties != nextProps) {
-                item.copy(name = nextName, description = nextDesc, properties = nextProps)
+            if (item.name != nextName || item.description != nextDesc || item.properties != nextProps || item.sourceTag != nextTag) {
+                item.copy(name = nextName, description = nextDesc, properties = nextProps, sourceTag = nextTag)
             } else {
                 item
             }
         }
         return if (localizedItems != sheet.equipment) sheet.copy(equipment = localizedItems) else sheet
+    }
+
+    fun localizeSpells(
+        sheet: CharacterSheet,
+        targetCompendiums: List<SpellCompendium>,
+        referenceCompendiums: List<SpellCompendium> = targetCompendiums
+    ): CharacterSheet {
+        if (targetCompendiums.isEmpty()) return sheet
+        val byId = linkedMapOf<String, CompendiumSpell>()
+        targetCompendiums.forEach { comp ->
+            comp.spells.forEach { spell ->
+                val key = spell.id.trim().lowercase(Locale.ROOT)
+                if (key.isNotEmpty()) byId[key] = spell
+            }
+        }
+        if (byId.isEmpty()) return sheet
+
+        val nameToId = mutableMapOf<String, String>()
+        referenceCompendiums.forEach { comp ->
+            comp.spells.forEach { spell ->
+                val key = spell.id.trim().lowercase(Locale.ROOT)
+                val nameKey = spell.name.trim().lowercase(Locale.ROOT)
+                if (key.isNotEmpty() && nameKey.isNotEmpty()) {
+                    nameToId.putIfAbsent(nameKey, key)
+                }
+            }
+        }
+
+        val localizedSpells = sheet.spells.map { spell ->
+            if (spell.customText) return@map spell
+            val tag = spell.sourceTag.trim()
+            val key = when {
+                tag.startsWith("sp:") -> tag.removePrefix("sp:").trim().lowercase(Locale.ROOT)
+                tag.isEmpty() -> nameToId[spell.name.trim().lowercase(Locale.ROOT)] ?: return@map spell
+                else -> return@map spell
+            }
+            val target = byId[key] ?: return@map spell
+            val nextTag = "sp:${target.id.trim()}"
+            val nextName = target.name.trim()
+            val nextDesc = target.description.trim()
+            if (spell.name != nextName || spell.description != nextDesc || spell.sourceTag != nextTag) {
+                spell.copy(name = nextName, description = nextDesc, sourceTag = nextTag)
+            } else {
+                spell
+            }
+        }
+        return if (localizedSpells != sheet.spells) sheet.copy(spells = localizedSpells) else sheet
     }
 
     private fun featureKey(feat: CompendiumFeatureTemplate): String =

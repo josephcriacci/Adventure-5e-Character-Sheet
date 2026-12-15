@@ -29,4 +29,8 @@ object BuiltInSpellCompendium {
         cache[language] = parsed
         return parsed
     }
+
+    suspend fun loadAll(): List<SpellCompendium> {
+        return AppLanguage.entries.mapNotNull { load(it) }
+    }
 }

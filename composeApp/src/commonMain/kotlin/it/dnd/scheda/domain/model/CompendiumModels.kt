@@ -1,10 +1,20 @@
 package it.dnd.scheda.domain.model
 
 import kotlinx.serialization.Serializable
+import java.util.Locale
 import java.util.UUID
+
+private fun <T> Map<String, T>.resolveLocaleVariant(language: AppLanguage): T? {
+    if (isEmpty()) return null
+    val targetCode = language.code.lowercase(Locale.ROOT)
+    entries.firstOrNull { it.key.trim().lowercase(Locale.ROOT) == targetCode }?.let { return it.value }
+    entries.firstOrNull { it.key.trim().lowercase(Locale.ROOT) == AppLanguage.ENGLISH.code }?.let { return it.value }
+    return values.firstOrNull()
+}
 
 @Serializable
 data class CompendiumSpell(
+    val id: String = "",
     val name: String = "",
     val level: Int = 0,
     val school: String = "Abjuration",
@@ -21,9 +31,17 @@ data class CompendiumSpell(
         concentration = concentration,
         ritual = ritual,
         description = description.trim(),
-        casterClassId = casterClassId
+        casterClassId = casterClassId,
+        sourceTag = if (id.isNotBlank()) "sp:${id.trim()}" else ""
     )
 }
+
+@Serializable
+data class SpellCompendiumLocale(
+    val name: String = "",
+    val source: String = "",
+    val spells: List<CompendiumSpell> = emptyList()
+)
 
 @Serializable
 data class SpellCompendium(
@@ -31,8 +49,32 @@ data class SpellCompendium(
     val name: String = "",
     val source: String = "",
     val isBuiltIn: Boolean = false,
-    val spells: List<CompendiumSpell> = emptyList()
-)
+    val spells: List<CompendiumSpell> = emptyList(),
+    val languages: Map<String, SpellCompendiumLocale> = emptyMap()
+) {
+    val hasContent: Boolean
+        get() = spells.isNotEmpty() || languages.values.any { it.spells.isNotEmpty() }
+
+    fun forLanguage(language: AppLanguage): SpellCompendium {
+        val variant = languages.resolveLocaleVariant(language) ?: return this
+        return copy(
+            name = variant.name.ifBlank { name },
+            source = variant.source.ifBlank { source },
+            spells = variant.spells
+        )
+    }
+
+    fun allLanguageVariants(): List<SpellCompendium> {
+        if (languages.isEmpty()) return listOf(this)
+        return languages.values.map { variant ->
+            copy(
+                name = variant.name.ifBlank { name },
+                source = variant.source.ifBlank { source },
+                spells = variant.spells
+            )
+        }
+    }
+}
 
 @Serializable
 data class CompendiumFeatureTemplate(
@@ -109,6 +151,18 @@ data class CompendiumClass(
 )
 
 @Serializable
+data class CharacterCompendiumLocale(
+    val name: String = "",
+    val source: String = "",
+    val races: List<CompendiumRace> = emptyList(),
+    val backgrounds: List<CompendiumBackground> = emptyList(),
+    val classes: List<CompendiumClass> = emptyList()
+) {
+    val totalEntries: Int
+        get() = races.size + backgrounds.size + classes.size + classes.sumOf { it.subclasses.size }
+}
+
+@Serializable
 data class CharacterCompendium(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
@@ -116,10 +170,39 @@ data class CharacterCompendium(
     val isBuiltIn: Boolean = false,
     val races: List<CompendiumRace> = emptyList(),
     val backgrounds: List<CompendiumBackground> = emptyList(),
-    val classes: List<CompendiumClass> = emptyList()
+    val classes: List<CompendiumClass> = emptyList(),
+    val languages: Map<String, CharacterCompendiumLocale> = emptyMap()
 ) {
     val totalEntries: Int
-        get() = races.size + backgrounds.size + classes.size + classes.sumOf { it.subclasses.size }
+        get() {
+            val direct = races.size + backgrounds.size + classes.size + classes.sumOf { it.subclasses.size }
+            if (direct > 0) return direct
+            return languages.values.maxOfOrNull { it.totalEntries } ?: 0
+        }
+
+    fun forLanguage(language: AppLanguage): CharacterCompendium {
+        val variant = languages.resolveLocaleVariant(language) ?: return this
+        return copy(
+            name = variant.name.ifBlank { name },
+            source = variant.source.ifBlank { source },
+            races = variant.races,
+            backgrounds = variant.backgrounds,
+            classes = variant.classes
+        )
+    }
+
+    fun allLanguageVariants(): List<CharacterCompendium> {
+        if (languages.isEmpty()) return listOf(this)
+        return languages.values.map { variant ->
+            copy(
+                name = variant.name.ifBlank { name },
+                source = variant.source.ifBlank { source },
+                races = variant.races,
+                backgrounds = variant.backgrounds,
+                classes = variant.classes
+            )
+        }
+    }
 }
 
 @Serializable
@@ -176,9 +259,16 @@ data class CompendiumEquipment(
         usesPerUnit = maxOf(1, usesPerUnit),
         currentUnitUsed = 0,
         description = description.trim(),
-        sourceTag = if (isBuiltIn && id.isNotBlank()) "eq:${id.trim()}" else ""
+        sourceTag = if (id.isNotBlank()) "eq:${id.trim()}" else ""
     )
 }
+
+@Serializable
+data class EquipmentCompendiumLocale(
+    val name: String = "",
+    val source: String = "",
+    val items: List<CompendiumEquipment> = emptyList()
+)
 
 @Serializable
 data class EquipmentCompendium(
@@ -186,5 +276,29 @@ data class EquipmentCompendium(
     val name: String = "",
     val source: String = "",
     val isBuiltIn: Boolean = false,
-    val items: List<CompendiumEquipment> = emptyList()
-)
+    val items: List<CompendiumEquipment> = emptyList(),
+    val languages: Map<String, EquipmentCompendiumLocale> = emptyMap()
+) {
+    val hasContent: Boolean
+        get() = items.isNotEmpty() || languages.values.any { it.items.isNotEmpty() }
+
+    fun forLanguage(language: AppLanguage): EquipmentCompendium {
+        val variant = languages.resolveLocaleVariant(language) ?: return this
+        return copy(
+            name = variant.name.ifBlank { name },
+            source = variant.source.ifBlank { source },
+            items = variant.items
+        )
+    }
+
+    fun allLanguageVariants(): List<EquipmentCompendium> {
+        if (languages.isEmpty()) return listOf(this)
+        return languages.values.map { variant ->
+            copy(
+                name = variant.name.ifBlank { name },
+                source = variant.source.ifBlank { source },
+                items = variant.items
+            )
+        }
+    }
+}

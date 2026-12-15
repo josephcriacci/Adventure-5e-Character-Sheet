@@ -62,27 +62,65 @@ fun DnDSchedaApp() {
         bridge.saveCharacters(updatedList)
     }
 
-    LaunchedEffect(settings.language, settings.compendiumsEnabled) {
+    val localizedCustomCompendiums = remember(customCompendiums, settings.language) {
+        customCompendiums.map { it.forLanguage(settings.language) }
+    }
+    val localizedCustomCharCompendiums = remember(customCharCompendiums, settings.language) {
+        customCharCompendiums.map { it.forLanguage(settings.language) }
+    }
+    val localizedCustomEquipCompendiums = remember(customEquipCompendiums, settings.language) {
+        customEquipCompendiums.map { it.forLanguage(settings.language) }
+    }
+
+    LaunchedEffect(
+        settings.language,
+        settings.compendiumsEnabled,
+        customCompendiums,
+        customCharCompendiums,
+        customEquipCompendiums
+    ) {
         if (!settings.compendiumsEnabled) return@LaunchedEffect
-        builtInCompendium = BuiltInSpellCompendium.load(settings.language)
+        val targetSpellComp = BuiltInSpellCompendium.load(settings.language)
+        val allBuiltInSpellComps = BuiltInSpellCompendium.loadAll()
         val targetCharComp = BuiltInCharacterCompendium.load(settings.language)
         val allBuiltInCharComps = BuiltInCharacterCompendium.loadAll()
         val targetEquipComp = BuiltInEquipmentCompendium.load(settings.language)
+        val allBuiltInEquipComps = BuiltInEquipmentCompendium.loadAll()
+
+        builtInCompendium = targetSpellComp
         builtInCharCompendium = targetCharComp
         builtInEquipCompendium = targetEquipComp
 
+        val targetCharList = listOfNotNull(targetCharComp) + customCharCompendiums.map { it.forLanguage(settings.language) }
+        val refCharList = allBuiltInCharComps + customCharCompendiums.flatMap { it.allLanguageVariants() }
+        val targetEquipList = listOfNotNull(targetEquipComp) + customEquipCompendiums.map { it.forLanguage(settings.language) }
+        val refEquipList = allBuiltInEquipComps + customEquipCompendiums.flatMap { it.allLanguageVariants() }
+        val targetSpellList = listOfNotNull(targetSpellComp) + customCompendiums.map { it.forLanguage(settings.language) }
+        val refSpellList = allBuiltInSpellComps + customCompendiums.flatMap { it.allLanguageVariants() }
+
         val localized = currentCharacters.map { sheet ->
             var next = sheet
-            if (targetCharComp != null && allBuiltInCharComps.isNotEmpty()) {
+            if (targetCharList.isNotEmpty() && refCharList.isNotEmpty()) {
                 next = CharacterCompendiumSync.localizeSheet(
                     sheet = next,
-                    targetBuiltIn = targetCharComp,
-                    referenceBuiltIns = allBuiltInCharComps,
+                    targetCompendiums = targetCharList,
+                    referenceCompendiums = refCharList,
                     targetLanguage = settings.language
                 )
             }
-            if (targetEquipComp != null) {
-                next = CharacterCompendiumSync.localizeEquipment(next, targetEquipComp)
+            if (targetEquipList.isNotEmpty()) {
+                next = CharacterCompendiumSync.localizeEquipment(
+                    sheet = next,
+                    targetCompendiums = targetEquipList,
+                    referenceCompendiums = refEquipList
+                )
+            }
+            if (targetSpellList.isNotEmpty()) {
+                next = CharacterCompendiumSync.localizeSpells(
+                    sheet = next,
+                    targetCompendiums = targetSpellList,
+                    referenceCompendiums = refSpellList
+                )
             }
             next
         }
@@ -91,14 +129,14 @@ fun DnDSchedaApp() {
         }
     }
 
-    val allSpellCompendiums = remember(settings.compendiumsEnabled, builtInCompendium, customCompendiums) {
-        if (settings.compendiumsEnabled) listOfNotNull(builtInCompendium) + customCompendiums else emptyList()
+    val allSpellCompendiums = remember(settings.compendiumsEnabled, builtInCompendium, localizedCustomCompendiums) {
+        if (settings.compendiumsEnabled) listOfNotNull(builtInCompendium) + localizedCustomCompendiums else emptyList()
     }
-    val allCharacterCompendiums = remember(settings.compendiumsEnabled, builtInCharCompendium, customCharCompendiums) {
-        if (settings.compendiumsEnabled) listOfNotNull(builtInCharCompendium) + customCharCompendiums else emptyList()
+    val allCharacterCompendiums = remember(settings.compendiumsEnabled, builtInCharCompendium, localizedCustomCharCompendiums) {
+        if (settings.compendiumsEnabled) listOfNotNull(builtInCharCompendium) + localizedCustomCharCompendiums else emptyList()
     }
-    val allEquipmentCompendiums = remember(settings.compendiumsEnabled, builtInEquipCompendium, customEquipCompendiums) {
-        if (settings.compendiumsEnabled) listOfNotNull(builtInEquipCompendium) + customEquipCompendiums else emptyList()
+    val allEquipmentCompendiums = remember(settings.compendiumsEnabled, builtInEquipCompendium, localizedCustomEquipCompendiums) {
+        if (settings.compendiumsEnabled) listOfNotNull(builtInEquipCompendium) + localizedCustomEquipCompendiums else emptyList()
     }
 
     fun showMessage(msg: String) {
@@ -126,7 +164,8 @@ fun DnDSchedaApp() {
                     showMessage(activeStrings.compendiumInvalidJsonMessage)
                 } else {
                     persistCustomCompendiums(customCompendiums + imported)
-                    showMessage(activeStrings.compendiumImportedMessage(imported.name, imported.spells.size))
+                    val resolved = imported.forLanguage(settings.language)
+                    showMessage(activeStrings.compendiumImportedMessage(resolved.name, resolved.spells.size))
                 }
             },
             onError = ::showMessage
@@ -167,7 +206,8 @@ fun DnDSchedaApp() {
                     showMessage(activeStrings.characterCompendiumInvalidJsonMessage)
                 } else {
                     persistCustomCharCompendiums(customCharCompendiums + imported)
-                    showMessage(activeStrings.characterCompendiumImportedMessage(imported.name, imported.totalEntries))
+                    val resolved = imported.forLanguage(settings.language)
+                    showMessage(activeStrings.characterCompendiumImportedMessage(resolved.name, resolved.totalEntries))
                 }
             },
             onError = ::showMessage
@@ -208,7 +248,8 @@ fun DnDSchedaApp() {
                     showMessage(activeStrings.equipmentCompendiumInvalidJsonMessage)
                 } else {
                     persistCustomEquipCompendiums(customEquipCompendiums + imported)
-                    showMessage(activeStrings.equipmentCompendiumImportedMessage(imported.name, imported.items.size))
+                    val resolved = imported.forLanguage(settings.language)
+                    showMessage(activeStrings.equipmentCompendiumImportedMessage(resolved.name, resolved.items.size))
                 }
             },
             onError = ::showMessage
@@ -254,11 +295,11 @@ fun DnDSchedaApp() {
                         OptionsScreen(
                             settings = settings,
                             builtInCompendium = builtInCompendium,
-                            customCompendiums = customCompendiums,
+                            customCompendiums = localizedCustomCompendiums,
                             builtInCharacterCompendium = builtInCharCompendium,
-                            customCharacterCompendiums = customCharCompendiums,
+                            customCharacterCompendiums = localizedCustomCharCompendiums,
                             builtInEquipmentCompendium = builtInEquipCompendium,
-                            customEquipmentCompendiums = customEquipCompendiums,
+                            customEquipmentCompendiums = localizedCustomEquipCompendiums,
                             onUpdateSettings = ::persistSettings,
                             onImportCompendium = ::importCustomCompendium,
                             onDeleteCompendium = ::deleteCustomCompendium,

@@ -3,9 +3,11 @@ package it.dnd.scheda.data.serialization
 import it.dnd.scheda.domain.model.AppLanguage
 import it.dnd.scheda.domain.model.CompendiumEquipment
 import it.dnd.scheda.domain.model.EquipmentCompendium
+import it.dnd.scheda.domain.model.EquipmentCompendiumLocale
 import it.dnd.scheda.domain.rules.DnDConstants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
 import java.util.UUID
 
 object EquipmentCompendiumSerializer {
@@ -27,7 +29,7 @@ object EquipmentCompendiumSerializer {
         return runCatching {
             json.decodeFromString<List<EquipmentCompendium>>(raw)
                 .map { normalize(it, isBuiltIn = false) }
-                .filter { it.items.isNotEmpty() }
+                .filter { it.hasContent }
         }.getOrDefault(emptyList())
     }
 
@@ -51,7 +53,7 @@ object EquipmentCompendiumSerializer {
                 ),
                 isBuiltIn = false
             )
-            if (normalized.items.isEmpty()) null else normalized
+            if (!normalized.hasContent) null else normalized
         }.getOrNull()
         if (fromObject != null) return fromObject
 
@@ -65,50 +67,69 @@ object EquipmentCompendiumSerializer {
                 ),
                 isBuiltIn = false
             )
-            if (normalized.items.isEmpty()) null else normalized
+            if (!normalized.hasContent) null else normalized
         }.getOrNull()
     }
 
     private fun normalize(comp: EquipmentCompendium, isBuiltIn: Boolean): EquipmentCompendium {
-        val validDamageTypes = setOf(DnDConstants.DAMAGE_TYPE_NONE) + DnDConstants.DAMAGE_TYPES
+        val normalizedLanguages = comp.languages
+            .mapNotNull { (rawCode, loc) ->
+                val code = rawCode.trim().lowercase(Locale.ROOT)
+                if (code.isEmpty()) return@mapNotNull null
+                val cleanItems = normalizeItems(loc.items)
+                if (cleanItems.isEmpty()) null
+                else code to EquipmentCompendiumLocale(
+                    name = loc.name.trim(),
+                    source = loc.source.trim(),
+                    items = cleanItems
+                )
+            }
+            .toMap()
+
         return comp.copy(
             id = comp.id.ifBlank { UUID.randomUUID().toString() },
             name = comp.name.trim(),
             source = comp.source.trim(),
             isBuiltIn = isBuiltIn,
-            items = comp.items.mapNotNull { item ->
-                val cleanName = item.name.trim()
-                if (cleanName.isEmpty()) return@mapNotNull null
-                val cleanType = item.type.takeIf { it in DnDConstants.EQUIPMENT_TYPES } ?: "Other"
-                val cleanCategory = when (cleanType) {
-                    "Weapon" -> item.category.takeIf { it in DnDConstants.WEAPON_CATEGORIES } ?: "Simple"
-                    "Armor" -> item.category.takeIf { it in DnDConstants.ARMOR_CATEGORIES } ?: "Light"
-                    "Shield" -> "Shield"
-                    else -> item.category.trim().ifBlank { "Gear" }
-                }
-                item.copy(
-                    id = item.id.trim().ifBlank { slug(cleanName) },
-                    name = cleanName,
-                    type = cleanType,
-                    cost = item.cost.trim(),
-                    category = cleanCategory,
-                    attackType = item.attackType.takeIf { it in DnDConstants.WEAPON_TYPES } ?: "Melee",
-                    properties = item.properties.trim(),
-                    reach = item.reach.trim(),
-                    range = item.range.trim(),
-                    dice = item.dice.trim(),
-                    attackAbility = item.attackAbility.takeIf { it in DnDConstants.ABILITY_NAMES } ?: "Strength",
-                    damageAbility = item.damageAbility.takeIf { it in DnDConstants.ABILITY_NAMES } ?: "Strength",
-                    damageType = item.damageType.takeIf { it in validDamageTypes } ?: DnDConstants.DAMAGE_TYPE_NONE,
-                    armorBase = maxOf(0, item.armorBase),
-                    armorAbility = item.armorAbility.takeIf { it in DnDConstants.ABILITY_NAMES } ?: "Constitution",
-                    weight = maxOf(0, item.weight),
-                    quantity = maxOf(1, item.quantity),
-                    usesPerUnit = maxOf(1, item.usesPerUnit),
-                    description = item.description.trim()
-                )
-            }
+            items = if (normalizedLanguages.isNotEmpty()) emptyList() else normalizeItems(comp.items),
+            languages = normalizedLanguages
         )
+    }
+
+    private fun normalizeItems(items: List<CompendiumEquipment>): List<CompendiumEquipment> {
+        val validDamageTypes = setOf(DnDConstants.DAMAGE_TYPE_NONE) + DnDConstants.DAMAGE_TYPES
+        return items.mapNotNull { item ->
+            val cleanName = item.name.trim()
+            if (cleanName.isEmpty()) return@mapNotNull null
+            val cleanType = item.type.takeIf { it in DnDConstants.EQUIPMENT_TYPES } ?: "Other"
+            val cleanCategory = when (cleanType) {
+                "Weapon" -> item.category.takeIf { it in DnDConstants.WEAPON_CATEGORIES } ?: "Simple"
+                "Armor" -> item.category.takeIf { it in DnDConstants.ARMOR_CATEGORIES } ?: "Light"
+                "Shield" -> "Shield"
+                else -> item.category.trim().ifBlank { "Gear" }
+            }
+            item.copy(
+                id = item.id.trim().ifBlank { slug(cleanName) },
+                name = cleanName,
+                type = cleanType,
+                cost = item.cost.trim(),
+                category = cleanCategory,
+                attackType = item.attackType.takeIf { it in DnDConstants.WEAPON_TYPES } ?: "Melee",
+                properties = item.properties.trim(),
+                reach = item.reach.trim(),
+                range = item.range.trim(),
+                dice = item.dice.trim(),
+                attackAbility = item.attackAbility.takeIf { it in DnDConstants.ABILITY_NAMES } ?: "Strength",
+                damageAbility = item.damageAbility.takeIf { it in DnDConstants.ABILITY_NAMES } ?: "Strength",
+                damageType = item.damageType.takeIf { it in validDamageTypes } ?: DnDConstants.DAMAGE_TYPE_NONE,
+                armorBase = maxOf(0, item.armorBase),
+                armorAbility = item.armorAbility.takeIf { it in DnDConstants.ABILITY_NAMES } ?: "Constitution",
+                weight = maxOf(0, item.weight),
+                quantity = maxOf(1, item.quantity),
+                usesPerUnit = maxOf(1, item.usesPerUnit),
+                description = item.description.trim()
+            )
+        }
     }
 
     private fun slug(name: String): String =

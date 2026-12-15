@@ -21,5 +21,7 @@ data class SpellItem(
     val prepared: Boolean = false,
     val alwaysPrepared: Boolean = false,
     val cantripKnown: Boolean = false,
-    val casterClassId: String = ""
+    val casterClassId: String = "",
+    val sourceTag: String = "",
+    val customText: Boolean = false
 )

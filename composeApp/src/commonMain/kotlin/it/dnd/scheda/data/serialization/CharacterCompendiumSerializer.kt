@@ -2,6 +2,7 @@ package it.dnd.scheda.data.serialization
 
 import it.dnd.scheda.domain.model.AppLanguage
 import it.dnd.scheda.domain.model.CharacterCompendium
+import it.dnd.scheda.domain.model.CharacterCompendiumLocale
 import it.dnd.scheda.domain.model.CompendiumBackground
 import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
@@ -10,6 +11,7 @@ import it.dnd.scheda.domain.model.CompendiumSubclass
 import it.dnd.scheda.domain.rules.DnDConstants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
 import java.util.UUID
 
 object CharacterCompendiumSerializer {
@@ -60,50 +62,75 @@ object CharacterCompendiumSerializer {
     }
 
     private fun normalize(comp: CharacterCompendium, isBuiltIn: Boolean): CharacterCompendium {
+        val normalizedLanguages = comp.languages
+            .mapNotNull { (rawCode, loc) ->
+                val code = rawCode.trim().lowercase(Locale.ROOT)
+                if (code.isEmpty()) return@mapNotNull null
+                val cleanLoc = CharacterCompendiumLocale(
+                    name = loc.name.trim(),
+                    source = loc.source.trim(),
+                    races = normalizeRaces(loc.races),
+                    backgrounds = normalizeBackgrounds(loc.backgrounds),
+                    classes = normalizeClasses(loc.classes)
+                )
+                if (cleanLoc.totalEntries <= 0) null else code to cleanLoc
+            }
+            .toMap()
+
         return comp.copy(
             id = comp.id.ifBlank { UUID.randomUUID().toString() },
             name = comp.name.trim(),
             source = comp.source.trim(),
             isBuiltIn = isBuiltIn,
-            races = comp.races.mapNotNull { r ->
-                val cleanName = r.name.trim()
-                if (cleanName.isEmpty()) null else r.copy(
-                    id = r.id.ifBlank { slug(cleanName) },
-                    name = cleanName,
-                    size = r.size.takeIf { it in DnDConstants.CREATURE_SIZES } ?: "Medium",
-                    speedCells = r.speedCells.coerceIn(1, 50),
-                    traits = r.traits.filter { it.name.isNotBlank() }
-                )
-            },
-            backgrounds = comp.backgrounds.mapNotNull { bg ->
-                val cleanName = bg.name.trim()
-                if (cleanName.isEmpty()) null else bg.copy(
-                    id = bg.id.ifBlank { slug(cleanName) },
-                    name = cleanName,
-                    features = bg.features.filter { it.name.isNotBlank() }
-                )
-            },
-            classes = comp.classes.mapNotNull { cls ->
-                val cleanName = cls.name.trim()
-                if (cleanName.isEmpty()) null else cls.copy(
-                    id = cls.id.ifBlank { slug(cleanName) },
-                    name = cleanName,
-                    hitDie = cls.hitDie.takeIf { it in DnDConstants.HIT_DIE_SIZES } ?: 8,
-                    castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
-                    subclassLevel = cls.subclassLevel.coerceIn(1, 20),
-                    features = cls.features.filter { it.name.isNotBlank() },
-                    subclasses = cls.subclasses.mapNotNull { sub ->
-                        val subName = sub.name.trim()
-                        if (subName.isEmpty()) null else sub.copy(
-                            id = sub.id.ifBlank { slug(subName) },
-                            name = subName,
-                            features = sub.features.filter { it.name.isNotBlank() }
-                        )
-                    }
-                )
-            }
+            races = if (normalizedLanguages.isNotEmpty()) emptyList() else normalizeRaces(comp.races),
+            backgrounds = if (normalizedLanguages.isNotEmpty()) emptyList() else normalizeBackgrounds(comp.backgrounds),
+            classes = if (normalizedLanguages.isNotEmpty()) emptyList() else normalizeClasses(comp.classes),
+            languages = normalizedLanguages
         )
     }
+
+    private fun normalizeRaces(races: List<CompendiumRace>): List<CompendiumRace> =
+        races.mapNotNull { r ->
+            val cleanName = r.name.trim()
+            if (cleanName.isEmpty()) null else r.copy(
+                id = r.id.ifBlank { slug(cleanName) },
+                name = cleanName,
+                size = r.size.takeIf { it in DnDConstants.CREATURE_SIZES } ?: "Medium",
+                speedCells = r.speedCells.coerceIn(1, 50),
+                traits = r.traits.filter { it.name.isNotBlank() }
+            )
+        }
+
+    private fun normalizeBackgrounds(backgrounds: List<CompendiumBackground>): List<CompendiumBackground> =
+        backgrounds.mapNotNull { bg ->
+            val cleanName = bg.name.trim()
+            if (cleanName.isEmpty()) null else bg.copy(
+                id = bg.id.ifBlank { slug(cleanName) },
+                name = cleanName,
+                features = bg.features.filter { it.name.isNotBlank() }
+            )
+        }
+
+    private fun normalizeClasses(classes: List<CompendiumClass>): List<CompendiumClass> =
+        classes.mapNotNull { cls ->
+            val cleanName = cls.name.trim()
+            if (cleanName.isEmpty()) null else cls.copy(
+                id = cls.id.ifBlank { slug(cleanName) },
+                name = cleanName,
+                hitDie = cls.hitDie.takeIf { it in DnDConstants.HIT_DIE_SIZES } ?: 8,
+                castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
+                subclassLevel = cls.subclassLevel.coerceIn(1, 20),
+                features = cls.features.filter { it.name.isNotBlank() },
+                subclasses = cls.subclasses.mapNotNull { sub ->
+                    val subName = sub.name.trim()
+                    if (subName.isEmpty()) null else sub.copy(
+                        id = sub.id.ifBlank { slug(subName) },
+                        name = subName,
+                        features = sub.features.filter { it.name.isNotBlank() }
+                    )
+                }
+            )
+        }
 
     private fun slug(name: String): String =
         name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { UUID.randomUUID().toString() }

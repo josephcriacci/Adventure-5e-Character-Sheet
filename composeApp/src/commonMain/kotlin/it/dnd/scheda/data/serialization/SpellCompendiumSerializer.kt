@@ -3,6 +3,7 @@ package it.dnd.scheda.data.serialization
 import it.dnd.scheda.domain.model.AppLanguage
 import it.dnd.scheda.domain.model.CompendiumSpell
 import it.dnd.scheda.domain.model.SpellCompendium
+import it.dnd.scheda.domain.model.SpellCompendiumLocale
 import it.dnd.scheda.domain.rules.DnDConstants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -73,13 +74,26 @@ object SpellCompendiumSerializer {
         return runCatching {
             json.decodeFromString<List<SpellCompendium>>(raw)
                 .map { comp ->
+                    val normalizedLangs = comp.languages
+                        .mapNotNull { (code, loc) ->
+                            val cleanCode = code.trim().lowercase(Locale.ROOT)
+                            val validSpells = loc.spells.filter { it.name.isNotBlank() }
+                            if (cleanCode.isEmpty() || validSpells.isEmpty()) null
+                            else cleanCode to loc.copy(
+                                name = loc.name.trim(),
+                                source = loc.source.trim(),
+                                spells = validSpells
+                            )
+                        }
+                        .toMap()
                     comp.copy(
                         id = comp.id.ifBlank { UUID.randomUUID().toString() },
                         isBuiltIn = false,
-                        spells = comp.spells.filter { it.name.isNotBlank() }
+                        spells = if (normalizedLangs.isNotEmpty()) emptyList() else comp.spells.filter { it.name.isNotBlank() },
+                        languages = normalizedLangs
                     )
                 }
-                .filter { it.spells.isNotEmpty() }
+                .filter { it.hasContent }
         }.getOrDefault(emptyList())
     }
 
@@ -100,36 +114,75 @@ object SpellCompendiumSerializer {
             val root = json.parseToJsonElement(raw)
             val name: String
             val source: String
-            val spellsArray: JsonArray
 
             when (root) {
                 is JsonObject -> {
                     name = root.str("name", "title").ifBlank { fallbackName }
                     source = root.str("source", "author")
-                    spellsArray = (root["spells"] as? JsonArray)
+
+                    val languagesObj = (root["languages"] as? JsonObject) ?: (root["locales"] as? JsonObject)
+                    if (languagesObj != null) {
+                        val parsedLanguages = linkedMapOf<String, SpellCompendiumLocale>()
+                        languagesObj.forEach { (rawCode, el) ->
+                            val code = rawCode.trim().lowercase(Locale.ROOT)
+                            val locObj = el as? JsonObject ?: return@forEach
+                            val locSpellsArr = (locObj["spells"] as? JsonArray)
+                                ?: (locObj["items"] as? JsonArray)
+                                ?: return@forEach
+                            val locSpells = locSpellsArr.mapNotNull { spEl ->
+                                (spEl as? JsonObject)?.let(::parseSpellObject)
+                            }
+                            if (code.isNotEmpty() && locSpells.isNotEmpty()) {
+                                parsedLanguages[code] = SpellCompendiumLocale(
+                                    name = locObj.str("name", "title").trim().ifBlank { name.trim() },
+                                    source = locObj.str("source", "author").trim().ifBlank { source.trim() },
+                                    spells = locSpells
+                                )
+                            }
+                        }
+                        if (parsedLanguages.isNotEmpty()) {
+                            return@runCatching SpellCompendium(
+                                id = UUID.randomUUID().toString(),
+                                name = name.trim().ifBlank { fallbackName },
+                                source = source.trim(),
+                                isBuiltIn = false,
+                                spells = emptyList(),
+                                languages = parsedLanguages
+                            )
+                        }
+                    }
+
+                    val spellsArray = (root["spells"] as? JsonArray)
                         ?: (root["items"] as? JsonArray)
                         ?: return null
+                    val parsedSpells = spellsArray.mapNotNull { el ->
+                        (el as? JsonObject)?.let(::parseSpellObject)
+                    }
+                    if (parsedSpells.isEmpty()) return null
+
+                    SpellCompendium(
+                        id = UUID.randomUUID().toString(),
+                        name = name.trim().ifBlank { fallbackName },
+                        source = source.trim(),
+                        isBuiltIn = false,
+                        spells = parsedSpells
+                    )
                 }
                 is JsonArray -> {
-                    name = fallbackName
-                    source = ""
-                    spellsArray = root
+                    val parsedSpells = root.mapNotNull { el ->
+                        (el as? JsonObject)?.let(::parseSpellObject)
+                    }
+                    if (parsedSpells.isEmpty()) return null
+                    SpellCompendium(
+                        id = UUID.randomUUID().toString(),
+                        name = fallbackName,
+                        source = "",
+                        isBuiltIn = false,
+                        spells = parsedSpells
+                    )
                 }
-                else -> return null
+                else -> null
             }
-
-            val parsedSpells = spellsArray.mapNotNull { el ->
-                (el as? JsonObject)?.let(::parseSpellObject)
-            }
-            if (parsedSpells.isEmpty()) return null
-
-            SpellCompendium(
-                id = UUID.randomUUID().toString(),
-                name = name.trim().ifBlank { fallbackName },
-                source = source.trim(),
-                isBuiltIn = false,
-                spells = parsedSpells
-            )
         }.getOrNull()
     }
 
@@ -224,7 +277,9 @@ object SpellCompendiumSerializer {
             }
         }.trim()
 
+        val id = obj.str("id").trim()
         return CompendiumSpell(
+            id = id,
             name = name,
             level = level,
             school = school,

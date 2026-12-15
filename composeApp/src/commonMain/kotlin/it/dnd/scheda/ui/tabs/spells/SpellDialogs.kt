@@ -62,10 +62,17 @@ internal fun SpellFormDialog(
             val chosenCaster = spellcastingClasses.getOrNull(casterIdx)
             val chosenCasterId = chosenCaster?.id ?: defaultCasterClassId
             val isAlwaysPrepared = levelIdx > 0 && (chosenCaster?.isPreparedCaster == true) && alwaysPrepared
+            val finalName = name.trim().ifBlank { strings.defaultSpellName }
+            val finalDesc = description.trim()
+            val textEditedManually = !isNew && (
+                initialSpell.customText ||
+                    finalName != initialSpell.name.trim() ||
+                    finalDesc != initialSpell.description.trim()
+                )
             onSave(
                 initialSpell.copy(
                     id = initialSpell.id.ifBlank { UUID.randomUUID().toString() },
-                    name = name.trim().ifBlank { strings.defaultSpellName },
+                    name = finalName,
                     level = levelIdx,
                     school = DnDConstants.SPELL_SCHOOLS[schoolIdx],
                     concentration = concentration,
@@ -73,8 +80,9 @@ internal fun SpellFormDialog(
                     cantripKnown = levelIdx == 0 && wasSelected,
                     prepared = levelIdx > 0 && wasSelected && !isAlwaysPrepared,
                     alwaysPrepared = isAlwaysPrepared,
-                    description = description.trim(),
-                    casterClassId = chosenCasterId
+                    description = finalDesc,
+                    casterClassId = chosenCasterId,
+                    customText = textEditedManually
                 )
             )
         }
