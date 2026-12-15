@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import it.dnd.scheda.domain.model.CompendiumSpell
+import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
@@ -85,6 +86,7 @@ internal fun SpellCompendiumDialog(
     compendiums: List<SpellCompendium>,
     activeCasterClassName: String,
     existingSpellNamesLower: Set<String>,
+    distanceUnit: DistanceUnit = DistanceUnit.FEET,
     onAddSpell: (CompendiumSpell) -> Unit,
     onImportCompendium: () -> Unit,
     onDismiss: () -> Unit
@@ -401,7 +403,7 @@ internal fun SpellCompendiumDialog(
             title = spell.name,
             subtitle = subtitle,
             metadata = meta,
-            description = spell.description,
+            description = distanceUnit.formatTextDistances(spell.description, strings),
             onDismiss = { inspectEntry = null }
         )
     }

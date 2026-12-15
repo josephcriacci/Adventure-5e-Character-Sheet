@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.model.SpellItem
@@ -41,6 +42,7 @@ internal val CenteredTagTextStyle = TextStyle(
 @Composable
 fun SpellsTabContent(
     sheet: CharacterSheet,
+    distanceUnit: DistanceUnit = DistanceUnit.FEET,
     spellCompendiums: List<SpellCompendium> = emptyList(),
     onImportCompendium: () -> Unit = {},
     onUpdateSheet: (CharacterSheet) -> Unit
@@ -251,6 +253,7 @@ fun SpellsTabContent(
             compendiums = spellCompendiums,
             activeCasterClassName = activeCaster.className,
             existingSpellNamesLower = existingSpellNamesLower,
+            distanceUnit = distanceUnit,
             onAddSpell = { compendiumSpell ->
                 saveSpell(-1, compendiumSpell.toSpellItem(casterClassId = activeCaster.id))
             },
@@ -272,6 +275,7 @@ fun SpellsTabContent(
             spell = spell,
             casterClassName = casterLabel,
             isPreparedCaster = spellCaster.isPreparedCaster,
+            distanceUnit = distanceUnit,
             onDismiss = { inspectSpell = null }
         )
     }

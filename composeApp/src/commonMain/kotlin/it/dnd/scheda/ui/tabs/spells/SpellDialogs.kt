@@ -2,6 +2,7 @@ package it.dnd.scheda.ui.tabs.spells
 
 import androidx.compose.runtime.*
 import it.dnd.scheda.domain.model.HitDieEntry
+import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
@@ -107,6 +108,7 @@ internal fun SpellDetailsDialog(
     spell: SpellItem,
     casterClassName: String?,
     isPreparedCaster: Boolean,
+    distanceUnit: DistanceUnit = DistanceUnit.FEET,
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -134,7 +136,7 @@ internal fun SpellDetailsDialog(
         title = spell.name,
         subtitle = subtitle,
         metadata = meta,
-        description = spell.description,
+        description = distanceUnit.formatTextDistances(spell.description, strings),
         onDismiss = onDismiss
     )
 }

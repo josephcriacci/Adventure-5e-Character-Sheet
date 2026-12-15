@@ -168,6 +168,7 @@ fun CharacterSheetScreen(
                                     SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
                                     SheetTab.SPELLS -> SpellsTabContent(
                                         sheet = sheet,
+                                        distanceUnit = distanceUnit,
                                         spellCompendiums = spellCompendiums,
                                         onImportCompendium = onImportCompendium,
                                         onUpdateSheet = onUpdateSheet
@@ -248,6 +249,7 @@ fun CharacterSheetScreen(
                             SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
                             SheetTab.SPELLS -> SpellsTabContent(
                                 sheet = sheet,
+                                distanceUnit = distanceUnit,
                                 spellCompendiums = spellCompendiums,
                                 onImportCompendium = onImportCompendium,
                                 onUpdateSheet = onUpdateSheet

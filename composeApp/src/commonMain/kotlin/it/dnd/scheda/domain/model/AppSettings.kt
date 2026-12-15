@@ -92,6 +92,15 @@ enum class DistanceUnit(
         return parsedCells.joinToString("/") { it.toString() }
     }
 
+    /**
+     * Converts distance measurements inside free-text descriptions (e.g. spell
+     * ranges and areas of effect) into this [DistanceUnit] for display.
+     */
+    fun formatTextDistances(
+        text: String,
+        strings: AppStrings = StringsEn
+    ): String = DistanceTextFormatter.format(text, this, strings)
+
     private fun formatNumber(value: Double, locale: Locale): String {
         val rounded = (value * 10.0).roundToInt() / 10.0
         return if (rounded % 1.0 == 0.0) {
