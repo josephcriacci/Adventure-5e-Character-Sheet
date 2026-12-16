@@ -19,10 +19,13 @@ import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.HitDieEntry
+import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.EffectiveSpeeds
 import it.dnd.scheda.domain.rules.MergedCharacterCatalog
+import it.dnd.scheda.domain.rules.SpeedBreakdownEntry
 import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.platform.PlatformBridge
 import it.dnd.scheda.ui.components.AppCheckRow
@@ -68,6 +71,9 @@ private data class CharacterProfileDraft(
     val speedText: String,
     val swimSpeedText: String,
     val flySpeedText: String,
+    val speedBonusText: String,
+    val swimSpeedBonusText: String,
+    val flySpeedBonusText: String,
     val portraitUri: String,
     val hasCompanions: Boolean,
     val autoSyncCompendiumFeatures: Boolean = true
@@ -124,6 +130,9 @@ private fun CharacterSheet.toProfileDraft(
         speedText = distanceUnit.format(speed, includeUnit = false, strings = strings),
         swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false, strings = strings),
         flySpeedText = distanceUnit.format(flySpeed, includeUnit = false, strings = strings),
+        speedBonusText = if (speedBonus != 0) distanceUnit.formatSigned(speedBonus, includeUnit = false, strings = strings) else "0",
+        swimSpeedBonusText = if (swimSpeedBonus != 0) distanceUnit.formatSigned(swimSpeedBonus, includeUnit = false, strings = strings) else "0",
+        flySpeedBonusText = if (flySpeedBonus != 0) distanceUnit.formatSigned(flySpeedBonus, includeUnit = false, strings = strings) else "0",
         portraitUri = portraitUri,
         hasCompanions = effectiveHasCompanions,
         autoSyncCompendiumFeatures = true
@@ -134,7 +143,8 @@ private fun CharacterSheet.applyProfileDraft(
     draft: CharacterProfileDraft,
     distanceUnit: DistanceUnit,
     strings: AppStrings,
-    catalog: MergedCharacterCatalog
+    catalog: MergedCharacterCatalog,
+    spellCompendiums: List<SpellCompendium>
 ): CharacterSheet {
     val rawEntries = draft.hitDice
         .map { item ->
@@ -242,16 +252,29 @@ private fun CharacterSheet.applyProfileDraft(
     val walkCells = (distanceUnit.parseToCells(draft.speedText) ?: speed).coerceIn(0, 200)
     val swimCells = (distanceUnit.parseToCells(draft.swimSpeedText) ?: swimSpeed).coerceIn(0, 200)
     val flyCells = (distanceUnit.parseToCells(draft.flySpeedText) ?: flySpeed).coerceIn(0, 200)
+    val walkBonusCells = (distanceUnit.parseSignedToCells(draft.speedBonusText) ?: speedBonus).coerceIn(-50, 100)
+    val swimBonusCells = (distanceUnit.parseSignedToCells(draft.swimSpeedBonusText) ?: swimSpeedBonus).coerceIn(-50, 100)
+    val flyBonusCells = (distanceUnit.parseSignedToCells(draft.flySpeedBonusText) ?: flySpeedBonus).coerceIn(-50, 100)
 
     val primaryEntry = normalizedEntries.first()
     val firstCaster = normalizedEntries.firstOrNull { it.isSpellcaster }
 
-    val updatedSpells = if (firstCaster != null && spells.any { it.casterClassId.isBlank() }) {
+    val anchoredSpells = if (firstCaster != null && spells.any { it.casterClassId.isBlank() }) {
         spells.map { spell ->
             if (spell.casterClassId.isBlank()) spell.copy(casterClassId = firstCaster.id) else spell
         }
     } else {
         spells
+    }
+    val finalSpells = if (shouldAutoSync) {
+        CharacterCompendiumSync.syncSubclassSpells(
+            existingSpells = anchoredSpells,
+            classEntries = normalizedEntries,
+            catalog = catalog,
+            spellCompendiums = spellCompendiums
+        )
+    } else {
+        anchoredSpells
     }
 
     val anchoredFeatures = if (features.any { it.category == "Class Feature" && it.classId.isBlank() }) {
@@ -281,7 +304,7 @@ private fun CharacterSheet.applyProfileDraft(
         anchoredFeatures
     }
 
-    return copy(
+    val draftAppliedSheet = copy(
         name = draft.name.trim().ifBlank { strings.defaultCharacterFallbackName },
         race = cleanRace,
         background = cleanBackground,
@@ -301,16 +324,24 @@ private fun CharacterSheet.applyProfileDraft(
         speed = walkCells,
         swimSpeed = swimCells,
         flySpeed = flyCells,
+        speedBonus = walkBonusCells,
+        swimSpeedBonus = swimBonusCells,
+        flySpeedBonus = flyBonusCells,
         portraitUri = draft.portraitUri,
         isSpellcaster = firstCaster != null,
         castingAbility = firstCaster?.castingAbility ?: castingAbility,
         preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
         cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
         slots = finalSlots,
-        spells = updatedSpells,
+        spells = finalSpells,
         features = finalFeatures,
         hasCompanions = draft.hasCompanions
     )
+    return if (shouldAutoSync && catalog.findRaceByName(cleanRace) != null) {
+        CharacterCompendiumSync.syncComputedSpeeds(draftAppliedSheet, catalog)
+    } else {
+        draftAppliedSheet
+    }
 }
 
 @Composable
@@ -319,6 +350,7 @@ fun EditCharacterProfileDialog(
     bridge: PlatformBridge,
     distanceUnit: DistanceUnit,
     characterCompendiums: List<CharacterCompendium> = emptyList(),
+    spellCompendiums: List<SpellCompendium> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (CharacterSheet) -> Unit
 ) {
@@ -337,23 +369,13 @@ fun EditCharacterProfileDialog(
     var showRacePicker by remember { mutableStateOf(false) }
     val matchedRace = if (!draft.useCustomRace) catalog.findRaceByName(draft.race) else null
 
-    val backgroundOptions = remember(catalog.backgrounds, strings.language) {
-        listOf(strings.noneOptionLabel) + catalog.backgrounds.map { it.name } + strings.customOptionLabel
-    }
-    val selectedBgIdx = when {
-        draft.useCustomBackground -> backgroundOptions.lastIndex
-        draft.background.isBlank() -> 0
-        else -> {
-            val found = catalog.backgrounds.indexOfFirst { it.name.equals(draft.background, ignoreCase = true) }
-            if (found >= 0) found + 1 else backgroundOptions.lastIndex
-        }
-    }
+    var showBackgroundPicker by remember { mutableStateOf(false) }
     val matchedBg = if (!draft.useCustomBackground) catalog.findBackgroundByName(draft.background) else null
 
     FormDialog(
         title = strings.editProfileDialogTitle,
         onDismiss = onDismiss,
-        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit, strings, catalog)) }
+        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit, strings, catalog, spellCompendiums)) }
     ) {
         CharacterPortraitPickerRow(
             portraitUri = draft.portraitUri,
@@ -441,30 +463,81 @@ fun EditCharacterProfileDialog(
         }
 
         if (catalog.backgrounds.isNotEmpty()) {
-            DropdownSelector(
-                label = strings.backgroundLabel,
-                options = backgroundOptions,
-                selectedIndex = selectedBgIdx.coerceIn(0, backgroundOptions.lastIndex),
-                onSelect = { idx ->
-                    when (idx) {
-                        0 -> draft = draft.copy(background = "", useCustomBackground = false)
-                        backgroundOptions.lastIndex -> draft = draft.copy(useCustomBackground = true)
-                        else -> {
-                            val picked = catalog.backgrounds[idx - 1]
-                            draft = draft.copy(background = picked.name, useCustomBackground = false)
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                Text(
+                    text = strings.backgroundLabel,
+                    color = AppColors.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Surface(
+                    onClick = { showBackgroundPicker = true },
+                    shape = RoundedCornerShape(10.dp),
+                    color = AppColors.CardLight,
+                    border = BorderStroke(
+                        1.dp,
+                        if (matchedBg != null) AppColors.Teal.copy(alpha = 0.45f) else AppColors.CardLight
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    draft.useCustomBackground -> draft.background.ifBlank { strings.customOptionLabel }
+                                    matchedBg != null -> matchedBg.name
+                                    draft.background.isBlank() -> strings.noneOptionLabel
+                                    else -> draft.background
+                                },
+                                color = if (!draft.useCustomBackground && draft.background.isBlank()) AppColors.Muted else AppColors.Text,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!draft.useCustomBackground && matchedBg != null && matchedBg.features.isNotEmpty()) {
+                                val boilerplate = setOf("skill_proficiencies", "tool_proficiencies", "languages", "equipment")
+                                val sigFeatures = matchedBg.features.filter { it.id.lowercase() !in boilerplate }
+                                val displayFeatures = if (sigFeatures.isNotEmpty()) sigFeatures else matchedBg.features
+                                Text(
+                                    text = strings.compendiumBackgroundFeaturesPreview(
+                                        displayFeatures.joinToString(", ") { it.name }
+                                    ),
+                                    color = AppColors.Teal,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            } else if (draft.useCustomBackground) {
+                                Text(
+                                    text = strings.customOptionLabel,
+                                    color = AppColors.Gold,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = AppColors.Teal.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = strings.racePickerChangeUpper,
+                                color = AppColors.Teal,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
                         }
                     }
                 }
-            )
+            }
             if (draft.useCustomBackground) {
                 AppTextField(strings.backgroundPlaceholderLabel, draft.background, { draft = draft.copy(background = it) })
-            } else if (matchedBg != null && matchedBg.features.isNotEmpty()) {
-                Text(
-                    text = strings.compendiumBackgroundFeaturesPreview(matchedBg.features.joinToString(", ") { it.name }),
-                    color = AppColors.Teal,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
             }
         } else {
             AppTextField(strings.backgroundPlaceholderLabel, draft.background, { draft = draft.copy(background = it) })
@@ -480,14 +553,62 @@ fun EditCharacterProfileDialog(
         HitDiceClassesEditor(
             entries = draft.hitDice,
             totalLevel = draft.totalLevel,
+            distanceUnit = distanceUnit,
             catalog = catalog,
             onChange = { updated -> draft = draft.copy(hitDice = updated) }
         )
 
         AppIntField(strings.maxHpLabel, draft.hpMax, { draft = draft.copy(hpMax = it) })
-        AppTextField(strings.groundSpeedLabel(unitShort), draft.speedText, { draft = draft.copy(speedText = it) })
-        AppTextField(strings.swimSpeedLabel(unitShort), draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
-        AppTextField(strings.flySpeedLabel(unitShort), draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
+        val isAutoSpeeds = catalog.races.isNotEmpty() &&
+            draft.autoSyncCompendiumFeatures &&
+            !draft.useCustomRace &&
+            matchedRace != null
+        if (isAutoSpeeds) {
+            val previewEntries = draft.hitDice.map { item ->
+                HitDieEntry(
+                    id = item.id,
+                    className = item.className.trim(),
+                    subclassName = item.subclassName.trim(),
+                    dieSize = DnDConstants.HIT_DIE_SIZES[item.dieSizeIdx],
+                    count = item.count.coerceIn(1, 20),
+                    isSpellcaster = item.isSpellcaster,
+                    isPreparedCaster = item.isPreparedCaster,
+                    isHalfCaster = item.isHalfCaster,
+                    castingAbility = DnDConstants.CASTING_ABILITY_KEYS[item.castingAbilityIdx],
+                    preparedSpellLimit = item.preparedSpellLimit.coerceIn(0, 99),
+                    preparedSpellBonus = item.preparedSpellBonus.coerceIn(-99, 99),
+                    cantripLimit = item.cantripLimit.coerceIn(0, 99)
+                )
+            }
+            val previewSpeeds = CharacterCompendiumSync.computeEffectiveSpeeds(
+                sheet = sheet.copy(
+                    race = draft.race,
+                    hitDice = previewEntries,
+                    speed = (distanceUnit.parseToCells(draft.speedText) ?: sheet.speed).coerceIn(0, 200),
+                    swimSpeed = (distanceUnit.parseToCells(draft.swimSpeedText) ?: sheet.swimSpeed).coerceIn(0, 200),
+                    flySpeed = (distanceUnit.parseToCells(draft.flySpeedText) ?: sheet.flySpeed).coerceIn(0, 200),
+                    speedBonus = (distanceUnit.parseSignedToCells(draft.speedBonusText) ?: sheet.speedBonus).coerceIn(-50, 100),
+                    swimSpeedBonus = (distanceUnit.parseSignedToCells(draft.swimSpeedBonusText) ?: sheet.swimSpeedBonus).coerceIn(-50, 100),
+                    flySpeedBonus = (distanceUnit.parseSignedToCells(draft.flySpeedBonusText) ?: sheet.flySpeedBonus).coerceIn(-50, 100)
+                ),
+                catalog = catalog
+            )
+            AutoSpeedsSummaryCard(
+                speeds = previewSpeeds,
+                distanceUnit = distanceUnit,
+                speedBonusText = draft.speedBonusText,
+                swimSpeedBonusText = draft.swimSpeedBonusText,
+                flySpeedBonusText = draft.flySpeedBonusText,
+                onSpeedBonusChange = { draft = draft.copy(speedBonusText = it) },
+                onSwimBonusChange = { draft = draft.copy(swimSpeedBonusText = it) },
+                onFlyBonusChange = { draft = draft.copy(flySpeedBonusText = it) },
+                strings = strings
+            )
+        } else {
+            AppTextField(strings.groundSpeedLabel(unitShort), draft.speedText, { draft = draft.copy(speedText = it) })
+            AppTextField(strings.swimSpeedLabel(unitShort), draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
+            AppTextField(strings.flySpeedLabel(unitShort), draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
+        }
 
         if (catalog.races.isNotEmpty() || catalog.backgrounds.isNotEmpty() || catalog.classes.isNotEmpty()) {
             HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
@@ -530,12 +651,35 @@ fun EditCharacterProfileDialog(
             onDismiss = { showRacePicker = false }
         )
     }
+
+    if (showBackgroundPicker && catalog.backgrounds.isNotEmpty()) {
+        BackgroundPickerDialog(
+            backgrounds = catalog.backgrounds,
+            selectedBackgroundName = draft.background,
+            isCustomBackground = draft.useCustomBackground,
+            distanceUnit = distanceUnit,
+            onSelectBackground = { picked ->
+                draft = draft.copy(background = picked.name, useCustomBackground = false)
+                showBackgroundPicker = false
+            },
+            onSelectNone = {
+                draft = draft.copy(background = "", useCustomBackground = false)
+                showBackgroundPicker = false
+            },
+            onSelectCustom = {
+                draft = draft.copy(useCustomBackground = true)
+                showBackgroundPicker = false
+            },
+            onDismiss = { showBackgroundPicker = false }
+        )
+    }
 }
 
 @Composable
 private fun HitDiceClassesEditor(
     entries: List<HitDieDraft>,
     totalLevel: Int,
+    distanceUnit: DistanceUnit,
     catalog: MergedCharacterCatalog,
     onChange: (List<HitDieDraft>) -> Unit
 ) {
@@ -543,9 +687,7 @@ private fun HitDiceClassesEditor(
     val castingAbilityLabels = remember(strings.language) {
         DnDConstants.CASTING_ABILITY_KEYS.map { strings.abilityName(it) }
     }
-    val classOptions = remember(catalog.classes, strings.language) {
-        catalog.classes.map { it.name } + strings.customOptionLabel
-    }
+    var classPickerEntryIdx by remember { mutableStateOf<Int?>(null) }
 
     HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
     Row(
@@ -573,25 +715,6 @@ private fun HitDiceClassesEditor(
         entries.forEachIndexed { idx, entry ->
             key(entry.id) {
                 val matchedClass = if (!entry.useCustomClass) catalog.findClassByName(entry.className) else null
-                val selectedClassIdx = if (entry.useCustomClass) {
-                    classOptions.lastIndex
-                } else {
-                    catalog.classes.indexOfFirst { it.name.equals(entry.className, ignoreCase = true) }
-                        .let { if (it >= 0) it else classOptions.lastIndex }
-                }
-
-                val availableSubclasses = matchedClass?.subclasses.orEmpty()
-                val subclassOptions = listOf(strings.noneOptionLabel) +
-                    availableSubclasses.map { it.name } +
-                    strings.customOptionLabel
-                val selectedSubIdx = when {
-                    entry.useCustomSubclass -> subclassOptions.lastIndex
-                    entry.subclassName.isBlank() -> 0
-                    else -> {
-                        val found = availableSubclasses.indexOfFirst { it.name.equals(entry.subclassName, ignoreCase = true) }
-                        if (found >= 0) found + 1 else subclassOptions.lastIndex
-                    }
-                }
                 val matchedSub = if (!entry.useCustomSubclass) catalog.findSubclass(matchedClass, entry.subclassName) else null
 
                 Column(
@@ -631,40 +754,77 @@ private fun HitDiceClassesEditor(
                     }
 
                     if (catalog.classes.isNotEmpty()) {
-                        DropdownSelector(
-                            label = strings.classFieldLabel,
-                            options = classOptions,
-                            selectedIndex = selectedClassIdx.coerceIn(0, classOptions.lastIndex),
-                            onSelect = { selIdx ->
-                                onChange(entries.toMutableList().apply {
-                                    if (selIdx == classOptions.lastIndex) {
-                                        this[idx] = entry.copy(useCustomClass = true)
-                                    } else {
-                                        val picked = catalog.classes[selIdx]
-                                        val nextDieIdx = DnDConstants.HIT_DIE_SIZES.indexOf(picked.hitDie)
-                                            .let { if (it >= 0) it else entry.dieSizeIdx }
-                                        val nextCasterType = when {
-                                            !picked.isSpellcaster -> 0
-                                            picked.isPreparedCaster -> 1
-                                            else -> 2
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                            Text(
+                                text = strings.classFieldLabel,
+                                color = AppColors.Muted,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                            Surface(
+                                onClick = { classPickerEntryIdx = idx },
+                                shape = RoundedCornerShape(10.dp),
+                                color = AppColors.CardLight,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (matchedClass != null) AppColors.Teal.copy(alpha = 0.45f) else AppColors.CardLight
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = when {
+                                                entry.useCustomClass -> entry.className.ifBlank { strings.customOptionLabel }
+                                                matchedClass != null -> matchedClass.name
+                                                else -> entry.className.ifBlank { strings.classPickerTitle }
+                                            },
+                                            color = AppColors.Text,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (!entry.useCustomClass && matchedClass != null) {
+                                            val lvl = entry.count.coerceIn(1, 20)
+                                            val clsCount = matchedClass.features.count { it.minLevel <= lvl }
+                                            val subCount = CharacterCompendiumSync.effectiveSubclassFeatureCount(matchedClass, matchedSub, lvl)
+                                            val subPrefix = if (entry.subclassName.isNotBlank()) "${entry.subclassName} · " else ""
+                                            Text(
+                                                text = "$subPrefix${strings.compendiumClassFeaturesPreview(lvl, clsCount, subCount)}",
+                                                color = AppColors.Teal,
+                                                fontSize = 11.5.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        } else if (entry.useCustomClass) {
+                                            Text(
+                                                text = strings.customOptionLabel,
+                                                color = AppColors.Gold,
+                                                fontSize = 11.5.sp
+                                            )
                                         }
-                                        val nextCastAbilIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf(picked.castingAbility)
-                                            .let { if (it >= 0) it else entry.castingAbilityIdx }
-                                        val keepSub = picked.subclasses.any { it.name.equals(entry.subclassName, ignoreCase = true) }
-                                        this[idx] = entry.copy(
-                                            className = picked.name,
-                                            useCustomClass = false,
-                                            subclassName = if (keepSub) entry.subclassName else "",
-                                            useCustomSubclass = false,
-                                            dieSizeIdx = nextDieIdx,
-                                            casterTypeIdx = nextCasterType,
-                                            isHalfCaster = picked.isHalfCaster,
-                                            castingAbilityIdx = nextCastAbilIdx
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = AppColors.Teal.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.55f))
+                                    ) {
+                                        Text(
+                                            text = strings.racePickerChangeUpper,
+                                            color = AppColors.Teal,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                         )
                                     }
-                                })
+                                }
                             }
-                        )
+                        }
                         if (entry.useCustomClass) {
                             AppTextField(
                                 label = strings.associatedClassLabel,
@@ -672,6 +832,15 @@ private fun HitDiceClassesEditor(
                                 onValueChange = { newClass ->
                                     onChange(entries.toMutableList().apply {
                                         this[idx] = entry.copy(className = newClass)
+                                    })
+                                }
+                            )
+                            AppTextField(
+                                label = strings.subclassPlaceholderLabel,
+                                value = entry.subclassName,
+                                onValueChange = { newSub ->
+                                    onChange(entries.toMutableList().apply {
+                                        this[idx] = entry.copy(subclassName = newSub)
                                     })
                                 }
                             )
@@ -686,52 +855,7 @@ private fun HitDiceClassesEditor(
                                 })
                             }
                         )
-                    }
-
-                    if (catalog.classes.isNotEmpty()) {
-                        DropdownSelector(
-                            label = strings.subclassLabel,
-                            options = subclassOptions,
-                            selectedIndex = selectedSubIdx.coerceIn(0, subclassOptions.lastIndex),
-                            onSelect = { selSub ->
-                                onChange(entries.toMutableList().apply {
-                                    val nextSubName = when (selSub) {
-                                        0 -> ""
-                                        subclassOptions.lastIndex -> entry.subclassName
-                                        else -> availableSubclasses[selSub - 1].name
-                                    }
-                                    val isThirdCaster = selSub != subclassOptions.lastIndex &&
-                                        SpellcastingProgression.isThirdCasterSubclass(nextSubName)
-                                    val wasThirdCaster = SpellcastingProgression.isThirdCasterSubclass(entry.subclassName)
-                                    val intIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf("int").coerceAtLeast(0)
-                                    val updatedCasterType = when {
-                                        isThirdCaster -> 2 // Known / Innate
-                                        wasThirdCaster && matchedClass != null && !matchedClass.isSpellcaster -> 0
-                                        else -> entry.casterTypeIdx
-                                    }
-                                    val updatedCastAbil = if (isThirdCaster) intIdx else entry.castingAbilityIdx
-
-                                    when (selSub) {
-                                        0 -> this[idx] = entry.copy(
-                                            subclassName = "",
-                                            useCustomSubclass = false,
-                                            casterTypeIdx = updatedCasterType,
-                                            castingAbilityIdx = updatedCastAbil
-                                        )
-                                        subclassOptions.lastIndex -> this[idx] = entry.copy(useCustomSubclass = true)
-                                        else -> {
-                                            this[idx] = entry.copy(
-                                                subclassName = nextSubName,
-                                                useCustomSubclass = false,
-                                                casterTypeIdx = updatedCasterType,
-                                                castingAbilityIdx = updatedCastAbil
-                                            )
-                                        }
-                                    }
-                                })
-                            }
-                        )
-                        if (entry.useCustomSubclass) {
+                        if (entry.subclassName.isNotBlank()) {
                             AppTextField(
                                 label = strings.subclassPlaceholderLabel,
                                 value = entry.subclassName,
@@ -742,27 +866,6 @@ private fun HitDiceClassesEditor(
                                 }
                             )
                         }
-                    } else if (entry.subclassName.isNotBlank()) {
-                        AppTextField(
-                            label = strings.subclassPlaceholderLabel,
-                            value = entry.subclassName,
-                            onValueChange = { newSub ->
-                                onChange(entries.toMutableList().apply {
-                                    this[idx] = entry.copy(subclassName = newSub)
-                                })
-                            }
-                        )
-                    }
-
-                    if (matchedClass != null) {
-                        val lvl = entry.count.coerceIn(1, 20)
-                        val clsCount = matchedClass.features.count { it.minLevel <= lvl }
-                        val subCount = CharacterCompendiumSync.effectiveSubclassFeatureCount(matchedClass, matchedSub, lvl)
-                        Text(
-                            text = strings.compendiumClassFeaturesPreview(lvl, clsCount, subCount),
-                            color = AppColors.Teal,
-                            fontSize = 11.5.sp
-                        )
                     }
 
                     DropdownSelector(
@@ -839,6 +942,49 @@ private fun HitDiceClassesEditor(
         height = 40.dp
     )
     HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
+
+    val activePickerIdx = classPickerEntryIdx
+    if (activePickerIdx != null && activePickerIdx in entries.indices && catalog.classes.isNotEmpty()) {
+        val currentEntry = entries[activePickerIdx]
+        ClassPickerDialog(
+            classes = catalog.classes,
+            selectedClassName = currentEntry.className,
+            isCustomClass = currentEntry.useCustomClass,
+            distanceUnit = distanceUnit,
+            onSelectClass = { picked ->
+                val nextDieIdx = DnDConstants.HIT_DIE_SIZES.indexOf(picked.hitDie)
+                    .let { if (it >= 0) it else currentEntry.dieSizeIdx }
+                val nextCasterType = when {
+                    !picked.isSpellcaster -> 0
+                    picked.isPreparedCaster -> 1
+                    else -> 2
+                }
+                val nextCastAbilIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf(picked.castingAbility)
+                    .let { if (it >= 0) it else currentEntry.castingAbilityIdx }
+                val keepSub = picked.subclasses.any { it.name.equals(currentEntry.subclassName, ignoreCase = true) }
+                onChange(entries.toMutableList().apply {
+                    this[activePickerIdx] = currentEntry.copy(
+                        className = picked.name,
+                        useCustomClass = false,
+                        subclassName = if (keepSub) currentEntry.subclassName else "",
+                        useCustomSubclass = false,
+                        dieSizeIdx = nextDieIdx,
+                        casterTypeIdx = nextCasterType,
+                        isHalfCaster = picked.isHalfCaster,
+                        castingAbilityIdx = nextCastAbilIdx
+                    )
+                })
+                classPickerEntryIdx = null
+            },
+            onSelectCustom = {
+                onChange(entries.toMutableList().apply {
+                    this[activePickerIdx] = currentEntry.copy(useCustomClass = true)
+                })
+                classPickerEntryIdx = null
+            },
+            onDismiss = { classPickerEntryIdx = null }
+        )
+    }
 }
 
 @Composable
@@ -870,5 +1016,183 @@ private fun CharacterPortraitPickerRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AutoSpeedsSummaryCard(
+    speeds: EffectiveSpeeds,
+    distanceUnit: DistanceUnit,
+    speedBonusText: String,
+    swimSpeedBonusText: String,
+    flySpeedBonusText: String,
+    onSpeedBonusChange: (String) -> Unit,
+    onSwimBonusChange: (String) -> Unit,
+    onFlyBonusChange: (String) -> Unit,
+    strings: AppStrings
+) {
+    val hasAnyBonus = listOf(speedBonusText, swimSpeedBonusText, flySpeedBonusText).any { raw ->
+        val clean = raw.trim()
+        clean.isNotEmpty() && clean != "0" && clean != "+0" && clean != "-0"
+    }
+    var showBonuses by remember { mutableStateOf(hasAnyBonus) }
+    val unitShort = strings.distanceUnitShort(distanceUnit)
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = AppColors.CardLight,
+        border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = strings.autoSpeedsCardTitle,
+                    color = AppColors.Teal,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    onClick = { showBonuses = !showBonuses },
+                    shape = RoundedCornerShape(7.dp),
+                    color = if (showBonuses) AppColors.CardEquipped else AppColors.Card,
+                    border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = if (showBonuses) strings.speedBonusesHideUpper else strings.speedBonusesButtonUpper,
+                        color = AppColors.Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SpeedStatPill(
+                    label = strings.speedLabel(0),
+                    value = distanceUnit.format(speeds.walkCells, includeUnit = true, strings = strings),
+                    accent = AppColors.Teal,
+                    modifier = Modifier.weight(1f)
+                )
+                SpeedStatPill(
+                    label = strings.speedLabel(1),
+                    value = distanceUnit.format(speeds.swimCells, includeUnit = true, strings = strings),
+                    accent = if (speeds.swimCells > 0) AppColors.Gold else AppColors.Muted,
+                    modifier = Modifier.weight(1f)
+                )
+                SpeedStatPill(
+                    label = strings.speedLabel(2),
+                    value = distanceUnit.format(speeds.flyCells, includeUnit = true, strings = strings),
+                    accent = if (speeds.flyCells > 0) AppColors.Gold else AppColors.Muted,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (speeds.breakdown.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    speeds.breakdown.forEach { item ->
+                        SpeedBreakdownRow(item = item, distanceUnit = distanceUnit, strings = strings)
+                    }
+                }
+            }
+
+            if (showBonuses) {
+                Spacer(Modifier.height(8.dp))
+                AppTextField(strings.extraWalkBonusLabel(unitShort), speedBonusText, onSpeedBonusChange)
+                AppTextField(strings.extraSwimBonusLabel(unitShort), swimSpeedBonusText, onSwimBonusChange)
+                AppTextField(strings.extraFlyBonusLabel(unitShort), flySpeedBonusText, onFlyBonusChange)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedStatPill(
+    label: String,
+    value: String,
+    accent: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = AppColors.Card,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = label,
+                color = AppColors.Muted,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                color = accent,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeedBreakdownRow(
+    item: SpeedBreakdownEntry,
+    distanceUnit: DistanceUnit,
+    strings: AppStrings
+) {
+    val detailText: String
+    val textColor: androidx.compose.ui.graphics.Color
+    if (item.blockedByRestriction.isNotEmpty()) {
+        detailText = strings.speedBlockedByArmor(item.blockedByRestriction)
+        textColor = AppColors.RedAccent
+    } else {
+        val parts = buildList {
+            if (item.baseWalkCells > 0) {
+                add("${strings.speedLabel(0)} ${distanceUnit.format(item.baseWalkCells, includeUnit = true, strings = strings)}")
+            }
+            if (item.walkDeltaCells != 0) {
+                add(distanceUnit.formatSigned(item.walkDeltaCells, includeUnit = true, strings = strings))
+            }
+            if (item.swimCells != 0) {
+                val v = if (item.swimCells < 0) strings.speedEqualWalkShort else distanceUnit.format(item.swimCells, includeUnit = true, strings = strings)
+                add("${strings.speedLabel(1)} $v")
+            }
+            if (item.flyCells != 0) {
+                val v = if (item.flyCells < 0) strings.speedEqualWalkShort else distanceUnit.format(item.flyCells, includeUnit = true, strings = strings)
+                add("${strings.speedLabel(2)} $v")
+            }
+        }
+        detailText = parts.joinToString(", ")
+        textColor = AppColors.Muted
+    }
+    if (detailText.isNotBlank()) {
+        Text(
+            text = "• ${item.source}: $detailText",
+            color = textColor,
+            fontSize = 11.5.sp,
+            lineHeight = 15.sp
+        )
     }
 }

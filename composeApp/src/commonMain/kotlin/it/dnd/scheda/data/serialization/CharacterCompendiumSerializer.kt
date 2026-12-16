@@ -5,9 +5,13 @@ import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterCompendiumLocale
 import it.dnd.scheda.domain.model.CompendiumBackground
 import it.dnd.scheda.domain.model.CompendiumClass
+import it.dnd.scheda.domain.model.CompendiumFeatureOption
+import it.dnd.scheda.domain.model.CompendiumFeaturePool
 import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
 import it.dnd.scheda.domain.model.CompendiumRace
+import it.dnd.scheda.domain.model.CompendiumSpeedModifier
 import it.dnd.scheda.domain.model.CompendiumSubclass
+import it.dnd.scheda.domain.model.CompendiumSubclassSpellGrant
 import it.dnd.scheda.domain.rules.DnDConstants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -89,6 +93,30 @@ object CharacterCompendiumSerializer {
         )
     }
 
+    private val VALID_ARMOR_RESTRICTIONS = setOf("none", "unarmored", "no_heavy", "no_medium_heavy")
+
+    private fun normalizeArmorRestriction(raw: String): String {
+        val clean = raw.trim().lowercase(Locale.ROOT)
+        return if (clean in VALID_ARMOR_RESTRICTIONS) clean else "none"
+    }
+
+    private fun normalizeSpeedModifiers(mods: List<CompendiumSpeedModifier>): List<CompendiumSpeedModifier> =
+        mods.mapNotNull { mod ->
+            val swim = mod.swimSpeedCells.coerceIn(-1, 50)
+            val fly = mod.flySpeedCells.coerceIn(-1, 50)
+            if (mod.walkBonusCells == 0 && mod.walkBonusByLevel.isEmpty() && swim == 0 && fly == 0) {
+                null
+            } else {
+                mod.copy(
+                    minLevel = mod.minLevel.coerceIn(1, 20),
+                    label = mod.label.trim(),
+                    swimSpeedCells = swim,
+                    flySpeedCells = fly,
+                    armorRestriction = normalizeArmorRestriction(mod.armorRestriction)
+                )
+            }
+        }
+
     private fun normalizeRaces(races: List<CompendiumRace>): List<CompendiumRace> =
         races.mapNotNull { r ->
             val cleanName = r.name.trim()
@@ -97,6 +125,9 @@ object CharacterCompendiumSerializer {
                 name = cleanName,
                 size = r.size.takeIf { it in DnDConstants.CREATURE_SIZES } ?: "Medium",
                 speedCells = r.speedCells.coerceIn(1, 50),
+                swimSpeedCells = r.swimSpeedCells.coerceIn(-1, 50),
+                flySpeedCells = r.flySpeedCells.coerceIn(-1, 50),
+                flyArmorRestriction = normalizeArmorRestriction(r.flyArmorRestriction),
                 traits = r.traits.filter { it.name.isNotBlank() }
             )
         }
@@ -121,14 +152,62 @@ object CharacterCompendiumSerializer {
                 castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
                 subclassLevel = cls.subclassLevel.coerceIn(1, 20),
                 features = cls.features.filter { it.name.isNotBlank() },
+                featurePools = normalizePools(cls.featurePools),
+                speedModifiers = normalizeSpeedModifiers(cls.speedModifiers),
                 subclasses = cls.subclasses.mapNotNull { sub ->
                     val subName = sub.name.trim()
                     if (subName.isEmpty()) null else sub.copy(
                         id = sub.id.ifBlank { slug(subName) },
                         name = subName,
-                        features = sub.features.filter { it.name.isNotBlank() }
+                        features = sub.features.filter { it.name.isNotBlank() },
+                        featurePools = normalizePools(sub.featurePools),
+                        alwaysPreparedSpells = sub.alwaysPreparedSpells.mapNotNull { grant ->
+                            val cleanId = grant.spellId.trim()
+                            val cleanName = grant.spellName.trim()
+                            if (cleanId.isEmpty() && cleanName.isEmpty()) {
+                                null
+                            } else {
+                                CompendiumSubclassSpellGrant(
+                                    minLevel = grant.minLevel.coerceIn(1, 20),
+                                    spellId = cleanId,
+                                    spellName = cleanName,
+                                    spellLevel = if (grant.spellLevel in 0..9) grant.spellLevel else -1
+                                )
+                            }
+                        },
+                        expandedSpellList = sub.expandedSpellList
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinctBy { it.lowercase(Locale.ROOT) },
+                        expandedSpellClasses = sub.expandedSpellClasses
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinctBy { it.lowercase(Locale.ROOT) },
+                        speedModifiers = normalizeSpeedModifiers(sub.speedModifiers)
                     )
                 }
+            )
+        }
+
+    private fun normalizePools(pools: List<CompendiumFeaturePool>): List<CompendiumFeaturePool> =
+        pools.mapNotNull { pool ->
+            val poolName = pool.name.trim()
+            val cleanOpts = pool.options.mapNotNull { opt ->
+                val optName = opt.name.trim()
+                if (optName.isEmpty()) null else opt.copy(
+                    id = opt.id.trim().ifBlank { slug(optName) },
+                    name = optName,
+                    minLevel = opt.minLevel.coerceIn(1, 20),
+                    prerequisite = opt.prerequisite.trim(),
+                    description = opt.description.trim(),
+                    speedModifiers = normalizeSpeedModifiers(opt.speedModifiers)
+                )
+            }
+            if (poolName.isEmpty() || cleanOpts.isEmpty()) null else pool.copy(
+                id = pool.id.trim().ifBlank { slug(poolName) },
+                name = poolName,
+                minLevel = pool.minLevel.coerceIn(1, 20),
+                options = cleanOpts
             )
         }
 

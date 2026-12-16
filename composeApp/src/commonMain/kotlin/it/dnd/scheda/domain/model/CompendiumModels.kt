@@ -112,11 +112,36 @@ data class CompendiumFeatureTemplate(
 }
 
 @Serializable
+data class CompendiumSpeedModifier(
+    val minLevel: Int = 1,
+    val label: String = "",
+    val walkBonusCells: Int = 0,
+    val walkBonusByLevel: Map<Int, Int> = emptyMap(),
+    val applyWalkBonusToAll: Boolean = false,
+    val swimSpeedCells: Int = 0,          // >0 fixed cells, -1 = equal to walking speed
+    val flySpeedCells: Int = 0,           // >0 fixed cells, -1 = equal to walking speed
+    val armorRestriction: String = "none" // "none", "unarmored", "no_heavy", "no_medium_heavy"
+) {
+    fun walkBonusForLevel(classLevel: Int): Int {
+        if (classLevel < minLevel) return 0
+        if (walkBonusByLevel.isEmpty()) return walkBonusCells
+        return walkBonusByLevel.entries
+            .filter { it.key <= classLevel }
+            .maxByOrNull { it.key }
+            ?.value
+            ?: 0
+    }
+}
+
+@Serializable
 data class CompendiumRace(
     val id: String = "",
     val name: String = "",
     val size: String = "Medium",
     val speedCells: Int = 6,
+    val swimSpeedCells: Int = 0,          // >0 fixed cells, -1 = equal to walking speed
+    val flySpeedCells: Int = 0,           // >0 fixed cells, -1 = equal to walking speed
+    val flyArmorRestriction: String = "none",
     val traits: List<CompendiumFeatureTemplate> = emptyList()
 )
 
@@ -129,10 +154,80 @@ data class CompendiumBackground(
 )
 
 @Serializable
+data class CompendiumFeatureOption(
+    val id: String = "",
+    val name: String = "",
+    val minLevel: Int = 1,
+    val prerequisite: String = "",
+    val description: String = "",
+    val isPassive: Boolean = true,
+    val unlimitedUses: Boolean = true,
+    val baseUses: Int = 0,
+    val useScaling: String = "none",
+    val recharge: String = "Never",
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
+) {
+    fun toFeatureItem(
+        classId: String,
+        sourceTag: String
+    ): FeatureItem = FeatureItem(
+        id = UUID.randomUUID().toString(),
+        name = name.trim(),
+        category = "Class Feature",
+        description = buildString {
+            if (prerequisite.isNotBlank()) {
+                append(prerequisite.trim())
+                if (description.isNotBlank()) append("\n\n")
+            }
+            append(description.trim())
+        },
+        isPassive = isPassive,
+        unlimitedUses = isPassive || unlimitedUses,
+        baseUses = maxOf(0, baseUses),
+        useScaling = useScaling.ifBlank { "none" },
+        recharge = if (isPassive || unlimitedUses) "Never" else recharge.ifBlank { "Long Rest" },
+        classId = classId,
+        sourceTag = sourceTag
+    )
+}
+
+@Serializable
+data class CompendiumFeaturePool(
+    val id: String = "",
+    val name: String = "",
+    val minLevel: Int = 1,
+    val choicesByLevel: Map<Int, Int> = emptyMap(),
+    val options: List<CompendiumFeatureOption> = emptyList()
+) {
+    fun maxChoicesForLevel(classLevel: Int): Int {
+        if (classLevel < minLevel) return 0
+        if (choicesByLevel.isEmpty()) return 1
+        return choicesByLevel.entries
+            .filter { it.key <= classLevel }
+            .maxByOrNull { it.key }
+            ?.value
+            ?: 0
+    }
+}
+
+@Serializable
+data class CompendiumSubclassSpellGrant(
+    val minLevel: Int = 1,
+    val spellId: String = "",
+    val spellName: String = "",
+    val spellLevel: Int = -1
+)
+
+@Serializable
 data class CompendiumSubclass(
     val id: String = "",
     val name: String = "",
-    val features: List<CompendiumFeatureTemplate> = emptyList()
+    val features: List<CompendiumFeatureTemplate> = emptyList(),
+    val featurePools: List<CompendiumFeaturePool> = emptyList(),
+    val alwaysPreparedSpells: List<CompendiumSubclassSpellGrant> = emptyList(),
+    val expandedSpellList: List<String> = emptyList(),
+    val expandedSpellClasses: List<String> = emptyList(),
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
 )
 
 @Serializable
@@ -147,7 +242,9 @@ data class CompendiumClass(
     val subclassLevel: Int = 3,
     val subclassFeatureLevels: List<Int> = emptyList(),
     val features: List<CompendiumFeatureTemplate> = emptyList(),
-    val subclasses: List<CompendiumSubclass> = emptyList()
+    val subclasses: List<CompendiumSubclass> = emptyList(),
+    val featurePools: List<CompendiumFeaturePool> = emptyList(),
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
 )
 
 @Serializable

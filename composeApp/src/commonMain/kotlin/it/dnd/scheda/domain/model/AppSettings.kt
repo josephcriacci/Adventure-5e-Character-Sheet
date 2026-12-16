@@ -50,6 +50,33 @@ enum class DistanceUnit(
         return (normalized / perCell).roundToInt()
     }
 
+    fun formatSigned(
+        cells: Int,
+        includeUnit: Boolean = true,
+        strings: AppStrings = StringsEn
+    ): String {
+        val sign = when {
+            cells > 0 -> "+"
+            cells < 0 -> "-"
+            else -> ""
+        }
+        val absCells = kotlin.math.abs(cells)
+        val num = format(absCells, includeUnit = false, strings = strings)
+        return if (includeUnit) {
+            val unitText = strings.distanceUnitShort(this, singular = (this == CELLS && absCells == 1))
+            "$sign$num $unitText"
+        } else {
+            "$sign$num"
+        }
+    }
+
+    fun parseSignedToCells(input: String): Int? {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return 0
+        val normalized = trimmed.replace(",", ".").toDoubleOrNull() ?: return null
+        return (normalized / perCell).roundToInt()
+    }
+
     /**
      * Converts a string stored as cell count (e.g. "1" or "16/64")
      * into the representation in the active distance unit.

@@ -97,6 +97,11 @@ fun DnDSchedaApp() {
         val refEquipList = allBuiltInEquipComps + customEquipCompendiums.flatMap { it.allLanguageVariants() }
         val targetSpellList = listOfNotNull(targetSpellComp) + customCompendiums.map { it.forLanguage(settings.language) }
         val refSpellList = allBuiltInSpellComps + customCompendiums.flatMap { it.allLanguageVariants() }
+        val targetCharCatalog = if (targetCharList.isNotEmpty()) {
+            CharacterCompendiumSync.mergeCatalog(targetCharList)
+        } else {
+            null
+        }
 
         val localized = currentCharacters.map { sheet ->
             var next = sheet
@@ -122,6 +127,9 @@ fun DnDSchedaApp() {
                     referenceCompendiums = refSpellList
                 )
             }
+            if (targetCharCatalog != null) {
+                next = CharacterCompendiumSync.syncComputedSpeeds(next, targetCharCatalog)
+            }
             next
         }
         if (localized != currentCharacters) {
@@ -134,6 +142,9 @@ fun DnDSchedaApp() {
     }
     val allCharacterCompendiums = remember(settings.compendiumsEnabled, builtInCharCompendium, localizedCustomCharCompendiums) {
         if (settings.compendiumsEnabled) listOfNotNull(builtInCharCompendium) + localizedCustomCharCompendiums else emptyList()
+    }
+    val allCharacterCatalog = remember(allCharacterCompendiums) {
+        CharacterCompendiumSync.mergeCatalog(allCharacterCompendiums)
     }
     val allEquipmentCompendiums = remember(settings.compendiumsEnabled, builtInEquipCompendium, localizedCustomEquipCompendiums) {
         if (settings.compendiumsEnabled) listOfNotNull(builtInEquipCompendium) + localizedCustomEquipCompendiums else emptyList()
@@ -325,7 +336,12 @@ fun DnDSchedaApp() {
                             onImportCompendium = ::importCustomCompendium,
                             onImportEquipmentCompendium = ::importCustomEquipCompendium,
                             onUpdateSheet = { updated ->
-                                persist(characters.map { if (it.id == updated.id) updated else it })
+                                val synced = if (settings.compendiumsEnabled && allCharacterCompendiums.isNotEmpty()) {
+                                    CharacterCompendiumSync.syncComputedSpeeds(updated, allCharacterCatalog)
+                                } else {
+                                    updated
+                                }
+                                persist(characters.map { if (it.id == synced.id) synced else it })
                             },
                             onBackToRoster = { activeCharacterId = null }
                         )

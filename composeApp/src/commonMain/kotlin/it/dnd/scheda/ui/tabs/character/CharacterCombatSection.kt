@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.EffectiveSpeeds
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
@@ -28,6 +29,7 @@ import it.dnd.scheda.ui.theme.drawShieldTile
 internal fun CombatStatsSection(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
+    effectiveSpeeds: EffectiveSpeeds? = null,
     isCompact: Boolean,
     movementMode: Int,
     onHpClick: () -> Unit,
@@ -184,9 +186,23 @@ internal fun CombatStatsSection(
             }
 
             val speedCells = when (movementMode) {
-                0 -> sheet.speed
-                1 -> sheet.swimSpeed
-                else -> sheet.flySpeed
+                0 -> effectiveSpeeds?.walkCells ?: sheet.speed
+                1 -> effectiveSpeeds?.swimCells ?: sheet.swimSpeed
+                else -> effectiveSpeeds?.flyCells ?: sheet.flySpeed
+            }
+            val activeSpeedBonus = if (effectiveSpeeds?.isAutoCalculated == true) {
+                when (movementMode) {
+                    0 -> sheet.speedBonus
+                    1 -> sheet.swimSpeedBonus
+                    else -> sheet.flySpeedBonus
+                }
+            } else {
+                0
+            }
+            val speedValueColor = when {
+                activeSpeedBonus > 0 -> AppColors.Green
+                activeSpeedBonus < 0 -> AppColors.RedAccent
+                else -> AppColors.Text
             }
             val speedAccent = if (movementMode == 0) AppColors.Teal else AppColors.Gold
             Column(
@@ -201,7 +217,7 @@ internal fun CombatStatsSection(
             ) {
                 Text(
                     text = distanceUnit.format(speedCells, strings = strings),
-                    color = AppColors.Text,
+                    color = speedValueColor,
                     fontSize = if (distanceUnit != DistanceUnit.CELLS) {
                         if (isCompact) 18.sp else 21.sp
                     } else {

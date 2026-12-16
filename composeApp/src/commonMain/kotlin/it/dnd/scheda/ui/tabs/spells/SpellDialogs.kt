@@ -52,7 +52,7 @@ internal fun SpellFormDialog(
     }
 
     val selectedCaster = spellcastingClasses.getOrNull(casterIdx)
-    val canBeAlwaysPrepared = levelIdx > 0 && selectedCaster?.isPreparedCaster == true
+    val usesPreparedTerminology = levelIdx > 0 && selectedCaster?.isPreparedCaster == true
     val wasSelected = if (initialSpell.level == 0) initialSpell.cantripKnown else initialSpell.prepared
 
     FormDialog(
@@ -61,7 +61,7 @@ internal fun SpellFormDialog(
         onSave = {
             val chosenCaster = spellcastingClasses.getOrNull(casterIdx)
             val chosenCasterId = chosenCaster?.id ?: defaultCasterClassId
-            val isAlwaysPrepared = levelIdx > 0 && (chosenCaster?.isPreparedCaster == true) && alwaysPrepared
+            val isAlwaysPrepared = alwaysPrepared
             val finalName = name.trim().ifBlank { strings.defaultSpellName }
             val finalDesc = description.trim()
             val textEditedManually = !isNew && (
@@ -77,7 +77,7 @@ internal fun SpellFormDialog(
                     school = DnDConstants.SPELL_SCHOOLS[schoolIdx],
                     concentration = concentration,
                     ritual = ritual,
-                    cantripKnown = levelIdx == 0 && wasSelected,
+                    cantripKnown = levelIdx == 0 && wasSelected && !isAlwaysPrepared,
                     prepared = levelIdx > 0 && wasSelected && !isAlwaysPrepared,
                     alwaysPrepared = isAlwaysPrepared,
                     description = finalDesc,
@@ -100,13 +100,11 @@ internal fun SpellFormDialog(
         DropdownSelector(strings.spellSchoolLabel, schoolLabels, schoolIdx, { schoolIdx = it })
         AppCheckRow(strings.concentrationCheckLabel, concentration, { concentration = it })
         AppCheckRow(strings.ritualCheckLabel, ritual, { ritual = it })
-        if (canBeAlwaysPrepared) {
-            AppCheckRow(
-                label = strings.alwaysPreparedCheckLabel,
-                checked = alwaysPrepared,
-                onCheckedChange = { alwaysPrepared = it }
-            )
-        }
+        AppCheckRow(
+            label = if (usesPreparedTerminology) strings.alwaysPreparedCheckLabel else strings.alwaysKnownCheckLabel,
+            checked = alwaysPrepared,
+            onCheckedChange = { alwaysPrepared = it }
+        )
         AppTextField(strings.description, description, { description = it }, singleLine = false, minLines = 3)
     }
 }
@@ -124,13 +122,20 @@ internal fun SpellDetailsDialog(
     val meta = buildList {
         if (!casterClassName.isNullOrBlank()) add(strings.classFieldLabel to casterClassName)
         if (spell.concentration) add(strings.concentrationMetaLabel to strings.yes)
-        if (isPreparedCaster && spell.level == 0 && spell.cantripKnown) {
-            add(strings.statusMetaLabel to strings.statusKnown)
-        }
-        if (isPreparedCaster && spell.level > 0) {
-            when {
-                spell.alwaysPrepared -> add(strings.statusMetaLabel to strings.statusAlwaysPrepared)
-                spell.prepared -> add(strings.statusMetaLabel to strings.statusPrepared)
+        when {
+            spell.alwaysPrepared -> {
+                val status = if (isPreparedCaster && spell.level > 0) {
+                    strings.statusAlwaysPrepared
+                } else {
+                    strings.statusAlwaysKnown
+                }
+                add(strings.statusMetaLabel to status)
+            }
+            isPreparedCaster && spell.level == 0 && spell.cantripKnown -> {
+                add(strings.statusMetaLabel to strings.statusKnown)
+            }
+            isPreparedCaster && spell.level > 0 && spell.prepared -> {
+                add(strings.statusMetaLabel to strings.statusPrepared)
             }
         }
     }

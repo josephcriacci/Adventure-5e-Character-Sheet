@@ -506,6 +506,7 @@ object SheetSerializer {
             val s = el as? JsonObject ?: return@mapNotNull null
             val lvl = s.intOrDefault("level", 0).coerceIn(0, 9)
             val prep = s.boolOrDefault("prepared", false)
+            val alwaysPrep = s.boolOrDefault("alwaysPrepared", false)
             SpellItem(
                 id = s.stringOrDefault("id", UUID.randomUUID().toString()),
                 name = s.stringOrDefault("name", "Spell"),
@@ -514,8 +515,9 @@ object SheetSerializer {
                 concentration = s.boolOrDefault("concentration", false),
                 ritual = s.boolOrDefault("ritual", false),
                 description = s.stringOrDefault("description", ""),
-                prepared = lvl > 0 && prep,
-                cantripKnown = lvl == 0 && s.boolOrDefault("cantripKnown", prep)
+                prepared = lvl > 0 && prep && !alwaysPrep,
+                alwaysPrepared = alwaysPrep,
+                cantripKnown = lvl == 0 && !alwaysPrep && s.boolOrDefault("cantripKnown", prep)
             )
         } ?: emptyList()
 

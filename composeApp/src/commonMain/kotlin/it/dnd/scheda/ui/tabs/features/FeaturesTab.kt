@@ -17,12 +17,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.CompendiumFeaturePool
+import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
+import it.dnd.scheda.domain.model.SpellCompendium
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
+import java.util.Locale
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AppCheckRow
@@ -42,15 +49,24 @@ import java.util.UUID
 @Composable
 fun FeaturesTabContent(
     sheet: CharacterSheet,
+    distanceUnit: DistanceUnit = DistanceUnit.FEET,
+    characterCompendiums: List<CharacterCompendium> = emptyList(),
+    spellCompendiums: List<SpellCompendium> = emptyList(),
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
+    val catalog = remember(characterCompendiums) {
+        CharacterCompendiumSync.mergeCatalog(characterCompendiums)
+    }
+
     var selectedCategoryIdx by remember { mutableIntStateOf(0) }
     var editingFeature by remember { mutableStateOf<Pair<Int, FeatureItem>?>(null) }
     var inspectFeature by remember { mutableStateOf<FeatureItem?>(null) }
+    var activePoolPicker by remember { mutableStateOf<CompendiumFeaturePool?>(null) }
+    var showSubclassPicker by remember { mutableStateOf(false) }
 
     val categories = DnDConstants.FEATURE_CATEGORIES
     val categoryAccents = listOf(AppColors.Gold, AppColors.Teal, AppColors.Muted)
@@ -76,6 +92,89 @@ fun FeaturesTabContent(
     }
     val activeClass = characterClasses[activeClassIndex]
     val activeClassName = CharacterRules.classDisplayName(activeClass, activeClassIndex, strings)
+    val activeClassLevel = activeClass.count.coerceIn(1, 20)
+
+    val matchedClass = remember(catalog, activeClass.className) {
+        catalog.findClassByName(activeClass.className)
+    }
+    val canChooseSubclass = matchedClass != null &&
+        matchedClass.subclasses.isNotEmpty() &&
+        activeClassLevel >= matchedClass.subclassLevel
+
+    val activePools = remember(catalog, activeClass.className, activeClass.subclassName, activeClassLevel) {
+        val matchedSub = catalog.findSubclass(matchedClass, activeClass.subclassName)
+        val combined = buildList {
+            matchedClass?.featurePools?.let(::addAll)
+            matchedSub?.featurePools?.let(::addAll)
+        }
+        combined.filter { it.options.isNotEmpty() && it.maxChoicesForLevel(activeClassLevel) > 0 }
+    }
+
+    fun applySubclassSelection(nextSubName: String) {
+        val cleanSub = nextSubName.trim()
+        val updatedEntries = currentSheet.effectiveHitDice.map { entry ->
+            if (entry.id != activeClass.id) {
+                entry
+            } else {
+                val isThirdCaster = SpellcastingProgression.isThirdCasterSubclass(cleanSub)
+                val wasThirdCaster = SpellcastingProgression.isThirdCasterSubclass(entry.subclassName)
+                var updated = when {
+                    isThirdCaster -> entry.copy(
+                        subclassName = cleanSub,
+                        isSpellcaster = true,
+                        isPreparedCaster = false,
+                        isHalfCaster = false,
+                        castingAbility = "int"
+                    )
+                    wasThirdCaster && matchedClass != null && !matchedClass.isSpellcaster -> entry.copy(
+                        subclassName = cleanSub,
+                        isSpellcaster = false,
+                        cantripLimit = 0,
+                        preparedSpellLimit = 0
+                    )
+                    else -> entry.copy(subclassName = cleanSub)
+                }
+                if (updated.isSpellcaster) {
+                    val limits = SpellcastingProgression.computeClassSpellLimits(updated, catalog)
+                    if (limits != null) {
+                        updated = updated.copy(
+                            cantripLimit = limits.cantrips.coerceIn(0, 99),
+                            preparedSpellLimit = (limits.knownSpells ?: updated.preparedSpellLimit).coerceIn(0, 99)
+                        )
+                    }
+                }
+                updated
+            }
+        }
+        val updatedSlots = SpellcastingProgression.computeSpellSlots(updatedEntries, currentSheet.slots, catalog)
+        val updatedFeatures = CharacterCompendiumSync.syncFeatures(
+            existingFeatures = currentSheet.features,
+            raceName = currentSheet.race,
+            backgroundName = currentSheet.background,
+            classEntries = updatedEntries,
+            catalog = catalog,
+            language = strings.language
+        )
+        val updatedSpells = CharacterCompendiumSync.syncSubclassSpells(
+            existingSpells = currentSheet.spells,
+            classEntries = updatedEntries,
+            catalog = catalog,
+            spellCompendiums = spellCompendiums
+        )
+        val firstCaster = updatedEntries.firstOrNull { it.isSpellcaster }
+        currentOnUpdateSheet(
+            currentSheet.copy(
+                hitDice = updatedEntries,
+                isSpellcaster = firstCaster != null,
+                castingAbility = firstCaster?.castingAbility ?: currentSheet.castingAbility,
+                preparedSpellLimit = firstCaster?.preparedSpellLimit ?: currentSheet.preparedSpellLimit,
+                cantripLimit = firstCaster?.cantripLimit ?: currentSheet.cantripLimit,
+                slots = updatedSlots,
+                spells = updatedSpells,
+                features = updatedFeatures
+            )
+        )
+    }
 
     fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
         val list = currentSheet.features.toMutableList()
@@ -205,6 +304,155 @@ fun FeaturesTabContent(
                 onSelect = { selectedClassId = it },
                 modifier = Modifier.padding(bottom = 12.dp)
             )
+        }
+
+        if (isClassFeatureTab && (canChooseSubclass || activePools.isNotEmpty())) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            ) {
+                if (canChooseSubclass) {
+                    val hasSubclass = activeClass.subclassName.isNotBlank()
+                    val subAccent = if (hasSubclass) AppColors.Teal else AppColors.Gold
+                    Surface(
+                        onClick = { showSubclassPicker = true },
+                        shape = RoundedCornerShape(11.dp),
+                        color = AppColors.CardLight,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = subAccent.copy(alpha = if (!hasSubclass) 0.65f else 0.35f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (hasSubclass) {
+                                        "${strings.subclassLabel}: ${activeClass.subclassName}"
+                                    } else {
+                                        strings.subclassLabel
+                                    },
+                                    color = AppColors.Text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!hasSubclass) {
+                                    Text(
+                                        text = strings.featurePoolRemainingHint(1),
+                                        color = AppColors.Gold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = subAccent.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, subAccent.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = "${if (hasSubclass) 1 else 0} / 1",
+                                    color = subAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AppColors.Teal.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.60f))
+                            ) {
+                                Text(
+                                    text = if (hasSubclass) strings.subclassBannerChangeUpper else strings.racePickerChangeUpper,
+                                    color = AppColors.Teal,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                activePools.forEach { pool ->
+                    val tagPrefix = "opt:${activeClass.id}:${pool.id.lowercase(Locale.ROOT)}:"
+                    val chosenCount = sheet.features.count { feat ->
+                        feat.sourceTag.trim().lowercase(Locale.ROOT).startsWith(tagPrefix.lowercase(Locale.ROOT))
+                    }
+                    val maxCount = pool.maxChoicesForLevel(activeClassLevel)
+                    val remaining = (maxCount - chosenCount).coerceAtLeast(0)
+                    val accentColor = if (chosenCount == maxCount) AppColors.Teal else AppColors.Gold
+
+                    Surface(
+                        onClick = { activePoolPicker = pool },
+                        shape = RoundedCornerShape(11.dp),
+                        color = AppColors.CardLight,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = accentColor.copy(alpha = if (remaining > 0) 0.65f else 0.35f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = pool.name,
+                                    color = AppColors.Text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (remaining > 0) {
+                                    Text(
+                                        text = strings.featurePoolRemainingHint(remaining),
+                                        color = AppColors.Gold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = accentColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = "$chosenCount / $maxCount",
+                                    color = accentColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AppColors.Teal.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.60f))
+                            ) {
+                                Text(
+                                    text = strings.racePickerChangeUpper,
+                                    color = AppColors.Teal,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (sortedIndices.isEmpty()) {
@@ -349,8 +597,65 @@ fun FeaturesTabContent(
             title = feature.name,
             subtitle = if (!classLabel.isNullOrBlank()) "$catLabel · $classLabel" else catLabel,
             metadata = meta,
-            description = feature.description,
+            description = distanceUnit.formatTextDistances(feature.description, strings),
             onDismiss = { inspectFeature = null }
+        )
+    }
+
+    activePoolPicker?.let { pool ->
+        val classLevel = activeClass.count.coerceIn(1, 20)
+        val tagPrefixLower = "opt:${activeClass.id}:${pool.id}:".lowercase(Locale.ROOT)
+        val selectedOptionIdsLower = remember(sheet.features, tagPrefixLower) {
+            sheet.features.mapNotNull { feat ->
+                val t = feat.sourceTag.trim().lowercase(Locale.ROOT)
+                if (t.startsWith(tagPrefixLower)) t.removePrefix(tagPrefixLower) else null
+            }.toSet()
+        }
+        FeaturePoolPickerDialog(
+            pool = pool,
+            classLevel = classLevel,
+            selectedOptionIdsLower = selectedOptionIdsLower,
+            maxChoices = pool.maxChoicesForLevel(classLevel),
+            distanceUnit = distanceUnit,
+            onToggleOption = { option, shouldAdd ->
+                val exactTag = "opt:${activeClass.id}:${pool.id.lowercase(Locale.ROOT)}:${option.id.lowercase(Locale.ROOT)}"
+                val list = currentSheet.features.toMutableList()
+                if (shouldAdd) {
+                    val already = list.any { it.sourceTag.equals(exactTag, ignoreCase = true) }
+                    if (!already) {
+                        list.add(option.toFeatureItem(classId = activeClass.id, sourceTag = exactTag))
+                        currentOnUpdateSheet(currentSheet.copy(features = list))
+                    }
+                } else {
+                    val removed = list.removeAll { it.sourceTag.equals(exactTag, ignoreCase = true) }
+                    if (removed) {
+                        currentOnUpdateSheet(currentSheet.copy(features = list))
+                    }
+                }
+            },
+            onDismiss = { activePoolPicker = null }
+        )
+    }
+
+    if (showSubclassPicker && matchedClass != null) {
+        SubclassPickerDialog(
+            compClass = matchedClass,
+            classLevel = activeClassLevel,
+            selectedSubclassName = activeClass.subclassName,
+            distanceUnit = distanceUnit,
+            onSelectSubclass = { picked ->
+                applySubclassSelection(picked.name)
+                showSubclassPicker = false
+            },
+            onSelectCustomSubclass = { customName ->
+                applySubclassSelection(customName)
+                showSubclassPicker = false
+            },
+            onSelectNone = {
+                applySubclassSelection("")
+                showSubclassPicker = false
+            },
+            onDismiss = { showSubclassPicker = false }
         )
     }
 }

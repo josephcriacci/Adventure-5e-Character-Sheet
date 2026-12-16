@@ -9,8 +9,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.AbilitiesSection
@@ -30,9 +32,16 @@ import it.dnd.scheda.ui.theme.AppColors
 fun CharacterTabContent(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
+    characterCompendiums: List<CharacterCompendium> = emptyList(),
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
+    val characterCatalog = remember(characterCompendiums) {
+        CharacterCompendiumSync.mergeCatalog(characterCompendiums)
+    }
+    val effectiveSpeeds = remember(sheet, characterCatalog) {
+        CharacterCompendiumSync.computeEffectiveSpeeds(sheet, characterCatalog)
+    }
     var showHpModal by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
     var tempAbilityKey by remember(sheet.id) { mutableStateOf<String?>(null) }
@@ -67,6 +76,7 @@ fun CharacterTabContent(
         CombatStatsSection(
             sheet = sheet,
             distanceUnit = distanceUnit,
+            effectiveSpeeds = effectiveSpeeds,
             isCompact = compact,
             movementMode = movementMode,
             onHpClick = { showHpModal = true },

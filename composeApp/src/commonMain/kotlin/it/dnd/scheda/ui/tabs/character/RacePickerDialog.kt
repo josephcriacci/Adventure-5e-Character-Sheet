@@ -394,6 +394,24 @@ internal fun RacePickerDialog(
     }
 }
 
+private fun raceSpeedSummary(
+    race: CompendiumRace,
+    distanceUnit: DistanceUnit,
+    strings: AppStrings
+): String = buildString {
+    append(distanceUnit.format(race.speedCells, includeUnit = true, strings = strings))
+    if (race.swimSpeedCells != 0) {
+        val swimCells = if (race.swimSpeedCells < 0) race.speedCells else race.swimSpeedCells
+        append(" · ").append(strings.speedLabel(1)).append(" ")
+        append(distanceUnit.format(swimCells, includeUnit = true, strings = strings))
+    }
+    if (race.flySpeedCells != 0) {
+        val flyCells = if (race.flySpeedCells < 0) race.speedCells else race.flySpeedCells
+        append(" · ").append(strings.speedLabel(2)).append(" ")
+        append(distanceUnit.format(flyCells, includeUnit = true, strings = strings))
+    }
+}
+
 @Composable
 private fun WideRaceListRow(
     race: CompendiumRace,
@@ -403,7 +421,7 @@ private fun WideRaceListRow(
     strings: AppStrings,
     onClick: () -> Unit
 ) {
-    val speedLabel = distanceUnit.format(race.speedCells, includeUnit = true, strings = strings)
+    val speedLabel = raceSpeedSummary(race, distanceUnit, strings)
     val sizeLabel = strings.creatureSizeName(race.size)
 
     Surface(
@@ -468,7 +486,7 @@ private fun CompactRaceListCard(
     onInspect: () -> Unit,
     onSelect: () -> Unit
 ) {
-    val speedLabel = distanceUnit.format(race.speedCells, includeUnit = true, strings = strings)
+    val speedLabel = raceSpeedSummary(race, distanceUnit, strings)
     val sizeLabel = strings.creatureSizeName(race.size)
     val firstTrait = race.traits.firstOrNull()
 
@@ -541,6 +559,7 @@ private fun CompactRaceListCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RaceDetailPanel(
     race: CompendiumRace,
@@ -570,8 +589,9 @@ private fun RaceDetailPanel(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 RaceStatPill(
@@ -584,6 +604,22 @@ private fun RaceDetailPanel(
                     value = speedLabel,
                     accent = AppColors.Gold
                 )
+                if (race.swimSpeedCells != 0) {
+                    val swimCells = if (race.swimSpeedCells < 0) race.speedCells else race.swimSpeedCells
+                    RaceStatPill(
+                        label = strings.speedLabel(1),
+                        value = distanceUnit.format(swimCells, includeUnit = true, strings = strings),
+                        accent = AppColors.Teal
+                    )
+                }
+                if (race.flySpeedCells != 0) {
+                    val flyCells = if (race.flySpeedCells < 0) race.speedCells else race.flySpeedCells
+                    RaceStatPill(
+                        label = strings.speedLabel(2),
+                        value = distanceUnit.format(flyCells, includeUnit = true, strings = strings),
+                        accent = AppColors.Gold
+                    )
+                }
             }
 
             HorizontalDivider(

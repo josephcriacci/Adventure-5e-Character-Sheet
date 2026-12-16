@@ -158,6 +158,14 @@ interface AppStrings {
     fun swimSpeedLabel(unitShort: String): String
     fun swimSpeedFullLabel(unitShort: String): String
     fun flySpeedLabel(unitShort: String): String
+    val autoSpeedsCardTitle: String
+    val speedBonusesButtonUpper: String
+    val speedBonusesHideUpper: String
+    fun extraWalkBonusLabel(unitShort: String): String
+    fun extraSwimBonusLabel(unitShort: String): String
+    fun extraFlyBonusLabel(unitShort: String): String
+    fun speedBlockedByArmor(restriction: String): String
+    val speedEqualWalkShort: String
 
     // Rests
     val restsTitle: String
@@ -352,12 +360,14 @@ interface AppStrings {
     val knownSpellsUpper: String
     fun overLimitMessage(excess: Int): String
     fun preparedBaseSubtitle(base: Int, bonusFormatted: String?, alwaysPreparedCount: Int): String
+    fun alwaysKnownSubtitle(count: Int): String
     val noSpellsAdded: String
     fun noSpellsForClass(className: String): String
     val noLevelSelectedMessage: String
     val addSpellUpper: String
     fun addSpellForClassUpper(classUpper: String): String
     val tagAlwaysPrepared: String
+    val tagAlwaysKnown: String
     val tagKnown: String
     val tagPrepared: String
     val newSpellTitle: String
@@ -368,11 +378,13 @@ interface AppStrings {
     val concentrationCheckLabel: String
     val ritualCheckLabel: String
     val alwaysPreparedCheckLabel: String
+    val alwaysKnownCheckLabel: String
     val concentrationMetaLabel: String
     val statusMetaLabel: String
     val statusKnown: String
     val statusPrepared: String
     val statusAlwaysPrepared: String
+    val statusAlwaysKnown: String
     val ritualSuffix: String
     val defaultSpellName: String
     fun defaultCasterClassName(index: Int): String
@@ -486,6 +498,50 @@ interface AppStrings {
     val racePickerNoTraits: String
     val racePickerTapForDetails: String
     fun racePickerTraitCountShort(count: Int): String
+    val backgroundPickerTitle: String
+    fun backgroundPickerCount(count: Int): String
+    val backgroundPickerSearchPlaceholder: String
+    val backgroundPickerNoneUpper: String
+    val backgroundPickerCustomUpper: String
+    val backgroundPickerNoResults: String
+    val backgroundPickerFeaturesHeader: String
+    val backgroundPickerNoFeatures: String
+    val backgroundPickerTapForDetails: String
+    fun featurePoolOptionsCount(count: Int): String
+    fun featurePoolCounterLabel(selected: Int, max: Int): String
+    fun featurePoolRemainingHint(remaining: Int): String
+    val featurePoolSearchPlaceholder: String
+    fun featurePoolEligibleFilter(level: Int): String
+    val featurePoolNoResults: String
+    val featurePoolAddUpper: String
+    val featurePoolRemoveUpper: String
+    val featurePoolAddShortUpper: String
+    val featurePoolRemoveShortUpper: String
+    val classPickerTitle: String
+    fun classPickerCount(count: Int): String
+    val classPickerSearchPlaceholder: String
+    val classPickerNoResults: String
+    val classPickerTapForDetails: String
+    val classPickerSpellcastingLabel: String
+    val classPickerNonCaster: String
+    val classPickerHalfCaster: String
+    val classPickerPreparedCaster: String
+    val classPickerKnownCaster: String
+    fun classPickerSubclassAtLevelShort(level: Int): String
+    fun classPickerChoicesSummary(names: String): String
+    val classPickerFeaturesHeader: String
+    val classPickerNoFeatures: String
+    fun subclassPickerTitle(className: String): String
+    fun subclassPickerCount(count: Int): String
+    val subclassPickerNoneUpper: String
+    val subclassPickerSearchPlaceholder: String
+    val subclassPickerNoResults: String
+    val subclassPickerTapForDetails: String
+    val subclassPickerFeaturesHeader: String
+    val subclassPickerNoFeatures: String
+    val subclassPickerCustomTitle: String
+    fun subclassPickerFeatureCountShort(count: Int): String
+    val subclassBannerChangeUpper: String
     fun compendiumBackgroundFeaturesPreview(names: String): String
     fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int): String
     val characterCompendiumSectionTitle: String

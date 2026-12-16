@@ -18,11 +18,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.model.SpellItem
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
@@ -44,10 +46,14 @@ fun SpellsTabContent(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit = DistanceUnit.FEET,
     spellCompendiums: List<SpellCompendium> = emptyList(),
+    characterCompendiums: List<CharacterCompendium> = emptyList(),
     onImportCompendium: () -> Unit = {},
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
+    val characterCatalog = remember(characterCompendiums) {
+        CharacterCompendiumSync.mergeCatalog(characterCompendiums)
+    }
     val spellcastingClasses = sheet.spellcastingClasses
     if (spellcastingClasses.isEmpty()) {
         NotASpellcasterCard()
@@ -95,7 +101,11 @@ fun SpellsTabContent(
                     false
                 } else {
                     val spell = sheet.spells[idx]
-                    if (spell.level == 0) spell.cantripKnown else (spell.alwaysPrepared || spell.prepared)
+                    if (spell.level == 0) {
+                        spell.alwaysPrepared || spell.cantripKnown
+                    } else {
+                        spell.alwaysPrepared || spell.prepared
+                    }
                 }
             }
             preparedOrKnown + unprepared
@@ -249,9 +259,18 @@ fun SpellsTabContent(
                 .map { it.name.trim().lowercase(strings.locale) }
                 .toSet()
         }
+        val matchedClass = remember(characterCatalog, activeCaster.className) {
+            characterCatalog.findClassByName(activeCaster.className)
+        }
+        val matchedSub = remember(characterCatalog, matchedClass, activeCaster.subclassName) {
+            characterCatalog.findSubclass(matchedClass, activeCaster.subclassName)
+        }
         SpellCompendiumDialog(
             compendiums = spellCompendiums,
             activeCasterClassName = activeCaster.className,
+            activeCasterSubclassName = matchedSub?.name ?: activeCaster.subclassName,
+            expandedSpellList = matchedSub?.expandedSpellList.orEmpty(),
+            expandedSpellClasses = matchedSub?.expandedSpellClasses.orEmpty(),
             existingSpellNamesLower = existingSpellNamesLower,
             distanceUnit = distanceUnit,
             onAddSpell = { compendiumSpell ->

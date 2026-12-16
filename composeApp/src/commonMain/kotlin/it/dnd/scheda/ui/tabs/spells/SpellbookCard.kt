@@ -84,12 +84,21 @@ internal fun SpellbookCard(
     val basePreparedLimit = CharacterRules.preparedSpellBaseLimit(sheet, activeCaster)
     val activePreparedBonus = if (isEditingPrepared) tempPreparedBonus else activeCaster.preparedSpellBonus
 
+    val alwaysCantripsCount = remember(sheet.spells, activeClassSpellIndices) {
+        activeClassSpellIndices.count { idx ->
+            val sp = sheet.spells[idx]
+            sp.level == 0 && sp.alwaysPrepared
+        }
+    }
     val currentCantripsCount = if (isEditingPrepared) {
-        tempSelectedIndices.count { idx -> sheet.spells.getOrNull(idx)?.level == 0 }
+        tempSelectedIndices.count { idx ->
+            val sp = sheet.spells.getOrNull(idx)
+            sp != null && sp.level == 0 && !sp.alwaysPrepared
+        }
     } else {
         activeClassSpellIndices.count { idx ->
             val sp = sheet.spells[idx]
-            sp.level == 0 && sp.cantripKnown
+            sp.level == 0 && sp.cantripKnown && !sp.alwaysPrepared
         }
     }
     val alwaysPreparedCount = remember(sheet.spells, activeClassSpellIndices) {
@@ -111,10 +120,16 @@ internal fun SpellbookCard(
     }
 
     val knownCantripsCount = remember(sheet.spells, activeClassSpellIndices) {
-        activeClassSpellIndices.count { idx -> sheet.spells[idx].level == 0 }
+        activeClassSpellIndices.count { idx ->
+            val sp = sheet.spells[idx]
+            sp.level == 0 && !sp.alwaysPrepared
+        }
     }
     val knownLeveledSpellsCount = remember(sheet.spells, activeClassSpellIndices) {
-        activeClassSpellIndices.count { idx -> sheet.spells[idx].level > 0 }
+        activeClassSpellIndices.count { idx ->
+            val sp = sheet.spells[idx]
+            sp.level > 0 && !sp.alwaysPrepared
+        }
     }
 
     val cantripCardCount = if (isPreparedCaster) currentCantripsCount else knownCantripsCount
@@ -126,12 +141,19 @@ internal fun SpellbookCard(
     } else {
         if (isEditingPrepared) tempPreparedLimit else activeCaster.preparedSpellLimit
     }
+    val cantripSubtitle = if (alwaysCantripsCount > 0) {
+        strings.alwaysKnownSubtitle(alwaysCantripsCount)
+    } else {
+        null
+    }
     val preparedSubtitle = if (isPreparedCaster) {
         strings.preparedBaseSubtitle(
             base = basePreparedLimit,
             bonusFormatted = if (activePreparedBonus != 0) CharacterRules.formatModifier(activePreparedBonus) else null,
             alwaysPreparedCount = alwaysPreparedCount
         )
+    } else if (alwaysPreparedCount > 0) {
+        strings.alwaysKnownSubtitle(alwaysPreparedCount)
     } else {
         null
     }
@@ -160,7 +182,7 @@ internal fun SpellbookCard(
                 tempSelectedIndices = if (isPreparedCaster) {
                     activeClassSpellIndices.filter { idx ->
                         val sp = sheet.spells[idx]
-                        if (sp.level == 0) sp.cantripKnown else (sp.prepared && !sp.alwaysPrepared)
+                        if (sp.level == 0) (sp.cantripKnown && !sp.alwaysPrepared) else (sp.prepared && !sp.alwaysPrepared)
                     }.toSet()
                 } else {
                     emptySet()
@@ -171,10 +193,10 @@ internal fun SpellbookCard(
                     sheet.spells.mapIndexed { idx, sp ->
                         if (CharacterRules.effectiveSpellCasterClassId(sheet, sp) != activeCaster.id) {
                             sp
-                        } else if (sp.level == 0) {
-                            sp.copy(cantripKnown = idx in tempSelectedIndices, prepared = false, alwaysPrepared = false)
                         } else if (sp.alwaysPrepared) {
                             sp.copy(prepared = false, cantripKnown = false)
+                        } else if (sp.level == 0) {
+                            sp.copy(cantripKnown = idx in tempSelectedIndices, prepared = false)
                         } else {
                             sp.copy(prepared = idx in tempSelectedIndices, cantripKnown = false)
                         }
@@ -229,6 +251,7 @@ internal fun SpellbookCard(
                     overLimitMessage = { excess -> strings.overLimitMessage(excess) },
                     showOverLimitOnlyWhenEditing = false,
                     onMaxLimitChange = { tempCantripLimit = it },
+                    subtitle = cantripSubtitle,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -383,9 +406,8 @@ internal fun SpellbookCard(
                                     ) {
                                         rowIndices.forEach { idx ->
                                             val spell = sheet.spells[idx]
-                                            val strings = LocalStrings.current
-    val isCantrip = spell.level == 0
-                                            val isAlwaysPrepared = isPreparedCaster && !isCantrip && spell.alwaysPrepared
+                                            val isCantrip = spell.level == 0
+                                            val isAlwaysPrepared = spell.alwaysPrepared
                                             val canTogglePrepared = isPreparedCaster && !isAlwaysPrepared
                                             val isSelected = if (!canTogglePrepared) {
                                                 false
@@ -405,6 +427,7 @@ internal fun SpellbookCard(
                                                         spell = spell,
                                                         isSelected = isSelected,
                                                         isAlwaysPrepared = isAlwaysPrepared,
+                                                        isPreparedCaster = isPreparedCaster,
                                                         isEditingPrepared = isEditingPrepared,
                                                         canTogglePrepared = canTogglePrepared,
                                                         modifier = Modifier.fillMaxHeight(),
@@ -638,6 +661,7 @@ private fun SpellCardItem(
     spell: SpellItem,
     isSelected: Boolean,
     isAlwaysPrepared: Boolean,
+    isPreparedCaster: Boolean,
     isEditingPrepared: Boolean,
     canTogglePrepared: Boolean,
     modifier: Modifier = Modifier,
@@ -705,7 +729,7 @@ private fun SpellCardItem(
             if (highlighted) {
                 Text(
                     text = when {
-                        isAlwaysPrepared -> strings.tagAlwaysPrepared
+                        isAlwaysPrepared -> if (isPreparedCaster && !isCantrip) strings.tagAlwaysPrepared else strings.tagAlwaysKnown
                         isCantrip -> strings.tagKnown
                         else -> strings.tagPrepared
                     },

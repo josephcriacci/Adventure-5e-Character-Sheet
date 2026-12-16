@@ -27,6 +27,7 @@ import androidx.compose.ui.window.DialogProperties
 import it.dnd.scheda.domain.model.CompendiumSpell
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.SpellCompendium
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
@@ -45,7 +46,8 @@ private data class CompendiumEntryRow(
     val compendiumId: String,
     val compendiumName: String,
     val isBuiltIn: Boolean,
-    val spell: CompendiumSpell
+    val spell: CompendiumSpell,
+    val expandedBySubclass: Boolean = false
 )
 
 private val CASTER_NAME_TO_STANDARD_CLASS = mapOf(
@@ -85,6 +87,9 @@ private fun inferInitialClassFilter(casterClassName: String, availableClasses: L
 internal fun SpellCompendiumDialog(
     compendiums: List<SpellCompendium>,
     activeCasterClassName: String,
+    activeCasterSubclassName: String = "",
+    expandedSpellList: List<String> = emptyList(),
+    expandedSpellClasses: List<String> = emptyList(),
     existingSpellNamesLower: Set<String>,
     distanceUnit: DistanceUnit = DistanceUnit.FEET,
     onAddSpell: (CompendiumSpell) -> Unit,
@@ -109,11 +114,24 @@ internal fun SpellCompendiumDialog(
     val availableClasses = remember(allEntries) {
         allEntries.flatMap { it.spell.classes }.distinct().sorted()
     }
+    val expandedSpellKeys = remember(expandedSpellList) {
+        CharacterCompendiumSync.expandSpellKeySet(expandedSpellList)
+    }
+    val expandedClassesLower = remember(expandedSpellClasses) {
+        expandedSpellClasses.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.toSet()
+    }
+    val inferredBaseClass = remember(activeCasterClassName, availableClasses, expandedClassesLower) {
+        inferInitialClassFilter(activeCasterClassName, availableClasses).ifBlank {
+            expandedClassesLower.firstNotNullOfOrNull { ec ->
+                availableClasses.firstOrNull { it.equals(ec, ignoreCase = true) }
+            }.orEmpty()
+        }
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCompendiumId by remember { mutableStateOf("") }
-    var selectedClass by remember(activeCasterClassName, availableClasses) {
-        mutableStateOf(inferInitialClassFilter(activeCasterClassName, availableClasses))
+    var selectedClass by remember(inferredBaseClass) {
+        mutableStateOf(inferredBaseClass)
     }
     var selectedLevel by remember { mutableStateOf<Int?>(null) }
     var selectedSchool by remember { mutableStateOf("") }
@@ -132,22 +150,35 @@ internal fun SpellCompendiumDialog(
         selectedClass,
         selectedLevel,
         selectedSchool,
+        inferredBaseClass,
+        expandedSpellKeys,
+        expandedClassesLower,
         strings.language
     ) {
         val q = searchQuery.trim().lowercase(strings.locale)
-        val matched = allEntries.filter { entry ->
-            if (selectedCompendiumId.isNotBlank() && entry.compendiumId != selectedCompendiumId) return@filter false
-            if (selectedLevel != null && entry.spell.level != selectedLevel) return@filter false
-            if (selectedSchool.isNotBlank() && !entry.spell.school.equals(selectedSchool, ignoreCase = true)) return@filter false
-            if (selectedClass.isNotBlank() && entry.spell.classes.none { it.equals(selectedClass, ignoreCase = true) }) {
-                return@filter false
-            }
+        val matched = allEntries.mapNotNull { entry ->
+            if (selectedCompendiumId.isNotBlank() && entry.compendiumId != selectedCompendiumId) return@mapNotNull null
+            if (selectedLevel != null && entry.spell.level != selectedLevel) return@mapNotNull null
+            if (selectedSchool.isNotBlank() && !entry.spell.school.equals(selectedSchool, ignoreCase = true)) return@mapNotNull null
+            val isNativeClassMatch = selectedClass.isBlank() ||
+                entry.spell.classes.any { it.equals(selectedClass, ignoreCase = true) }
+            val isFilteringActiveCaster = selectedClass.isNotBlank() &&
+                selectedClass.equals(inferredBaseClass, ignoreCase = true)
+            val isSubclassExpandedMatch = isFilteringActiveCaster && (
+                CharacterCompendiumSync.matchesExpandedSpell(entry.spell, expandedSpellKeys) ||
+                    entry.spell.classes.any { it.trim().lowercase(Locale.ROOT) in expandedClassesLower }
+                )
+            if (!isNativeClassMatch && !isSubclassExpandedMatch) return@mapNotNull null
             if (q.isNotBlank()) {
                 val inName = entry.spell.name.lowercase(strings.locale).contains(q)
                 val inDesc = entry.spell.description.lowercase(strings.locale).contains(q)
-                if (!inName && !inDesc) return@filter false
+                if (!inName && !inDesc) return@mapNotNull null
             }
-            true
+            if (!isNativeClassMatch && isSubclassExpandedMatch) {
+                entry.copy(expandedBySubclass = true)
+            } else {
+                entry
+            }
         }
         val order = CharacterRules.sortByLocaleName(matched.map { it.spell.name }, strings.locale)
         order.map { matched[it] }
@@ -350,6 +381,7 @@ internal fun SpellCompendiumDialog(
                                 CompendiumSpellRow(
                                     entry = entry,
                                     alreadyAdded = alreadyAdded,
+                                    subclassLabel = if (entry.expandedBySubclass) activeCasterSubclassName else "",
                                     onInspect = { inspectEntry = entry },
                                     onAdd = { onAddSpell(entry.spell) }
                                 )
@@ -388,6 +420,9 @@ internal fun SpellCompendiumDialog(
         }
         val meta = buildList {
             add(strings.compendiumSourceLabel to entry.compendiumName)
+            if (entry.expandedBySubclass && activeCasterSubclassName.isNotBlank()) {
+                add(strings.subclassLabel to activeCasterSubclassName)
+            }
             if (spell.classes.isNotEmpty()) {
                 add(
                     strings.compendiumClassFilterLabel to spell.classes.joinToString(", ") {
@@ -445,6 +480,7 @@ private fun LevelFilterChip(
 private fun CompendiumSpellRow(
     entry: CompendiumEntryRow,
     alreadyAdded: Boolean,
+    subclassLabel: String = "",
     onInspect: () -> Unit,
     onAdd: () -> Unit
 ) {
@@ -503,6 +539,17 @@ private fun CompendiumSpellRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp)
                 )
+                if (subclassLabel.isNotBlank()) {
+                    Text(
+                        text = "★ $subclassLabel",
+                        color = AppColors.Gold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
 
             SmallActionButton(
