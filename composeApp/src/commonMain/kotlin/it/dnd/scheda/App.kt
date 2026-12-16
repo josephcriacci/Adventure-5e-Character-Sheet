@@ -7,10 +7,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import it.dnd.scheda.data.compendium.BuiltInCharacterCompendium
 import it.dnd.scheda.data.compendium.BuiltInEquipmentCompendium
@@ -296,8 +300,37 @@ fun DnDSchedaApp() {
         onSurface = AppColors.Text
     )
 
+    val appTypography = remember {
+        val defaultTypography = Typography()
+        val centeredLineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.Both
+        )
+        fun TextStyle.centered(): TextStyle = copy(
+            lineHeight = TextUnit.Unspecified,
+            lineHeightStyle = centeredLineHeightStyle
+        )
+        Typography(
+            displayLarge = defaultTypography.displayLarge.centered(),
+            displayMedium = defaultTypography.displayMedium.centered(),
+            displaySmall = defaultTypography.displaySmall.centered(),
+            headlineLarge = defaultTypography.headlineLarge.centered(),
+            headlineMedium = defaultTypography.headlineMedium.centered(),
+            headlineSmall = defaultTypography.headlineSmall.centered(),
+            titleLarge = defaultTypography.titleLarge.centered(),
+            titleMedium = defaultTypography.titleMedium.centered(),
+            titleSmall = defaultTypography.titleSmall.centered(),
+            bodyLarge = defaultTypography.bodyLarge.centered(),
+            bodyMedium = defaultTypography.bodyMedium.centered(),
+            bodySmall = defaultTypography.bodySmall.centered(),
+            labelLarge = defaultTypography.labelLarge.centered(),
+            labelMedium = defaultTypography.labelMedium.centered(),
+            labelSmall = defaultTypography.labelSmall.centered()
+        )
+    }
+
     CompositionLocalProvider(LocalStrings provides activeStrings) {
-        MaterialTheme(colorScheme = colorScheme) {
+        MaterialTheme(colorScheme = colorScheme, typography = appTypography) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val activeSheet = characters.find { it.id == activeCharacterId }
 

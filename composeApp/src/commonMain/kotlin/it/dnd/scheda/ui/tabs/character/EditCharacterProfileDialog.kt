@@ -44,6 +44,7 @@ private data class HitDieDraft(
     val id: String = UUID.randomUUID().toString(),
     val className: String = "",
     val subclassName: String = "",
+    val subclassVariant: String = "",
     val useCustomClass: Boolean = true,
     val useCustomSubclass: Boolean = false,
     val dieSizeIdx: Int = 1, // default d8
@@ -70,9 +71,11 @@ private data class CharacterProfileDraft(
     val hpMax: Int,
     val speedText: String,
     val swimSpeedText: String,
+    val climbSpeedText: String,
     val flySpeedText: String,
     val speedBonusText: String,
     val swimSpeedBonusText: String,
+    val climbSpeedBonusText: String,
     val flySpeedBonusText: String,
     val portraitUri: String,
     val hasCompanions: Boolean,
@@ -94,6 +97,7 @@ private fun CharacterSheet.toProfileDraft(
             id = entry.id.ifBlank { UUID.randomUUID().toString() },
             className = entry.className,
             subclassName = entry.subclassName,
+            subclassVariant = entry.subclassVariant,
             useCustomClass = matchedClass == null,
             useCustomSubclass = entry.subclassName.isNotBlank() && matchedSubclass == null,
             dieSizeIdx = DnDConstants.HIT_DIE_SIZES.indexOf(entry.dieSize).coerceAtLeast(0),
@@ -129,9 +133,11 @@ private fun CharacterSheet.toProfileDraft(
         hpMax = hpMax,
         speedText = distanceUnit.format(speed, includeUnit = false, strings = strings),
         swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false, strings = strings),
+        climbSpeedText = distanceUnit.format(climbSpeed, includeUnit = false, strings = strings),
         flySpeedText = distanceUnit.format(flySpeed, includeUnit = false, strings = strings),
         speedBonusText = if (speedBonus != 0) distanceUnit.formatSigned(speedBonus, includeUnit = false, strings = strings) else "0",
         swimSpeedBonusText = if (swimSpeedBonus != 0) distanceUnit.formatSigned(swimSpeedBonus, includeUnit = false, strings = strings) else "0",
+        climbSpeedBonusText = if (climbSpeedBonus != 0) distanceUnit.formatSigned(climbSpeedBonus, includeUnit = false, strings = strings) else "0",
         flySpeedBonusText = if (flySpeedBonus != 0) distanceUnit.formatSigned(flySpeedBonus, includeUnit = false, strings = strings) else "0",
         portraitUri = portraitUri,
         hasCompanions = effectiveHasCompanions,
@@ -152,6 +158,7 @@ private fun CharacterSheet.applyProfileDraft(
                 id = item.id.ifBlank { UUID.randomUUID().toString() },
                 className = item.className.trim(),
                 subclassName = item.subclassName.trim(),
+                subclassVariant = item.subclassVariant.trim(),
                 dieSize = DnDConstants.HIT_DIE_SIZES[item.dieSizeIdx],
                 count = item.count.coerceIn(1, 20),
                 isSpellcaster = item.isSpellcaster,
@@ -251,9 +258,11 @@ private fun CharacterSheet.applyProfileDraft(
     val safeHpCurrent = if (hpCurrent >= hpMax) safeHpMax else hpCurrent.coerceIn(0, safeHpMax)
     val walkCells = (distanceUnit.parseToCells(draft.speedText) ?: speed).coerceIn(0, 200)
     val swimCells = (distanceUnit.parseToCells(draft.swimSpeedText) ?: swimSpeed).coerceIn(0, 200)
+    val climbCells = (distanceUnit.parseToCells(draft.climbSpeedText) ?: climbSpeed).coerceIn(0, 200)
     val flyCells = (distanceUnit.parseToCells(draft.flySpeedText) ?: flySpeed).coerceIn(0, 200)
     val walkBonusCells = (distanceUnit.parseSignedToCells(draft.speedBonusText) ?: speedBonus).coerceIn(-50, 100)
     val swimBonusCells = (distanceUnit.parseSignedToCells(draft.swimSpeedBonusText) ?: swimSpeedBonus).coerceIn(-50, 100)
+    val climbBonusCells = (distanceUnit.parseSignedToCells(draft.climbSpeedBonusText) ?: climbSpeedBonus).coerceIn(-50, 100)
     val flyBonusCells = (distanceUnit.parseSignedToCells(draft.flySpeedBonusText) ?: flySpeedBonus).coerceIn(-50, 100)
 
     val primaryEntry = normalizedEntries.first()
@@ -323,9 +332,11 @@ private fun CharacterSheet.applyProfileDraft(
         hpCurrent = safeHpCurrent,
         speed = walkCells,
         swimSpeed = swimCells,
+        climbSpeed = climbCells,
         flySpeed = flyCells,
         speedBonus = walkBonusCells,
         swimSpeedBonus = swimBonusCells,
+        climbSpeedBonus = climbBonusCells,
         flySpeedBonus = flyBonusCells,
         portraitUri = draft.portraitUri,
         isSpellcaster = firstCaster != null,
@@ -569,6 +580,7 @@ fun EditCharacterProfileDialog(
                     id = item.id,
                     className = item.className.trim(),
                     subclassName = item.subclassName.trim(),
+                    subclassVariant = item.subclassVariant.trim(),
                     dieSize = DnDConstants.HIT_DIE_SIZES[item.dieSizeIdx],
                     count = item.count.coerceIn(1, 20),
                     isSpellcaster = item.isSpellcaster,
@@ -586,9 +598,11 @@ fun EditCharacterProfileDialog(
                     hitDice = previewEntries,
                     speed = (distanceUnit.parseToCells(draft.speedText) ?: sheet.speed).coerceIn(0, 200),
                     swimSpeed = (distanceUnit.parseToCells(draft.swimSpeedText) ?: sheet.swimSpeed).coerceIn(0, 200),
+                    climbSpeed = (distanceUnit.parseToCells(draft.climbSpeedText) ?: sheet.climbSpeed).coerceIn(0, 200),
                     flySpeed = (distanceUnit.parseToCells(draft.flySpeedText) ?: sheet.flySpeed).coerceIn(0, 200),
                     speedBonus = (distanceUnit.parseSignedToCells(draft.speedBonusText) ?: sheet.speedBonus).coerceIn(-50, 100),
                     swimSpeedBonus = (distanceUnit.parseSignedToCells(draft.swimSpeedBonusText) ?: sheet.swimSpeedBonus).coerceIn(-50, 100),
+                    climbSpeedBonus = (distanceUnit.parseSignedToCells(draft.climbSpeedBonusText) ?: sheet.climbSpeedBonus).coerceIn(-50, 100),
                     flySpeedBonus = (distanceUnit.parseSignedToCells(draft.flySpeedBonusText) ?: sheet.flySpeedBonus).coerceIn(-50, 100)
                 ),
                 catalog = catalog
@@ -598,15 +612,18 @@ fun EditCharacterProfileDialog(
                 distanceUnit = distanceUnit,
                 speedBonusText = draft.speedBonusText,
                 swimSpeedBonusText = draft.swimSpeedBonusText,
+                climbSpeedBonusText = draft.climbSpeedBonusText,
                 flySpeedBonusText = draft.flySpeedBonusText,
                 onSpeedBonusChange = { draft = draft.copy(speedBonusText = it) },
                 onSwimBonusChange = { draft = draft.copy(swimSpeedBonusText = it) },
+                onClimbBonusChange = { draft = draft.copy(climbSpeedBonusText = it) },
                 onFlyBonusChange = { draft = draft.copy(flySpeedBonusText = it) },
                 strings = strings
             )
         } else {
             AppTextField(strings.groundSpeedLabel(unitShort), draft.speedText, { draft = draft.copy(speedText = it) })
             AppTextField(strings.swimSpeedLabel(unitShort), draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
+            AppTextField(strings.climbSpeedLabel(unitShort), draft.climbSpeedText, { draft = draft.copy(climbSpeedText = it) })
             AppTextField(strings.flySpeedLabel(unitShort), draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
         }
 
@@ -967,6 +984,7 @@ private fun HitDiceClassesEditor(
                         className = picked.name,
                         useCustomClass = false,
                         subclassName = if (keepSub) currentEntry.subclassName else "",
+                        subclassVariant = if (keepSub) currentEntry.subclassVariant else "",
                         useCustomSubclass = false,
                         dieSizeIdx = nextDieIdx,
                         casterTypeIdx = nextCasterType,
@@ -1025,13 +1043,15 @@ private fun AutoSpeedsSummaryCard(
     distanceUnit: DistanceUnit,
     speedBonusText: String,
     swimSpeedBonusText: String,
+    climbSpeedBonusText: String,
     flySpeedBonusText: String,
     onSpeedBonusChange: (String) -> Unit,
     onSwimBonusChange: (String) -> Unit,
+    onClimbBonusChange: (String) -> Unit,
     onFlyBonusChange: (String) -> Unit,
     strings: AppStrings
 ) {
-    val hasAnyBonus = listOf(speedBonusText, swimSpeedBonusText, flySpeedBonusText).any { raw ->
+    val hasAnyBonus = listOf(speedBonusText, swimSpeedBonusText, climbSpeedBonusText, flySpeedBonusText).any { raw ->
         val clean = raw.trim()
         clean.isNotEmpty() && clean != "0" && clean != "+0" && clean != "-0"
     }
@@ -1078,28 +1098,41 @@ private fun AutoSpeedsSummaryCard(
 
             Spacer(Modifier.height(8.dp))
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                SpeedStatPill(
-                    label = strings.speedLabel(0),
-                    value = distanceUnit.format(speeds.walkCells, includeUnit = true, strings = strings),
-                    accent = AppColors.Teal,
-                    modifier = Modifier.weight(1f)
-                )
-                SpeedStatPill(
-                    label = strings.speedLabel(1),
-                    value = distanceUnit.format(speeds.swimCells, includeUnit = true, strings = strings),
-                    accent = if (speeds.swimCells > 0) AppColors.Gold else AppColors.Muted,
-                    modifier = Modifier.weight(1f)
-                )
-                SpeedStatPill(
-                    label = strings.speedLabel(2),
-                    value = distanceUnit.format(speeds.flyCells, includeUnit = true, strings = strings),
-                    accent = if (speeds.flyCells > 0) AppColors.Gold else AppColors.Muted,
-                    modifier = Modifier.weight(1f)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SpeedStatPill(
+                        label = strings.speedLabel(0),
+                        value = distanceUnit.format(speeds.walkCells, includeUnit = true, strings = strings),
+                        accent = AppColors.Teal,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SpeedStatPill(
+                        label = strings.speedLabel(1),
+                        value = distanceUnit.format(speeds.swimCells, includeUnit = true, strings = strings),
+                        accent = if (speeds.swimCells > 0) AppColors.Gold else AppColors.Muted,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SpeedStatPill(
+                        label = strings.speedLabel(2),
+                        value = distanceUnit.format(speeds.climbCells, includeUnit = true, strings = strings),
+                        accent = if (speeds.climbCells > 0) AppColors.Gold else AppColors.Muted,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SpeedStatPill(
+                        label = strings.speedLabel(3),
+                        value = distanceUnit.format(speeds.flyCells, includeUnit = true, strings = strings),
+                        accent = if (speeds.flyCells > 0) AppColors.Gold else AppColors.Muted,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             if (speeds.breakdown.isNotEmpty()) {
@@ -1115,6 +1148,7 @@ private fun AutoSpeedsSummaryCard(
                 Spacer(Modifier.height(8.dp))
                 AppTextField(strings.extraWalkBonusLabel(unitShort), speedBonusText, onSpeedBonusChange)
                 AppTextField(strings.extraSwimBonusLabel(unitShort), swimSpeedBonusText, onSwimBonusChange)
+                AppTextField(strings.extraClimbBonusLabel(unitShort), climbSpeedBonusText, onClimbBonusChange)
                 AppTextField(strings.extraFlyBonusLabel(unitShort), flySpeedBonusText, onFlyBonusChange)
             }
         }
@@ -1179,9 +1213,13 @@ private fun SpeedBreakdownRow(
                 val v = if (item.swimCells < 0) strings.speedEqualWalkShort else distanceUnit.format(item.swimCells, includeUnit = true, strings = strings)
                 add("${strings.speedLabel(1)} $v")
             }
+            if (item.climbCells != 0) {
+                val v = if (item.climbCells < 0) strings.speedEqualWalkShort else distanceUnit.format(item.climbCells, includeUnit = true, strings = strings)
+                add("${strings.speedLabel(2)} $v")
+            }
             if (item.flyCells != 0) {
                 val v = if (item.flyCells < 0) strings.speedEqualWalkShort else distanceUnit.format(item.flyCells, includeUnit = true, strings = strings)
-                add("${strings.speedLabel(2)} $v")
+                add("${strings.speedLabel(3)} $v")
             }
         }
         detailText = parts.joinToString(", ")

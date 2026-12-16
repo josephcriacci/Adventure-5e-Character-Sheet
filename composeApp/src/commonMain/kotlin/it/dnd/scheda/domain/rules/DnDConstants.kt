@@ -47,12 +47,12 @@ object DnDConstants {
     val FEATURE_CATEGORIES = listOf("Class Feature", "Racial Trait", "Misc")
 
     val FEATURE_USE_SCALING_KEYS = listOf(
-        "none", "str", "dex", "con", "int", "wis", "cha",
+        "none", "proficiency", "proficiency_x2", "str", "dex", "con", "int", "wis", "cha",
         "level", "half_level", "half_level_up", "level_x5", "thresholds"
     )
 
     val COIN_KEYS = listOf("bronze", "silver", "electrum", "gold", "platinum")
-    val SPEED_KEYS = listOf("speed", "swimSpeed", "flySpeed")
+    val SPEED_KEYS = listOf("speed", "swimSpeed", "climbSpeed", "flySpeed")
     val CREATURE_SIZES = listOf("Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan")
 
     val DEFAULT_NOTE_CATEGORIES = listOf(

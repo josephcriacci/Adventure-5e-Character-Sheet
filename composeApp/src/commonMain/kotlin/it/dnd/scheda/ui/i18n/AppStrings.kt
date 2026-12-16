@@ -157,15 +157,34 @@ interface AppStrings {
     fun groundSpeedLabel(unitShort: String): String
     fun swimSpeedLabel(unitShort: String): String
     fun swimSpeedFullLabel(unitShort: String): String
+    fun climbSpeedLabel(unitShort: String): String
     fun flySpeedLabel(unitShort: String): String
     val autoSpeedsCardTitle: String
     val speedBonusesButtonUpper: String
     val speedBonusesHideUpper: String
     fun extraWalkBonusLabel(unitShort: String): String
     fun extraSwimBonusLabel(unitShort: String): String
+    fun extraClimbBonusLabel(unitShort: String): String
     fun extraFlyBonusLabel(unitShort: String): String
     fun speedBlockedByArmor(restriction: String): String
     val speedEqualWalkShort: String
+
+    // Death saves, Exhaustion, Initiative auto
+    val deathSavesTitle: String
+    val deathSaveSuccessesLabel: String
+    val deathSaveFailuresLabel: String
+    val deathSaveStabilizedBadge: String
+    val deathSaveDeadBadge: String
+    val resetUpper: String
+    val exhaustionLevelTitle: String
+    fun exhaustionShortBadge(level: Int): String
+    fun exhaustionEffect(level: Int): String
+    val exhaustionDisadvChecksHint: String
+    val exhaustionDisadvAttacksSavesHint: String
+    fun exhaustionHalfHpShort(level: Int): String
+    val exhaustionHalfSpeedShort: String
+    val exhaustionZeroSpeedShort: String
+    fun autoInitiativeNote(summary: String): String
 
     // Rests
     val restsTitle: String
@@ -333,6 +352,7 @@ interface AppStrings {
     val baseUsesLabel: String
     val useScalingLabel: String
     val defaultFeatureName: String
+    val featureCurrentValueMetaLabel: String
 
     // Spells
     val spellsTitle: String
@@ -351,6 +371,13 @@ interface AppStrings {
     val spellSlotsViewHint: String
     fun spellSlotMaxShort(level: Int): String
     fun spellSlotLevel(level: Int): String
+    val pactMagicTitle: String
+    fun pactMagicSubtitle(slotLevel: Int, shortRestLabel: String): String
+    val standardSlotsHeader: String
+    val mysticArcanumTitle: String
+    val mysticArcanumSubtitle: String
+    val arcanumAvailableShort: String
+    val arcanumUsedShort: String
     val knownSpellsTitle: String
     fun classSpellsTitle(classUpper: String): String
     val cantripsUpper: String
@@ -542,6 +569,11 @@ interface AppStrings {
     val subclassPickerCustomTitle: String
     fun subclassPickerFeatureCountShort(count: Int): String
     val subclassBannerChangeUpper: String
+    val subclassVariantDefaultLabel: String
+    fun subclassVariantPickerTitle(label: String): String
+    fun subclassVariantPickerCount(count: Int): String
+    val subclassVariantSpellsHeader: String
+    val subclassVariantExpandedHeader: String
     fun compendiumBackgroundFeaturesPreview(names: String): String
     fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int): String
     val characterCompendiumSectionTitle: String

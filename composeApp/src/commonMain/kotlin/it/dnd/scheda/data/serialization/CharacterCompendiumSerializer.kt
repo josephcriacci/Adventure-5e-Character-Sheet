@@ -8,10 +8,13 @@ import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumFeatureOption
 import it.dnd.scheda.domain.model.CompendiumFeaturePool
 import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
+import it.dnd.scheda.domain.model.CompendiumInitiativeBonus
 import it.dnd.scheda.domain.model.CompendiumRace
+import it.dnd.scheda.domain.model.CompendiumSaveModifier
 import it.dnd.scheda.domain.model.CompendiumSpeedModifier
 import it.dnd.scheda.domain.model.CompendiumSubclass
 import it.dnd.scheda.domain.model.CompendiumSubclassSpellGrant
+import it.dnd.scheda.domain.model.CompendiumSubclassVariant
 import it.dnd.scheda.domain.rules.DnDConstants
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -94,25 +97,118 @@ object CharacterCompendiumSerializer {
     }
 
     private val VALID_ARMOR_RESTRICTIONS = setOf("none", "unarmored", "no_heavy", "no_medium_heavy")
+    private val VALID_INIT_PROF_MODES = setOf("none", "full", "half_down", "half_up")
 
     private fun normalizeArmorRestriction(raw: String): String {
         val clean = raw.trim().lowercase(Locale.ROOT)
         return if (clean in VALID_ARMOR_RESTRICTIONS) clean else "none"
     }
 
+    private fun normalizeUseScalingKey(raw: String): String {
+        return when (val clean = raw.trim().lowercase(Locale.ROOT)) {
+            "pb" -> "proficiency"
+            "pb_x2" -> "proficiency_x2"
+            else -> clean.ifBlank { "none" }
+        }
+    }
+
+    private fun normalizeFeatureTemplates(features: List<CompendiumFeatureTemplate>): List<CompendiumFeatureTemplate> =
+        features.mapNotNull { ft ->
+            val cleanName = ft.name.trim()
+            if (cleanName.isEmpty()) {
+                null
+            } else {
+                ft.copy(
+                    name = cleanName,
+                    useScaling = normalizeUseScalingKey(ft.useScaling),
+                    valueByLevel = ft.valueByLevel.mapValues { (_, v) -> v.trim() }.filterValues { it.isNotEmpty() }
+                )
+            }
+        }
+
     private fun normalizeSpeedModifiers(mods: List<CompendiumSpeedModifier>): List<CompendiumSpeedModifier> =
         mods.mapNotNull { mod ->
             val swim = mod.swimSpeedCells.coerceIn(-1, 50)
+            val climb = mod.climbSpeedCells.coerceIn(-1, 50)
             val fly = mod.flySpeedCells.coerceIn(-1, 50)
-            if (mod.walkBonusCells == 0 && mod.walkBonusByLevel.isEmpty() && swim == 0 && fly == 0) {
+            if (mod.walkBonusCells == 0 && mod.walkBonusByLevel.isEmpty() && swim == 0 && climb == 0 && fly == 0) {
                 null
             } else {
                 mod.copy(
                     minLevel = mod.minLevel.coerceIn(1, 20),
                     label = mod.label.trim(),
                     swimSpeedCells = swim,
+                    climbSpeedCells = climb,
                     flySpeedCells = fly,
                     armorRestriction = normalizeArmorRestriction(mod.armorRestriction)
+                )
+            }
+        }
+
+    private fun normalizeInitiativeBonuses(bonuses: List<CompendiumInitiativeBonus>): List<CompendiumInitiativeBonus> =
+        bonuses.mapNotNull { b ->
+            val abil = b.abilityKey.trim().lowercase(Locale.ROOT).takeIf { it in DnDConstants.ABILITY_KEYS }.orEmpty()
+            val prof = b.proficiencyMode.trim().lowercase(Locale.ROOT).takeIf { it in VALID_INIT_PROF_MODES } ?: "none"
+            if (abil.isEmpty() && prof == "none" && b.flatBonus == 0) {
+                null
+            } else {
+                b.copy(
+                    minLevel = b.minLevel.coerceIn(1, 20),
+                    label = b.label.trim(),
+                    abilityKey = abil,
+                    proficiencyMode = prof
+                )
+            }
+        }
+
+    private fun normalizeSaveModifiers(mods: List<CompendiumSaveModifier>): List<CompendiumSaveModifier> =
+        mods.mapNotNull { m ->
+            val abil = m.bonusAbilityKey.trim().lowercase(Locale.ROOT).takeIf { it in DnDConstants.ABILITY_KEYS }.orEmpty()
+            if (!m.grantAllProficiencies && abil.isEmpty()) {
+                null
+            } else {
+                m.copy(
+                    minLevel = m.minLevel.coerceIn(1, 20),
+                    label = m.label.trim(),
+                    bonusAbilityKey = abil,
+                    minBonus = maxOf(0, m.minBonus)
+                )
+            }
+        }
+
+    private fun normalizeSpellGrants(grants: List<CompendiumSubclassSpellGrant>): List<CompendiumSubclassSpellGrant> =
+        grants.mapNotNull { grant ->
+            val cleanId = grant.spellId.trim()
+            val cleanName = grant.spellName.trim()
+            if (cleanId.isEmpty() && cleanName.isEmpty()) {
+                null
+            } else {
+                CompendiumSubclassSpellGrant(
+                    minLevel = grant.minLevel.coerceIn(1, 20),
+                    spellId = cleanId,
+                    spellName = cleanName,
+                    spellLevel = if (grant.spellLevel in 0..9) grant.spellLevel else -1
+                )
+            }
+        }
+
+    private fun normalizeSubclassVariants(variants: List<CompendiumSubclassVariant>): List<CompendiumSubclassVariant> =
+        variants.mapNotNull { v ->
+            val vName = v.name.trim()
+            if (vName.isEmpty()) {
+                null
+            } else {
+                v.copy(
+                    id = v.id.trim().ifBlank { slug(vName) },
+                    name = vName,
+                    description = v.description.trim(),
+                    features = normalizeFeatureTemplates(v.features),
+                    alwaysPreparedSpells = normalizeSpellGrants(v.alwaysPreparedSpells),
+                    expandedSpellList = v.expandedSpellList
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .distinctBy { it.lowercase(Locale.ROOT) },
+                    speedModifiers = normalizeSpeedModifiers(v.speedModifiers)
                 )
             }
         }
@@ -126,9 +222,12 @@ object CharacterCompendiumSerializer {
                 size = r.size.takeIf { it in DnDConstants.CREATURE_SIZES } ?: "Medium",
                 speedCells = r.speedCells.coerceIn(1, 50),
                 swimSpeedCells = r.swimSpeedCells.coerceIn(-1, 50),
+                climbSpeedCells = r.climbSpeedCells.coerceIn(-1, 50),
                 flySpeedCells = r.flySpeedCells.coerceIn(-1, 50),
+                climbArmorRestriction = normalizeArmorRestriction(r.climbArmorRestriction),
                 flyArmorRestriction = normalizeArmorRestriction(r.flyArmorRestriction),
-                traits = r.traits.filter { it.name.isNotBlank() }
+                traits = normalizeFeatureTemplates(r.traits),
+                initiativeBonuses = normalizeInitiativeBonuses(r.initiativeBonuses)
             )
         }
 
@@ -138,7 +237,7 @@ object CharacterCompendiumSerializer {
             if (cleanName.isEmpty()) null else bg.copy(
                 id = bg.id.ifBlank { slug(cleanName) },
                 name = cleanName,
-                features = bg.features.filter { it.name.isNotBlank() }
+                features = normalizeFeatureTemplates(bg.features)
             )
         }
 
@@ -151,30 +250,19 @@ object CharacterCompendiumSerializer {
                 hitDie = cls.hitDie.takeIf { it in DnDConstants.HIT_DIE_SIZES } ?: 8,
                 castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
                 subclassLevel = cls.subclassLevel.coerceIn(1, 20),
-                features = cls.features.filter { it.name.isNotBlank() },
+                features = normalizeFeatureTemplates(cls.features),
                 featurePools = normalizePools(cls.featurePools),
                 speedModifiers = normalizeSpeedModifiers(cls.speedModifiers),
+                initiativeBonuses = normalizeInitiativeBonuses(cls.initiativeBonuses),
+                saveModifiers = normalizeSaveModifiers(cls.saveModifiers),
                 subclasses = cls.subclasses.mapNotNull { sub ->
                     val subName = sub.name.trim()
                     if (subName.isEmpty()) null else sub.copy(
                         id = sub.id.ifBlank { slug(subName) },
                         name = subName,
-                        features = sub.features.filter { it.name.isNotBlank() },
+                        features = normalizeFeatureTemplates(sub.features),
                         featurePools = normalizePools(sub.featurePools),
-                        alwaysPreparedSpells = sub.alwaysPreparedSpells.mapNotNull { grant ->
-                            val cleanId = grant.spellId.trim()
-                            val cleanName = grant.spellName.trim()
-                            if (cleanId.isEmpty() && cleanName.isEmpty()) {
-                                null
-                            } else {
-                                CompendiumSubclassSpellGrant(
-                                    minLevel = grant.minLevel.coerceIn(1, 20),
-                                    spellId = cleanId,
-                                    spellName = cleanName,
-                                    spellLevel = if (grant.spellLevel in 0..9) grant.spellLevel else -1
-                                )
-                            }
-                        },
+                        alwaysPreparedSpells = normalizeSpellGrants(sub.alwaysPreparedSpells),
                         expandedSpellList = sub.expandedSpellList
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
@@ -183,7 +271,12 @@ object CharacterCompendiumSerializer {
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
                             .distinctBy { it.lowercase(Locale.ROOT) },
-                        speedModifiers = normalizeSpeedModifiers(sub.speedModifiers)
+                        speedModifiers = normalizeSpeedModifiers(sub.speedModifiers),
+                        variantLabel = sub.variantLabel.trim(),
+                        variantLevel = sub.variantLevel.coerceIn(1, 20),
+                        variants = normalizeSubclassVariants(sub.variants),
+                        initiativeBonuses = normalizeInitiativeBonuses(sub.initiativeBonuses),
+                        saveModifiers = normalizeSaveModifiers(sub.saveModifiers)
                     )
                 }
             )

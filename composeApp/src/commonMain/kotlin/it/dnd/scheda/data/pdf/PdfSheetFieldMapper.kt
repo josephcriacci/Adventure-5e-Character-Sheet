@@ -4,6 +4,7 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
 
@@ -259,11 +260,16 @@ object PdfSheetFieldMapper {
         setText("Passive", CharacterRules.passivePerception(sheet).toString())
 
         // 5. AC, Initiative, Speed, HP, Hit Dice
+        val effectiveSpeedCells = when {
+            sheet.exhaustionLevel >= 5 -> 0
+            sheet.exhaustionLevel >= 2 -> sheet.speed / 2
+            else -> sheet.speed
+        }
         setText("AC", CharacterRules.armorClassTotal(sheet).toString())
         setText("Initiative", formatMod(CharacterRules.initiativeTotal(sheet)))
-        setText("Speed", "${sheet.speed * 5} ft.")
+        setText("Speed", "${effectiveSpeedCells * 5} ft.")
 
-        setText("HPMax", sheet.hpMax.toString())
+        setText("HPMax", CharacterRules.effectiveHpMax(sheet).toString())
         setText("HPCurrent", sheet.hpCurrent.toString())
         setText("HPTemp", sheet.tempHp.takeIf { it > 0 }?.toString().orEmpty())
         setText("HDTotal", "${sheet.totalLevel}d${sheet.hitDie}")
@@ -375,6 +381,7 @@ object PdfSheetFieldMapper {
                 val speedParts = buildList {
                     add("${comp.speed * 5} ft.")
                     if (comp.swimSpeed > 0) add("${strings.pdfSwimShort} ${comp.swimSpeed * 5} ft.")
+                    if (comp.climbSpeed > 0) add("${strings.speedLabel(2).substringAfter("· ").trim()} ${comp.climbSpeed * 5} ft.")
                     if (comp.flySpeed > 0) add("${strings.pdfFlyShort} ${comp.flySpeed * 5} ft.")
                 }.joinToString(", ")
 
@@ -463,14 +470,21 @@ object PdfSheetFieldMapper {
                 }
             )
 
+            val pactInfo = SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice)
             val spellsByLevel = sheet.spells.groupBy { it.level }
             val casterById = casters.associateBy { it.id }
             SPELL_LEVEL_BLOCKS.forEach { (lvl, block) ->
                 if (lvl > 0 && block.totalField != null && block.remainingField != null) {
                     val slotInfo = sheet.slots[lvl.toString()]
-                    if (slotInfo != null && slotInfo.max > 0) {
-                        setText(block.totalField, slotInfo.max.toString())
-                        setText(block.remainingField, (slotInfo.max - slotInfo.used).coerceAtLeast(0).toString())
+                    val stdMax = slotInfo?.max ?: 0
+                    val stdUsed = slotInfo?.used ?: 0
+                    val pactMaxForLevel = if (pactInfo != null && pactInfo.slotLevel == lvl) pactInfo.maxSlots else 0
+                    val pactUsedForLevel = if (pactMaxForLevel > 0) sheet.pactSlotUsed.coerceIn(0, pactMaxForLevel) else 0
+                    val totalMax = stdMax + pactMaxForLevel
+                    if (totalMax > 0) {
+                        setText(block.totalField, totalMax.toString())
+                        val rem = (stdMax - stdUsed).coerceAtLeast(0) + (pactMaxForLevel - pactUsedForLevel).coerceAtLeast(0)
+                        setText(block.remainingField, rem.toString())
                     }
                 }
 

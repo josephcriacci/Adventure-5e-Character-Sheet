@@ -1,6 +1,8 @@
 package it.dnd.scheda.ui.tabs.spells
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -13,18 +15,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.SpellSlot
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
+import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 @Composable
 internal fun SpellSlotsCard(
-    slots: Map<String, SpellSlot>,
+    sheet: CharacterSheet,
+    characterCatalog: MergedCharacterCatalog,
     onSaveAllSlots: (Map<String, SpellSlot>) -> Unit,
-    onUpdateSlot: (level: Int, updated: SpellSlot) -> Unit
+    onUpdateSlot: (level: Int, updated: SpellSlot) -> Unit,
+    onUpdatePactUsed: (Int) -> Unit,
+    onToggleArcanum: (level: Int, used: Boolean) -> Unit
 ) {
     val strings = LocalStrings.current
+    val slots = sheet.slots
+    val pactInfo = remember(sheet.effectiveHitDice, characterCatalog) {
+        SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice, characterCatalog)
+    }
+    val arcanumLevels = remember(sheet.effectiveHitDice, characterCatalog) {
+        SpellcastingProgression.mysticArcanumLevels(sheet.effectiveHitDice, characterCatalog)
+    }
+    val hasStandardCaster = remember(sheet.spellcastingClasses, characterCatalog) {
+        sheet.spellcastingClasses.any {
+            SpellcastingProgression.canonicalClassId(it.className, characterCatalog) != "warlock"
+        }
+    }
+    val showStandardGrid = hasStandardCaster || (pactInfo == null && slots.values.any { it.max > 0 })
+
     var isEditing by remember { mutableStateOf(false) }
     var tempMaxSlots by remember {
         mutableStateOf((1..9).associateWith { maxOf(0, slots[it.toString()]?.max ?: 0) })
@@ -51,38 +73,164 @@ internal fun SpellSlotsCard(
             }
         }
     ) {
-        Text(
-            text = if (isEditing) strings.spellSlotsEditHint else strings.spellSlotsViewHint,
-            color = AppColors.Muted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        for (row in 0 until 3) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        if (pactInfo != null) {
+            val pactUsed = sheet.pactSlotUsed.coerceIn(0, pactInfo.maxSlots)
+            val pactRemaining = (pactInfo.maxSlots - pactUsed).coerceAtLeast(0)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.CardEquipped,
+                border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.55f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = if (row < 2) 8.dp else 0.dp)
+                    .padding(bottom = 10.dp)
             ) {
-                for (col in 0 until 3) {
-                    val lvl = row * 3 + col + 1
-                    val slot = slots[lvl.toString()] ?: SpellSlot()
-                    val tempMax = tempMaxSlots[lvl] ?: maxOf(0, slot.max)
-
-                    SpellSlotCell(
-                        level = lvl,
-                        slot = slot,
-                        isEditing = isEditing,
-                        tempMax = tempMax,
-                        onChangeTempMax = { newMax ->
-                            tempMaxSlots = tempMaxSlots.toMutableMap().apply {
-                                put(lvl, newMax.coerceIn(0, 99))
-                            }
-                        },
-                        onUpdate = { onUpdateSlot(lvl, it) },
-                        modifier = Modifier.weight(1f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.pactMagicTitle,
+                            color = AppColors.Gold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                        Text(
+                            text = strings.pactMagicSubtitle(pactInfo.slotLevel, strings.shortRestButton),
+                            color = AppColors.Muted,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                    Text(
+                        text = "$pactRemaining / ${pactInfo.maxSlots}",
+                        color = AppColors.Gold,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
+                    SlotStepButton(
+                        symbol = "−",
+                        color = AppColors.Muted,
+                        onClick = { if (pactUsed < pactInfo.maxSlots) onUpdatePactUsed(pactUsed + 1) },
+                        modifier = Modifier.width(34.dp)
+                    )
+                    SlotStepButton(
+                        symbol = "+",
+                        color = AppColors.Gold,
+                        onClick = { if (pactUsed > 0) onUpdatePactUsed(pactUsed - 1) },
+                        modifier = Modifier.width(34.dp)
+                    )
+                }
+            }
+        }
+
+        if (arcanumLevels.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.CardLight,
+                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.40f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (showStandardGrid || isEditing) 10.dp else 0.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text(
+                        text = strings.mysticArcanumTitle,
+                        color = AppColors.Teal,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                    Text(
+                        text = strings.mysticArcanumSubtitle,
+                        color = AppColors.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        arcanumLevels.forEach { lvl ->
+                            val isUsed = sheet.mysticArcanumUsed[lvl] == true
+                            val chipAccent = if (isUsed) AppColors.Muted else AppColors.Teal
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isUsed) AppColors.Card else AppColors.CardEquipped,
+                                border = BorderStroke(1.dp, chipAccent.copy(alpha = if (isUsed) 0.35f else 0.75f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onToggleArcanum(lvl, !isUsed) }
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "${lvl}°",
+                                        color = chipAccent,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isUsed) strings.arcanumUsedShort else strings.arcanumAvailableShort,
+                                        color = chipAccent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showStandardGrid || isEditing) {
+            if (pactInfo != null) {
+                Text(
+                    text = strings.standardSlotsHeader,
+                    color = AppColors.Teal,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Text(
+                text = if (isEditing) strings.spellSlotsEditHint else strings.spellSlotsViewHint,
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            for (row in 0 until 3) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = if (row < 2) 8.dp else 0.dp)
+                ) {
+                    for (col in 0 until 3) {
+                        val lvl = row * 3 + col + 1
+                        val slot = slots[lvl.toString()] ?: SpellSlot()
+                        val tempMax = tempMaxSlots[lvl] ?: maxOf(0, slot.max)
+
+                        SpellSlotCell(
+                            level = lvl,
+                            slot = slot,
+                            isEditing = isEditing,
+                            tempMax = tempMax,
+                            onChangeTempMax = { newMax ->
+                                tempMaxSlots = tempMaxSlots.toMutableMap().apply {
+                                    put(lvl, newMax.coerceIn(0, 99))
+                                }
+                            },
+                            onUpdate = { onUpdateSlot(lvl, it) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }

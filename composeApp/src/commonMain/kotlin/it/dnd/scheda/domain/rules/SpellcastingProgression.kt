@@ -9,6 +9,11 @@ data class ClassSpellLimits(
     val knownSpells: Int? // null for prepared casters (computed dynamically from level + ability mod)
 )
 
+data class PactMagicInfo(
+    val slotLevel: Int,
+    val maxSlots: Int
+)
+
 object SpellcastingProgression {
     // Standard 5e Spell Slots per Spell Level (1..9) indexed by effective caster level 0..20
     private val STANDARD_SLOTS: Array<IntArray> = arrayOf(
@@ -144,9 +149,50 @@ object SpellcastingProgression {
         return result
     }
 
+    fun pactMagicInfo(
+        classEntries: List<HitDieEntry>,
+        catalog: MergedCharacterCatalog? = null
+    ): PactMagicInfo? {
+        val totalWarlockLevel = classEntries
+            .filter { it.isSpellcaster && canonicalClassId(it.className, catalog) == "warlock" }
+            .sumOf { it.count.coerceIn(1, 20) }
+            .coerceIn(0, 20)
+        if (totalWarlockLevel <= 0) return null
+        val pactCount = when {
+            totalWarlockLevel == 1 -> 1
+            totalWarlockLevel <= 10 -> 2
+            totalWarlockLevel <= 16 -> 3
+            else -> 4
+        }
+        val pactSlotLevel = when {
+            totalWarlockLevel <= 2 -> 1
+            totalWarlockLevel <= 4 -> 2
+            totalWarlockLevel <= 6 -> 3
+            totalWarlockLevel <= 8 -> 4
+            else -> 5
+        }
+        return PactMagicInfo(slotLevel = pactSlotLevel, maxSlots = pactCount)
+    }
+
+    fun mysticArcanumLevels(
+        classEntries: List<HitDieEntry>,
+        catalog: MergedCharacterCatalog? = null
+    ): List<Int> {
+        val totalWarlockLevel = classEntries
+            .filter { it.isSpellcaster && canonicalClassId(it.className, catalog) == "warlock" }
+            .sumOf { it.count.coerceIn(1, 20) }
+        return buildList {
+            if (totalWarlockLevel >= 11) add(6)
+            if (totalWarlockLevel >= 13) add(7)
+            if (totalWarlockLevel >= 15) add(8)
+            if (totalWarlockLevel >= 17) add(9)
+        }
+    }
+
     /**
-     * Computes combined 5e spell slots (levels 1..9) across all spellcasting classes,
-     * supporting single-class full/half/third casters, Warlock Pact Magic, and 5e multiclassing rules.
+     * Computes combined standard 5e spell slots (levels 1..9) across all non-Warlock spellcasting
+     * classes, supporting single-class full/half/third casters and 5e multiclassing rules.
+     * Warlock Pact Magic slots are tracked separately via [pactMagicInfo].
      * Existing `used` slot counts are preserved and clamped to the new maximums.
      */
     fun computeSpellSlots(
@@ -192,11 +238,6 @@ object SpellcastingProgression {
             }
             val row = STANDARD_SLOTS[effectiveLevel.coerceIn(0, 20)]
             for (i in 0 until 9) slotMax[i] += row[i]
-        }
-
-        // Warlock Pact Magic slots (stack cleanly with multiclass slots in unified slot map)
-        pactMagicSlotsByLevel(classEntries, catalog).forEach { (pactSlotLevel, pactCount) ->
-            slotMax[pactSlotLevel - 1] += pactCount
         }
 
         return (1..9).associate { spellLevel ->

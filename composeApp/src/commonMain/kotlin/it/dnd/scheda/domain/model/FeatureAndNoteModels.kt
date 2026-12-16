@@ -18,6 +18,7 @@ data class FeatureItem(
     val recharge: String = "Long Rest",
     val usesByLevel: Map<Int, Int> = emptyMap(),
     val rechargeByLevel: Map<Int, String> = emptyMap(),
+    val valueByLevel: Map<Int, String> = emptyMap(),
     val classId: String = "",
     val sourceTag: String = "",
     val customText: Boolean = false

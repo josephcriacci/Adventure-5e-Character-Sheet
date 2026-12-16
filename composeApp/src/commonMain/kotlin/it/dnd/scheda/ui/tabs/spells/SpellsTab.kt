@@ -158,7 +158,8 @@ fun SpellsTabContent(
 
     val slotsBlock: @Composable () -> Unit = {
         SpellSlotsCard(
-            slots = sheet.slots,
+            sheet = sheet,
+            characterCatalog = characterCatalog,
             onSaveAllSlots = { nextSlots ->
                 currentOnUpdateSheet(currentSheet.copy(slots = nextSlots))
             },
@@ -167,6 +168,15 @@ fun SpellsTabContent(
                     put(level.toString(), updatedSlot)
                 }
                 currentOnUpdateSheet(currentSheet.copy(slots = next))
+            },
+            onUpdatePactUsed = { nextUsed ->
+                currentOnUpdateSheet(currentSheet.copy(pactSlotUsed = maxOf(0, nextUsed)))
+            },
+            onToggleArcanum = { lvl, used ->
+                val nextArc = currentSheet.mysticArcanumUsed.toMutableMap().apply {
+                    if (used) put(lvl, true) else remove(lvl)
+                }
+                currentOnUpdateSheet(currentSheet.copy(mysticArcanumUsed = nextArc))
             }
         )
     }
@@ -265,11 +275,17 @@ fun SpellsTabContent(
         val matchedSub = remember(characterCatalog, matchedClass, activeCaster.subclassName) {
             characterCatalog.findSubclass(matchedClass, activeCaster.subclassName)
         }
+        val matchedVariant = remember(characterCatalog, matchedSub, activeCaster.subclassVariant) {
+            characterCatalog.findSubclassVariant(matchedSub, activeCaster.subclassVariant)
+        }
+        val combinedExpandedSpells = remember(matchedSub, matchedVariant) {
+            (matchedSub?.expandedSpellList.orEmpty() + matchedVariant?.expandedSpellList.orEmpty()).distinct()
+        }
         SpellCompendiumDialog(
             compendiums = spellCompendiums,
             activeCasterClassName = activeCaster.className,
             activeCasterSubclassName = matchedSub?.name ?: activeCaster.subclassName,
-            expandedSpellList = matchedSub?.expandedSpellList.orEmpty(),
+            expandedSpellList = combinedExpandedSpells,
             expandedSpellClasses = matchedSub?.expandedSpellClasses.orEmpty(),
             existingSpellNamesLower = existingSpellNamesLower,
             distanceUnit = distanceUnit,

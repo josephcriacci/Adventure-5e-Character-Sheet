@@ -88,7 +88,8 @@ data class CompendiumFeatureTemplate(
     val useScaling: String = "none",
     val recharge: String = "Never",
     val usesByLevel: Map<Int, Int> = emptyMap(),
-    val rechargeByLevel: Map<Int, String> = emptyMap()
+    val rechargeByLevel: Map<Int, String> = emptyMap(),
+    val valueByLevel: Map<Int, String> = emptyMap()
 ) {
     fun toFeatureItem(
         category: String,
@@ -106,6 +107,7 @@ data class CompendiumFeatureTemplate(
         recharge = if (isPassive || unlimitedUses) "Never" else recharge.ifBlank { "Long Rest" },
         usesByLevel = usesByLevel,
         rechargeByLevel = rechargeByLevel,
+        valueByLevel = valueByLevel,
         classId = if (category == "Class Feature") classId else "",
         sourceTag = sourceTag
     )
@@ -119,6 +121,7 @@ data class CompendiumSpeedModifier(
     val walkBonusByLevel: Map<Int, Int> = emptyMap(),
     val applyWalkBonusToAll: Boolean = false,
     val swimSpeedCells: Int = 0,          // >0 fixed cells, -1 = equal to walking speed
+    val climbSpeedCells: Int = 0,         // >0 fixed cells, -1 = equal to walking speed
     val flySpeedCells: Int = 0,           // >0 fixed cells, -1 = equal to walking speed
     val armorRestriction: String = "none" // "none", "unarmored", "no_heavy", "no_medium_heavy"
 ) {
@@ -134,15 +137,36 @@ data class CompendiumSpeedModifier(
 }
 
 @Serializable
+data class CompendiumInitiativeBonus(
+    val minLevel: Int = 1,
+    val label: String = "",
+    val abilityKey: String = "",
+    val proficiencyMode: String = "none", // "none", "full", "half_down", "half_up"
+    val flatBonus: Int = 0
+)
+
+@Serializable
+data class CompendiumSaveModifier(
+    val minLevel: Int = 1,
+    val label: String = "",
+    val grantAllProficiencies: Boolean = false,
+    val bonusAbilityKey: String = "",
+    val minBonus: Int = 1
+)
+
+@Serializable
 data class CompendiumRace(
     val id: String = "",
     val name: String = "",
     val size: String = "Medium",
     val speedCells: Int = 6,
     val swimSpeedCells: Int = 0,          // >0 fixed cells, -1 = equal to walking speed
+    val climbSpeedCells: Int = 0,         // >0 fixed cells, -1 = equal to walking speed
     val flySpeedCells: Int = 0,           // >0 fixed cells, -1 = equal to walking speed
+    val climbArmorRestriction: String = "none",
     val flyArmorRestriction: String = "none",
-    val traits: List<CompendiumFeatureTemplate> = emptyList()
+    val traits: List<CompendiumFeatureTemplate> = emptyList(),
+    val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList()
 )
 
 @Serializable
@@ -219,6 +243,17 @@ data class CompendiumSubclassSpellGrant(
 )
 
 @Serializable
+data class CompendiumSubclassVariant(
+    val id: String = "",
+    val name: String = "",
+    val description: String = "",
+    val features: List<CompendiumFeatureTemplate> = emptyList(),
+    val alwaysPreparedSpells: List<CompendiumSubclassSpellGrant> = emptyList(),
+    val expandedSpellList: List<String> = emptyList(),
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
+)
+
+@Serializable
 data class CompendiumSubclass(
     val id: String = "",
     val name: String = "",
@@ -227,7 +262,12 @@ data class CompendiumSubclass(
     val alwaysPreparedSpells: List<CompendiumSubclassSpellGrant> = emptyList(),
     val expandedSpellList: List<String> = emptyList(),
     val expandedSpellClasses: List<String> = emptyList(),
-    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
+    val variantLabel: String = "",
+    val variantLevel: Int = 1,
+    val variants: List<CompendiumSubclassVariant> = emptyList(),
+    val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
+    val saveModifiers: List<CompendiumSaveModifier> = emptyList()
 )
 
 @Serializable
@@ -244,7 +284,9 @@ data class CompendiumClass(
     val features: List<CompendiumFeatureTemplate> = emptyList(),
     val subclasses: List<CompendiumSubclass> = emptyList(),
     val featurePools: List<CompendiumFeaturePool> = emptyList(),
-    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
+    val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
+    val saveModifiers: List<CompendiumSaveModifier> = emptyList()
 )
 
 @Serializable

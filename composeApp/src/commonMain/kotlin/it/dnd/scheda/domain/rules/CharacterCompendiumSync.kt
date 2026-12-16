@@ -8,11 +8,14 @@ import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumFeatureOption
 import it.dnd.scheda.domain.model.CompendiumFeaturePool
 import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
+import it.dnd.scheda.domain.model.CompendiumInitiativeBonus
 import it.dnd.scheda.domain.model.CompendiumRace
+import it.dnd.scheda.domain.model.CompendiumSaveModifier
 import it.dnd.scheda.domain.model.CompendiumSpeedModifier
 import it.dnd.scheda.domain.model.CompendiumSpell
 import it.dnd.scheda.domain.model.CompendiumSubclass
 import it.dnd.scheda.domain.model.CompendiumSubclassSpellGrant
+import it.dnd.scheda.domain.model.CompendiumSubclassVariant
 import it.dnd.scheda.domain.model.EquipmentCompendium
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
@@ -26,6 +29,7 @@ data class SpeedBreakdownEntry(
     val walkDeltaCells: Int = 0,
     val baseWalkCells: Int = 0,
     val swimCells: Int = 0,
+    val climbCells: Int = 0,
     val flyCells: Int = 0,
     val blockedByRestriction: String = "" // "" if active, else "unarmored" / "no_heavy" / "no_medium_heavy"
 )
@@ -33,13 +37,29 @@ data class SpeedBreakdownEntry(
 data class EffectiveSpeeds(
     val walkCells: Int,
     val swimCells: Int,
+    val climbCells: Int,
     val flyCells: Int,
     val autoWalkCells: Int,
     val autoSwimCells: Int,
+    val autoClimbCells: Int,
     val autoFlyCells: Int,
     val hasCompendiumRace: Boolean,
     val isAutoCalculated: Boolean,
+    val exhaustionHalved: Boolean = false,
+    val exhaustionZeroed: Boolean = false,
     val breakdown: List<SpeedBreakdownEntry> = emptyList()
+)
+
+data class EffectiveInitiative(
+    val total: Int,
+    val autoBonus: Int,
+    val breakdown: List<Pair<String, Int>> = emptyList()
+)
+
+data class EffectiveSaveModifiers(
+    val grantAllProficiencies: Boolean = false,
+    val allSavesBonus: Int = 0,
+    val sources: List<String> = emptyList()
 )
 
 data class MergedCharacterCatalog(
@@ -70,6 +90,15 @@ data class MergedCharacterCatalog(
         val clean = subclassName.trim()
         if (clean.isEmpty()) return null
         return compClass.subclasses.firstOrNull {
+            it.name.equals(clean, ignoreCase = true) || it.id.equals(clean, ignoreCase = true)
+        }
+    }
+
+    fun findSubclassVariant(compSub: CompendiumSubclass?, variantName: String): CompendiumSubclassVariant? {
+        if (compSub == null) return null
+        val clean = variantName.trim()
+        if (clean.isEmpty()) return null
+        return compSub.variants.firstOrNull {
             it.name.equals(clean, ignoreCase = true) || it.id.equals(clean, ignoreCase = true)
         }
     }
@@ -191,6 +220,19 @@ object CharacterCompendiumSync {
                                     s.speedModifiers
                                 } else {
                                     prevSub.speedModifiers
+                                },
+                                variantLabel = s.variantLabel.ifBlank { prevSub.variantLabel },
+                                variantLevel = if (s.variants.isNotEmpty()) s.variantLevel else prevSub.variantLevel,
+                                variants = mergeSubclassVariants(prevSub.variants, s.variants),
+                                initiativeBonuses = if (s.initiativeBonuses.isNotEmpty()) {
+                                    s.initiativeBonuses
+                                } else {
+                                    prevSub.initiativeBonuses
+                                },
+                                saveModifiers = if (s.saveModifiers.isNotEmpty()) {
+                                    s.saveModifiers
+                                } else {
+                                    prevSub.saveModifiers
                                 }
                             )
                         }
@@ -219,6 +261,16 @@ object CharacterCompendiumSync {
                             cls.speedModifiers
                         } else {
                             existing.speedModifiers
+                        },
+                        initiativeBonuses = if (cls.initiativeBonuses.isNotEmpty()) {
+                            cls.initiativeBonuses
+                        } else {
+                            existing.initiativeBonuses
+                        },
+                        saveModifiers = if (cls.saveModifiers.isNotEmpty()) {
+                            cls.saveModifiers
+                        } else {
+                            existing.saveModifiers
                         }
                     )
                 }
@@ -324,6 +376,21 @@ object CharacterCompendiumSync {
                                 )
                             }
                     }
+                    val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
+                    if (compVariant != null && level >= compSub.variantLevel) {
+                        compVariant.features
+                            .filter { it.minLevel <= level }
+                            .forEach { feat ->
+                                val tag = "subvar:${entry.id}:${compSub.id}:${compVariant.id}:${featureKey(feat)}"
+                                desired.add(
+                                    feat.toFeatureItem(
+                                        category = "Class Feature",
+                                        classId = entry.id,
+                                        sourceTag = tag
+                                    )
+                                )
+                            }
+                    }
                 }
             }
         }
@@ -365,12 +432,33 @@ object CharacterCompendiumSync {
                 val needsThresholdBackfill = target.usesByLevel.isNotEmpty() && feat.usesByLevel.isEmpty()
                 val needsRechargeBackfill = target.rechargeByLevel.isNotEmpty() && feat.rechargeByLevel.isEmpty()
                 val needsMultiplierBackfill = target.useScaling == "level_x5" && feat.useScaling == "none"
-                if (needsThresholdBackfill || needsRechargeBackfill || needsMultiplierBackfill) {
+                val needsProfBackfill = target.useScaling in setOf("proficiency", "proficiency_x2") &&
+                    feat.useScaling != target.useScaling
+                val needsValueBackfill = target.valueByLevel.isNotEmpty() && feat.valueByLevel != target.valueByLevel
+                if (
+                    needsThresholdBackfill ||
+                    needsRechargeBackfill ||
+                    needsMultiplierBackfill ||
+                    needsProfBackfill ||
+                    needsValueBackfill
+                ) {
                     feat.copy(
-                        useScaling = if (needsThresholdBackfill || needsMultiplierBackfill) target.useScaling else feat.useScaling,
-                        baseUses = if (needsMultiplierBackfill) target.baseUses else feat.baseUses,
-                        usesByLevel = if (needsThresholdBackfill) target.usesByLevel else feat.usesByLevel,
-                        rechargeByLevel = if (needsRechargeBackfill) target.rechargeByLevel else feat.rechargeByLevel
+                        isPassive = if (needsProfBackfill) target.isPassive else feat.isPassive,
+                        unlimitedUses = if (needsProfBackfill) target.unlimitedUses else feat.unlimitedUses,
+                        useScaling = if (needsThresholdBackfill || needsMultiplierBackfill || needsProfBackfill) {
+                            target.useScaling
+                        } else {
+                            feat.useScaling
+                        },
+                        baseUses = if (needsMultiplierBackfill || needsProfBackfill) target.baseUses else feat.baseUses,
+                        usesByLevel = when {
+                            needsProfBackfill -> target.usesByLevel
+                            needsThresholdBackfill -> target.usesByLevel
+                            else -> feat.usesByLevel
+                        },
+                        recharge = if (needsProfBackfill) target.recharge else feat.recharge,
+                        rechargeByLevel = if (needsRechargeBackfill) target.rechargeByLevel else feat.rechargeByLevel,
+                        valueByLevel = if (needsValueBackfill) target.valueByLevel else feat.valueByLevel
                     )
                 } else {
                     feat
@@ -435,6 +523,12 @@ object CharacterCompendiumSync {
             cls.subclasses.forEach { sub ->
                 val sid = sub.id.lowercase(Locale.ROOT)
                 sub.features.forEach { f -> targetFeatures[Triple("sub", sid, featureKey(f))] = f }
+                sub.variants.forEach { v ->
+                    val vid = v.id.lowercase(Locale.ROOT)
+                    v.features.forEach { f ->
+                        targetFeatures[Triple("subvar", "$sid:$vid", featureKey(f))] = f
+                    }
+                }
                 sub.featurePools.forEach { pool ->
                     val pid = pool.id.lowercase(Locale.ROOT)
                     pool.options.forEach { opt ->
@@ -490,6 +584,16 @@ object CharacterCompendiumSync {
                         legacyTagKeyToCanonical[Triple("sub", sid, canonical)] = canonical
                         legacyTagKeyToCanonical[Triple("sub", sid, slug(f.name))] = canonical
                     }
+                    sub.variants.forEach { v ->
+                        val vid = v.id.lowercase(Locale.ROOT)
+                        legacyTagKeyToCanonical[Triple("subvar_name", "$cid:$sid", v.name.trim().lowercase(Locale.ROOT))] = vid
+                        legacyTagKeyToCanonical[Triple("subvar_name", "$cid:$sid", vid)] = vid
+                        v.features.forEach { f ->
+                            val canonical = featureKey(f)
+                            legacyTagKeyToCanonical[Triple("subvar", "$sid:$vid", canonical)] = canonical
+                            legacyTagKeyToCanonical[Triple("subvar", "$sid:$vid", slug(f.name))] = canonical
+                        }
+                    }
                 }
             }
         }
@@ -506,15 +610,22 @@ object CharacterCompendiumSync {
             val clsId = classNameToId[entry.className.trim().lowercase(Locale.ROOT)]
             val targetCls = clsId?.let { targetClassesById[it] }
             val nextClassName = targetCls?.name ?: entry.className
-            val nextSubName = if (clsId != null && targetCls != null && entry.subclassName.isNotBlank()) {
-                val subId = subclassNameToId[clsId to entry.subclassName.trim().lowercase(Locale.ROOT)]
-                subId?.let { id -> targetCls.subclasses.firstOrNull { it.id.equals(id, ignoreCase = true) }?.name }
-                    ?: entry.subclassName
+            val subId = if (clsId != null && targetCls != null && entry.subclassName.isNotBlank()) {
+                subclassNameToId[clsId to entry.subclassName.trim().lowercase(Locale.ROOT)]
             } else {
-                entry.subclassName
+                null
             }
-            if (nextClassName != entry.className || nextSubName != entry.subclassName) {
-                entry.copy(className = nextClassName, subclassName = nextSubName)
+            val targetSub = subId?.let { id -> targetCls?.subclasses?.firstOrNull { it.id.equals(id, ignoreCase = true) } }
+            val nextSubName = targetSub?.name ?: entry.subclassName
+            val nextVariantName = if (clsId != null && subId != null && targetSub != null && entry.subclassVariant.isNotBlank()) {
+                val vid = legacyTagKeyToCanonical[Triple("subvar_name", "$clsId:$subId", entry.subclassVariant.trim().lowercase(Locale.ROOT))]
+                vid?.let { id -> targetSub.variants.firstOrNull { it.id.equals(id, ignoreCase = true) }?.name }
+                    ?: entry.subclassVariant
+            } else {
+                entry.subclassVariant
+            }
+            if (nextClassName != entry.className || nextSubName != entry.subclassName || nextVariantName != entry.subclassVariant) {
+                entry.copy(className = nextClassName, subclassName = nextSubName, subclassVariant = nextVariantName)
             } else {
                 entry
             }
@@ -535,8 +646,22 @@ object CharacterCompendiumSync {
                     val newTag = "$kind:$ownerId:$canonicalKey"
                     val newName = target.name.trim()
                     val newDesc = target.description.trim()
-                    if (feat.name != newName || feat.description != newDesc || feat.sourceTag != newTag) {
-                        feat.copy(name = newName, description = newDesc, sourceTag = newTag)
+                    val needsProfBackfill = target.useScaling in setOf("proficiency", "proficiency_x2") &&
+                        feat.useScaling != target.useScaling
+                    val needsValueBackfill = target.valueByLevel.isNotEmpty() && feat.valueByLevel != target.valueByLevel
+                    if (feat.name != newName || feat.description != newDesc || feat.sourceTag != newTag || needsProfBackfill || needsValueBackfill) {
+                        feat.copy(
+                            name = newName,
+                            description = newDesc,
+                            sourceTag = newTag,
+                            isPassive = if (needsProfBackfill) target.isPassive else feat.isPassive,
+                            unlimitedUses = if (needsProfBackfill) target.unlimitedUses else feat.unlimitedUses,
+                            useScaling = if (needsProfBackfill) target.useScaling else feat.useScaling,
+                            baseUses = if (needsProfBackfill) target.baseUses else feat.baseUses,
+                            usesByLevel = if (needsProfBackfill) target.usesByLevel else feat.usesByLevel,
+                            recharge = if (needsProfBackfill) target.recharge else feat.recharge,
+                            valueByLevel = if (needsValueBackfill) target.valueByLevel else feat.valueByLevel
+                        )
                     } else {
                         feat
                     }
@@ -555,22 +680,54 @@ object CharacterCompendiumSync {
                     val needsThresholdBackfill = target.usesByLevel.isNotEmpty() && feat.usesByLevel.isEmpty()
                     val needsRechargeBackfill = target.rechargeByLevel.isNotEmpty() && feat.rechargeByLevel.isEmpty()
                     val needsMultiplierBackfill = target.useScaling == "level_x5" && feat.useScaling == "none"
+                    val needsProfBackfill = target.useScaling in setOf("proficiency", "proficiency_x2") &&
+                        feat.useScaling != target.useScaling
+                    val needsValueBackfill = target.valueByLevel.isNotEmpty() && feat.valueByLevel != target.valueByLevel
                     if (
                         feat.name != newName ||
                         feat.description != newDesc ||
                         feat.sourceTag != newTag ||
                         needsThresholdBackfill ||
                         needsRechargeBackfill ||
-                        needsMultiplierBackfill
+                        needsMultiplierBackfill ||
+                        needsProfBackfill ||
+                        needsValueBackfill
                     ) {
                         feat.copy(
                             name = newName,
                             description = newDesc,
                             sourceTag = newTag,
-                            useScaling = if (needsThresholdBackfill || needsMultiplierBackfill) target.useScaling else feat.useScaling,
-                            baseUses = if (needsMultiplierBackfill) target.baseUses else feat.baseUses,
-                            usesByLevel = if (needsThresholdBackfill) target.usesByLevel else feat.usesByLevel,
-                            rechargeByLevel = if (needsRechargeBackfill) target.rechargeByLevel else feat.rechargeByLevel
+                            isPassive = if (needsProfBackfill) target.isPassive else feat.isPassive,
+                            unlimitedUses = if (needsProfBackfill) target.unlimitedUses else feat.unlimitedUses,
+                            useScaling = if (needsThresholdBackfill || needsMultiplierBackfill || needsProfBackfill) target.useScaling else feat.useScaling,
+                            baseUses = if (needsMultiplierBackfill || needsProfBackfill) target.baseUses else feat.baseUses,
+                            usesByLevel = if (needsThresholdBackfill || needsProfBackfill) target.usesByLevel else feat.usesByLevel,
+                            recharge = if (needsProfBackfill) target.recharge else feat.recharge,
+                            rechargeByLevel = if (needsRechargeBackfill) target.rechargeByLevel else feat.rechargeByLevel,
+                            valueByLevel = if (needsValueBackfill) target.valueByLevel else feat.valueByLevel
+                        )
+                    } else {
+                        feat
+                    }
+                }
+                "subvar" -> {
+                    if (parts.size < 5) return@map feat
+                    val entryId = parts[1]
+                    val subId = parts[2].lowercase(Locale.ROOT)
+                    val varId = parts[3].lowercase(Locale.ROOT)
+                    val rawKey = parts.drop(4).joinToString(":").lowercase(Locale.ROOT)
+                    val canonicalKey = legacyTagKeyToCanonical[Triple("subvar", "$subId:$varId", rawKey)] ?: rawKey
+                    val target = targetFeatures[Triple("subvar", "$subId:$varId", canonicalKey)] ?: return@map feat
+                    val newTag = "subvar:$entryId:$subId:$varId:$canonicalKey"
+                    val newName = target.name.trim()
+                    val newDesc = target.description.trim()
+                    val needsValueBackfill = target.valueByLevel.isNotEmpty() && feat.valueByLevel != target.valueByLevel
+                    if (feat.name != newName || feat.description != newDesc || feat.sourceTag != newTag || needsValueBackfill) {
+                        feat.copy(
+                            name = newName,
+                            description = newDesc,
+                            sourceTag = newTag,
+                            valueByLevel = if (needsValueBackfill) target.valueByLevel else feat.valueByLevel
                         )
                     } else {
                         feat
@@ -770,38 +927,46 @@ object CharacterCompendiumSync {
             val level = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className) ?: return@forEach
             val compSub = catalog.findSubclass(compClass, entry.subclassName) ?: return@forEach
-            if (compSub.alwaysPreparedSpells.isEmpty()) return@forEach
+            val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
+
+            fun addGrant(tagOwner: String, grant: CompendiumSubclassSpellGrant) {
+                val spellKey = grant.spellId.trim().lowercase(Locale.ROOT).ifBlank { slug(grant.spellName) }
+                if (spellKey.isEmpty()) return
+                val tag = "subsp:${entry.id}:$tagOwner:$spellKey"
+                val matched = canonicalSpellKeys(grant.spellId, grant.spellName)
+                    .firstNotNullOfOrNull { spellLookup[it] }
+                val candidate = if (matched != null) {
+                    matched.toSpellItem(casterClassId = entry.id).copy(
+                        alwaysPrepared = true,
+                        prepared = false,
+                        cantripKnown = false,
+                        sourceTag = tag
+                    )
+                } else {
+                    SpellItem(
+                        id = UUID.randomUUID().toString(),
+                        name = grant.spellName.trim().ifBlank { grant.spellId },
+                        level = if (grant.spellLevel in 0..9) grant.spellLevel else 1,
+                        school = DnDConstants.SPELL_SCHOOLS.first(),
+                        alwaysPrepared = true,
+                        prepared = false,
+                        cantripKnown = false,
+                        casterClassId = entry.id,
+                        sourceTag = tag
+                    )
+                }
+                desired.add(candidate to grant)
+            }
 
             compSub.alwaysPreparedSpells
                 .filter { it.minLevel <= level }
-                .forEach { grant ->
-                    val spellKey = grant.spellId.trim().lowercase(Locale.ROOT).ifBlank { slug(grant.spellName) }
-                    if (spellKey.isEmpty()) return@forEach
-                    val tag = "subsp:${entry.id}:${compSub.id.lowercase(Locale.ROOT)}:$spellKey"
-                    val matched = canonicalSpellKeys(grant.spellId, grant.spellName)
-                        .firstNotNullOfOrNull { spellLookup[it] }
-                    val candidate = if (matched != null) {
-                        matched.toSpellItem(casterClassId = entry.id).copy(
-                            alwaysPrepared = true,
-                            prepared = false,
-                            cantripKnown = false,
-                            sourceTag = tag
-                        )
-                    } else {
-                        SpellItem(
-                            id = UUID.randomUUID().toString(),
-                            name = grant.spellName.trim().ifBlank { grant.spellId },
-                            level = if (grant.spellLevel in 0..9) grant.spellLevel else 1,
-                            school = DnDConstants.SPELL_SCHOOLS.first(),
-                            alwaysPrepared = true,
-                            prepared = false,
-                            cantripKnown = false,
-                            casterClassId = entry.id,
-                            sourceTag = tag
-                        )
-                    }
-                    desired.add(candidate to grant)
-                }
+                .forEach { grant -> addGrant(compSub.id.lowercase(Locale.ROOT), grant) }
+
+            if (compVariant != null && level >= compSub.variantLevel) {
+                compVariant.alwaysPreparedSpells
+                    .filter { it.minLevel <= level }
+                    .forEach { grant -> addGrant("${compSub.id.lowercase(Locale.ROOT)}_${compVariant.id.lowercase(Locale.ROOT)}", grant) }
+            }
         }
 
         val desiredTags = desired.map { it.first.sourceTag }.toSet()
@@ -934,18 +1099,33 @@ object CharacterCompendiumSync {
      */
     fun computeEffectiveSpeeds(
         sheet: CharacterSheet,
-        catalog: MergedCharacterCatalog
+        catalog: MergedCharacterCatalog,
+        applyExhaustion: Boolean = true
     ): EffectiveSpeeds {
+        fun applyExh(walk: Int, swim: Int, climb: Int, fly: Int): List<Int> {
+            if (!applyExhaustion) return listOf(walk, swim, climb, fly)
+            return when {
+                sheet.exhaustionLevel >= 5 -> listOf(0, 0, 0, 0)
+                sheet.exhaustionLevel >= 2 -> listOf(walk / 2, swim / 2, climb / 2, fly / 2)
+                else -> listOf(walk, swim, climb, fly)
+            }
+        }
+
         if (catalog.races.isEmpty() && catalog.classes.isEmpty()) {
+            val (ew, es, ec, ef) = applyExh(sheet.speed, sheet.swimSpeed, sheet.climbSpeed, sheet.flySpeed)
             return EffectiveSpeeds(
-                walkCells = sheet.speed,
-                swimCells = sheet.swimSpeed,
-                flyCells = sheet.flySpeed,
+                walkCells = ew,
+                swimCells = es,
+                climbCells = ec,
+                flyCells = ef,
                 autoWalkCells = sheet.speed,
                 autoSwimCells = sheet.swimSpeed,
+                autoClimbCells = sheet.climbSpeed,
                 autoFlyCells = sheet.flySpeed,
                 hasCompendiumRace = false,
-                isAutoCalculated = false
+                isAutoCalculated = false,
+                exhaustionHalved = applyExhaustion && sheet.exhaustionLevel in 2..4,
+                exhaustionZeroed = applyExhaustion && sheet.exhaustionLevel >= 5
             )
         }
 
@@ -975,6 +1155,13 @@ object CharacterCompendiumSync {
         val baseWalk = matchedRace?.speedCells ?: sheet.speed
         val baseSwimFixed = if (matchedRace != null) matchedRace.swimSpeedCells.coerceAtLeast(0) else sheet.swimSpeed
         val baseSwimEqWalk = matchedRace != null && matchedRace.swimSpeedCells < 0
+        val raceClimbAllowed = matchedRace != null && satisfies(matchedRace.climbArmorRestriction)
+        val baseClimbFixed = if (matchedRace != null) {
+            if (raceClimbAllowed) matchedRace.climbSpeedCells.coerceAtLeast(0) else 0
+        } else {
+            sheet.climbSpeed
+        }
+        val baseClimbEqWalk = matchedRace != null && raceClimbAllowed && matchedRace.climbSpeedCells < 0
         val raceFlyAllowed = matchedRace != null && satisfies(matchedRace.flyArmorRestriction)
         val baseFlyFixed = if (matchedRace != null) {
             if (raceFlyAllowed) matchedRace.flySpeedCells.coerceAtLeast(0) else 0
@@ -984,15 +1171,26 @@ object CharacterCompendiumSync {
         val baseFlyEqWalk = matchedRace != null && raceFlyAllowed && matchedRace.flySpeedCells < 0
 
         if (matchedRace != null) {
+            val activeClimb = if (raceClimbAllowed) matchedRace.climbSpeedCells else 0
             val activeFly = if (raceFlyAllowed) matchedRace.flySpeedCells else 0
             breakdown.add(
                 SpeedBreakdownEntry(
                     source = matchedRace.name,
                     baseWalkCells = matchedRace.speedCells,
                     swimCells = matchedRace.swimSpeedCells,
+                    climbCells = activeClimb,
                     flyCells = activeFly
                 )
             )
+            if (matchedRace.climbSpeedCells != 0 && !raceClimbAllowed) {
+                breakdown.add(
+                    SpeedBreakdownEntry(
+                        source = matchedRace.name,
+                        climbCells = matchedRace.climbSpeedCells,
+                        blockedByRestriction = matchedRace.climbArmorRestriction
+                    )
+                )
+            }
             if (matchedRace.flySpeedCells != 0 && !raceFlyAllowed) {
                 breakdown.add(
                     SpeedBreakdownEntry(
@@ -1012,6 +1210,8 @@ object CharacterCompendiumSync {
         var totalAllModesBonus = 0
         var grantedSwimFixed = 0
         var grantedSwimEqWalk = false
+        var grantedClimbFixed = 0
+        var grantedClimbEqWalk = false
         var grantedFlyFixed = 0
         var grantedFlyEqWalk = false
         var anyModifierApplied = false
@@ -1020,6 +1220,7 @@ object CharacterCompendiumSync {
             val lvl = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className)
             val compSub = catalog.findSubclass(compClass, entry.subclassName)
+            val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
 
             val modifiers = buildList {
                 compClass?.speedModifiers?.forEach { mod ->
@@ -1027,6 +1228,11 @@ object CharacterCompendiumSync {
                 }
                 compSub?.speedModifiers?.forEach { mod ->
                     add((mod.label.ifBlank { compSub.name }) to mod)
+                }
+                if (compSub != null && compVariant != null && lvl >= compSub.variantLevel) {
+                    compVariant.speedModifiers.forEach { mod ->
+                        add((mod.label.ifBlank { compVariant.name }) to mod)
+                    }
                 }
                 val pools = compClass?.featurePools.orEmpty() + compSub?.featurePools.orEmpty()
                 pools.forEach { pool ->
@@ -1044,7 +1250,9 @@ object CharacterCompendiumSync {
             modifiers.forEach { (sourceLabel, mod) ->
                 if (mod.minLevel > lvl) return@forEach
                 val walkDelta = mod.walkBonusForLevel(lvl)
-                if (walkDelta == 0 && mod.swimSpeedCells == 0 && mod.flySpeedCells == 0) return@forEach
+                if (walkDelta == 0 && mod.swimSpeedCells == 0 && mod.climbSpeedCells == 0 && mod.flySpeedCells == 0) {
+                    return@forEach
+                }
 
                 if (!satisfies(mod.armorRestriction)) {
                     breakdown.add(
@@ -1052,6 +1260,7 @@ object CharacterCompendiumSync {
                             source = sourceLabel,
                             walkDeltaCells = walkDelta,
                             swimCells = mod.swimSpeedCells,
+                            climbCells = mod.climbSpeedCells,
                             flyCells = mod.flySpeedCells,
                             blockedByRestriction = mod.armorRestriction
                         )
@@ -1069,6 +1278,11 @@ object CharacterCompendiumSync {
                 } else if (mod.swimSpeedCells < 0) {
                     grantedSwimEqWalk = true
                 }
+                if (mod.climbSpeedCells > 0) {
+                    grantedClimbFixed = maxOf(grantedClimbFixed, mod.climbSpeedCells)
+                } else if (mod.climbSpeedCells < 0) {
+                    grantedClimbEqWalk = true
+                }
                 if (mod.flySpeedCells > 0) {
                     grantedFlyFixed = maxOf(grantedFlyFixed, mod.flySpeedCells)
                 } else if (mod.flySpeedCells < 0) {
@@ -1079,6 +1293,7 @@ object CharacterCompendiumSync {
                         source = sourceLabel,
                         walkDeltaCells = walkDelta,
                         swimCells = mod.swimSpeedCells,
+                        climbCells = mod.climbSpeedCells,
                         flyCells = mod.flySpeedCells
                     )
                 )
@@ -1091,6 +1306,11 @@ object CharacterCompendiumSync {
             if (rawSwimFixed > 0) rawSwimFixed + totalAllModesBonus else 0,
             if (baseSwimEqWalk || grantedSwimEqWalk) autoWalk else 0
         )
+        val rawClimbFixed = maxOf(baseClimbFixed, grantedClimbFixed)
+        val autoClimb = maxOf(
+            if (rawClimbFixed > 0) rawClimbFixed + totalAllModesBonus else 0,
+            if (baseClimbEqWalk || grantedClimbEqWalk) autoWalk else 0
+        )
         val rawFlyFixed = maxOf(baseFlyFixed, grantedFlyFixed)
         val autoFly = maxOf(
             if (rawFlyFixed > 0) rawFlyFixed + totalAllModesBonus else 0,
@@ -1098,48 +1318,187 @@ object CharacterCompendiumSync {
         )
 
         val hasAutoEffect = matchedRace != null || anyModifierApplied
-        val finalWalk = if (hasAutoEffect) (autoWalk + sheet.speedBonus).coerceIn(0, 200) else sheet.speed
-        val finalSwim = if (hasAutoEffect) (autoSwim + sheet.swimSpeedBonus).coerceIn(0, 200) else sheet.swimSpeed
-        val finalFly = if (hasAutoEffect) (autoFly + sheet.flySpeedBonus).coerceIn(0, 200) else sheet.flySpeed
+        val preExhWalk = if (hasAutoEffect) (autoWalk + sheet.speedBonus).coerceIn(0, 200) else sheet.speed
+        val preExhSwim = if (hasAutoEffect) (autoSwim + sheet.swimSpeedBonus).coerceIn(0, 200) else sheet.swimSpeed
+        val preExhClimb = if (hasAutoEffect) (autoClimb + sheet.climbSpeedBonus).coerceIn(0, 200) else sheet.climbSpeed
+        val preExhFly = if (hasAutoEffect) (autoFly + sheet.flySpeedBonus).coerceIn(0, 200) else sheet.flySpeed
+        val (finalWalk, finalSwim, finalClimb, finalFly) = applyExh(preExhWalk, preExhSwim, preExhClimb, preExhFly)
 
         return EffectiveSpeeds(
             walkCells = finalWalk,
             swimCells = finalSwim,
+            climbCells = finalClimb,
             flyCells = finalFly,
             autoWalkCells = autoWalk,
             autoSwimCells = autoSwim,
+            autoClimbCells = autoClimb,
             autoFlyCells = autoFly,
             hasCompendiumRace = matchedRace != null,
             isAutoCalculated = matchedRace != null || breakdown.isNotEmpty(),
+            exhaustionHalved = applyExhaustion && sheet.exhaustionLevel in 2..4,
+            exhaustionZeroed = applyExhaustion && sheet.exhaustionLevel >= 5,
             breakdown = breakdown
         )
     }
 
     /**
-     * Persists computed speeds onto [sheet] when the character uses a compendium race,
-     * keeping stored values in sync (e.g., for PDF export and character list preview).
-     * Never overwrites speeds when the character uses a custom race, avoiding double-counting
-     * class modifiers over manually entered base speeds.
+     * Persists computed speeds (before transient Exhaustion penalties) onto [sheet] when using a
+     * compendium race, avoiding double-counting class modifiers on custom races.
      */
     fun syncComputedSpeeds(
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog
     ): CharacterSheet {
         if (catalog.findRaceByName(sheet.race) == null) return sheet
-        val eff = computeEffectiveSpeeds(sheet, catalog)
+        val eff = computeEffectiveSpeeds(sheet, catalog, applyExhaustion = false)
         return if (
             sheet.speed != eff.walkCells ||
             sheet.swimSpeed != eff.swimCells ||
+            sheet.climbSpeed != eff.climbCells ||
             sheet.flySpeed != eff.flyCells
         ) {
             sheet.copy(
                 speed = eff.walkCells,
                 swimSpeed = eff.swimCells,
+                climbSpeed = eff.climbCells,
                 flySpeed = eff.flyCells
             )
         } else {
             sheet
         }
+    }
+
+    fun computeEffectiveInitiative(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): EffectiveInitiative {
+        val baseTotal = CharacterRules.initiativeTotal(sheet)
+        if (catalog.races.isEmpty() && catalog.classes.isEmpty()) {
+            return EffectiveInitiative(total = baseTotal, autoBonus = 0)
+        }
+
+        val breakdown = mutableListOf<Pair<String, Int>>()
+        var bestProfEntry: Pair<String, Int>? = null
+
+        fun considerBonus(sourceFallback: String, b: CompendiumInitiativeBonus) {
+            val label = b.label.ifBlank { sourceFallback }
+            val profContrib = when (b.proficiencyMode) {
+                "full" -> sheet.proficiency
+                "half_up" -> (sheet.proficiency + 1) / 2
+                "half_down" -> sheet.proficiency / 2
+                else -> 0
+            }
+            if (profContrib > 0) {
+                if (bestProfEntry == null || profContrib > bestProfEntry!!.second) {
+                    bestProfEntry = label to profContrib
+                }
+            }
+            val abilContrib = if (b.abilityKey in DnDConstants.ABILITY_KEYS) {
+                CharacterRules.abilityModifier(sheet, b.abilityKey)
+            } else {
+                0
+            }
+            val nonProfContrib = abilContrib + b.flatBonus
+            if (nonProfContrib != 0) {
+                breakdown.add(label to nonProfContrib)
+            }
+        }
+
+        catalog.findRaceByName(sheet.race)?.let { race ->
+            race.initiativeBonuses.forEach { b -> considerBonus(race.name, b) }
+        }
+
+        sheet.effectiveHitDice.forEach { entry ->
+            val lvl = entry.count.coerceIn(1, 20)
+            val compClass = catalog.findClassByName(entry.className)
+            val compSub = catalog.findSubclass(compClass, entry.subclassName)
+            compClass?.initiativeBonuses?.filter { it.minLevel <= lvl }?.forEach { b ->
+                considerBonus(compClass.name, b)
+            }
+            compSub?.initiativeBonuses?.filter { it.minLevel <= lvl }?.forEach { b ->
+                considerBonus(compSub.name, b)
+            }
+        }
+
+        bestProfEntry?.let { (lbl, value) ->
+            val existingIdx = breakdown.indexOfFirst { it.first == lbl }
+            if (existingIdx >= 0) {
+                breakdown[existingIdx] = lbl to (breakdown[existingIdx].second + value)
+            } else {
+                breakdown.add(0, lbl to value)
+            }
+        }
+
+        val autoBonus = breakdown.sumOf { it.second }
+        return EffectiveInitiative(
+            total = baseTotal + autoBonus,
+            autoBonus = autoBonus,
+            breakdown = breakdown
+        )
+    }
+
+    fun computeEffectiveSaveModifiers(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): EffectiveSaveModifiers {
+        if (catalog.classes.isEmpty()) return EffectiveSaveModifiers()
+        var grantAll = false
+        var allBonus = 0
+        val sources = mutableListOf<String>()
+
+        sheet.effectiveHitDice.forEach { entry ->
+            val lvl = entry.count.coerceIn(1, 20)
+            val compClass = catalog.findClassByName(entry.className) ?: return@forEach
+            val compSub = catalog.findSubclass(compClass, entry.subclassName)
+            val allMods = compClass.saveModifiers + compSub?.saveModifiers.orEmpty()
+            allMods.filter { it.minLevel <= lvl }.forEach { mod ->
+                val lbl = mod.label.ifBlank { compSub?.name ?: compClass.name }
+                if (mod.grantAllProficiencies) {
+                    grantAll = true
+                    if (lbl !in sources) sources.add(lbl)
+                }
+                if (mod.bonusAbilityKey in DnDConstants.ABILITY_KEYS) {
+                    val delta = maxOf(mod.minBonus, CharacterRules.abilityModifier(sheet, mod.bonusAbilityKey))
+                    if (delta != 0) {
+                        allBonus += delta
+                        sources.add("$lbl (${CharacterRules.formatModifier(delta)})")
+                    }
+                }
+            }
+        }
+
+        return EffectiveSaveModifiers(
+            grantAllProficiencies = grantAll,
+            allSavesBonus = allBonus,
+            sources = sources
+        )
+    }
+
+    private fun mergeSubclassVariants(
+        existing: List<CompendiumSubclassVariant>,
+        incoming: List<CompendiumSubclassVariant>
+    ): List<CompendiumSubclassVariant> {
+        if (existing.isEmpty()) return incoming
+        if (incoming.isEmpty()) return existing
+        val byId = linkedMapOf<String, CompendiumSubclassVariant>()
+        existing.forEach { v -> byId[v.id.lowercase(Locale.ROOT)] = v }
+        incoming.forEach { v ->
+            val key = v.id.lowercase(Locale.ROOT)
+            val prev = byId[key]
+            byId[key] = if (prev == null) {
+                v
+            } else {
+                prev.copy(
+                    name = v.name.ifBlank { prev.name },
+                    description = v.description.ifBlank { prev.description },
+                    features = if (v.features.isNotEmpty()) v.features else prev.features,
+                    alwaysPreparedSpells = if (v.alwaysPreparedSpells.isNotEmpty()) v.alwaysPreparedSpells else prev.alwaysPreparedSpells,
+                    expandedSpellList = (prev.expandedSpellList + v.expandedSpellList).distinctBy { it.trim().lowercase(Locale.ROOT) },
+                    speedModifiers = if (v.speedModifiers.isNotEmpty()) v.speedModifiers else prev.speedModifiers
+                )
+            }
+        }
+        return byId.values.toList()
     }
 
     private fun mergePools(

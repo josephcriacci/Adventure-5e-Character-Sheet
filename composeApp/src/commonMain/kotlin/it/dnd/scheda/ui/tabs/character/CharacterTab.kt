@@ -42,6 +42,12 @@ fun CharacterTabContent(
     val effectiveSpeeds = remember(sheet, characterCatalog) {
         CharacterCompendiumSync.computeEffectiveSpeeds(sheet, characterCatalog)
     }
+    val effectiveInitiative = remember(sheet, characterCatalog) {
+        CharacterCompendiumSync.computeEffectiveInitiative(sheet, characterCatalog)
+    }
+    val saveModifiers = remember(sheet, characterCatalog) {
+        CharacterCompendiumSync.computeEffectiveSaveModifiers(sheet, characterCatalog)
+    }
     var showHpModal by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
     var tempAbilityKey by remember(sheet.id) { mutableStateOf<String?>(null) }
@@ -77,16 +83,25 @@ fun CharacterTabContent(
             sheet = sheet,
             distanceUnit = distanceUnit,
             effectiveSpeeds = effectiveSpeeds,
+            effectiveInitiative = effectiveInitiative,
             isCompact = compact,
             movementMode = movementMode,
             onHpClick = { showHpModal = true },
             onAcClick = { showTempAcDialog = true },
             onInitClick = { showEditInitDialog = true },
-            onSpeedClick = { movementMode = (movementMode + 1) % 3 },
+            onSpeedClick = { movementMode = (movementMode + 1) % 4 },
             onConditionsClick = { showConditionsDialog = true },
             onProfClick = { showEditProfDialog = true },
             onInspirationClick = {
                 onUpdateSheet(sheet.copy(inspiration = !sheet.inspiration))
+            },
+            onUpdateDeathSaves = { successes, failures ->
+                onUpdateSheet(
+                    sheet.copy(
+                        deathSaveSuccesses = successes.coerceIn(0, 3),
+                        deathSaveFailures = failures.coerceIn(0, 3)
+                    )
+                )
             },
             fillHeight = fillHeight
         )
@@ -121,6 +136,7 @@ fun CharacterTabContent(
             sheet = sheet,
             isEditing = isEditingSavingThrows,
             tempSavingThrows = tempSavingThrows,
+            saveModifiers = saveModifiers,
             onToggleEdit = {
                 if (!isEditingSavingThrows) {
                     tempSavingThrows = sheet.saves
@@ -309,22 +325,29 @@ fun CharacterTabContent(
     }
 
     if (showHpModal) {
+        val effectiveMaxHp = CharacterRules.effectiveHpMax(sheet)
         HpDamageOrHealDialog(
-            hpCurrent = sheet.hpCurrent,
-            hpMax = sheet.hpMax,
+            hpCurrent = minOf(sheet.hpCurrent, effectiveMaxHp),
+            hpMax = effectiveMaxHp,
             tempHp = sheet.tempHp,
             onDismiss = { showHpModal = false },
             onApplyDamage = { damage ->
                 val absorbed = minOf(sheet.tempHp, damage)
                 val leftoverDamage = damage - absorbed
                 val nextTempHp = sheet.tempHp - absorbed
-                val nextHp = (sheet.hpCurrent - leftoverDamage).coerceIn(0, sheet.hpMax)
+                val nextHp = (minOf(sheet.hpCurrent, effectiveMaxHp) - leftoverDamage).coerceIn(0, effectiveMaxHp)
                 onUpdateSheet(sheet.copy(hpCurrent = nextHp, tempHp = nextTempHp))
                 showHpModal = false
             },
             onApplyHeal = { heal ->
-                val nextHp = (sheet.hpCurrent + heal).coerceIn(0, sheet.hpMax)
-                onUpdateSheet(sheet.copy(hpCurrent = nextHp))
+                val nextHp = (minOf(sheet.hpCurrent, effectiveMaxHp) + heal).coerceIn(0, effectiveMaxHp)
+                onUpdateSheet(
+                    sheet.copy(
+                        hpCurrent = nextHp,
+                        deathSaveSuccesses = if (nextHp > 0) 0 else sheet.deathSaveSuccesses,
+                        deathSaveFailures = if (nextHp > 0) 0 else sheet.deathSaveFailures
+                    )
+                )
                 showHpModal = false
             },
             onSetTempHp = { newTemp ->
@@ -379,22 +402,40 @@ fun CharacterTabContent(
     }
 
     if (showConditionsDialog) {
+        val currentExh = if (sheet.exhaustionLevel > 0) {
+            sheet.exhaustionLevel.coerceIn(0, 6)
+        } else if ("Exhaustion" in sheet.conditions) {
+            1
+        } else {
+            0
+        }
         ConditionsSelectionDialog(
             activeConditions = sheet.conditions,
+            exhaustionLevel = currentExh,
             onDismiss = { showConditionsDialog = false },
             onSave = { selected ->
                 onUpdateSheet(sheet.copy(conditions = selected))
+                showConditionsDialog = false
+            },
+            onSaveWithExhaustion = { selected, nextExh ->
+                val nextSheet = sheet.copy(conditions = selected, exhaustionLevel = nextExh)
+                val clampedHp = minOf(nextSheet.hpCurrent, CharacterRules.effectiveHpMax(nextSheet))
+                onUpdateSheet(nextSheet.copy(hpCurrent = clampedHp))
                 showConditionsDialog = false
             }
         )
     }
 
     if (showEditInitDialog) {
+        val initSummary = effectiveInitiative.breakdown.joinToString(", ") { (src, v) ->
+            "$src ${CharacterRules.formatModifier(v)}"
+        }
         NumberInputDialog(
             title = strings.extraInitiativeDialogTitle,
             initialValue = sheet.initiativeBonus,
             min = -20,
             max = 20,
+            subtitle = if (initSummary.isNotBlank()) strings.autoInitiativeNote(initSummary) else null,
             onDismiss = { showEditInitDialog = false },
             onConfirm = { newVal ->
                 onUpdateSheet(sheet.copy(initiativeBonus = newVal))
@@ -426,23 +467,25 @@ fun CharacterTabContent(
             title = strings.movementSpeedsDialogTitle(strings.distanceUnitLabel(distanceUnit).lowercase(strings.locale)),
             onDismiss = { showEditSpeedsDialog = false },
             onSave = {
-                val walkCells = (distanceUnit.parseToCells(walkText) ?: sheet.speed).coerceIn(0, 200)
-                val swimCells = (distanceUnit.parseToCells(swimText) ?: sheet.swimSpeed).coerceIn(0, 200)
-                val flyCells = (distanceUnit.parseToCells(flyText) ?: sheet.flySpeed).coerceIn(0, 200)
-                onUpdateSheet(
-                    sheet.copy(
-                        speed = walkCells,
-                        swimSpeed = swimCells,
-                        flySpeed = flyCells
-                    )
+            val walkCells = (distanceUnit.parseToCells(walkText) ?: sheet.speed).coerceIn(0, 200)
+            val swimCells = (distanceUnit.parseToCells(swimText) ?: sheet.swimSpeed).coerceIn(0, 200)
+            val climbCells = (distanceUnit.parseToCells(distanceUnit.format(sheet.climbSpeed, includeUnit = false, strings = strings)) ?: sheet.climbSpeed).coerceIn(0, 200)
+            val flyCells = (distanceUnit.parseToCells(flyText) ?: sheet.flySpeed).coerceIn(0, 200)
+            onUpdateSheet(
+                sheet.copy(
+                    speed = walkCells,
+                    swimSpeed = swimCells,
+                    climbSpeed = climbCells,
+                    flySpeed = flyCells
                 )
-                showEditSpeedsDialog = false
-            }
-        ) {
-            AppTextField(strings.groundSpeedLabel(unitShort), walkText, { walkText = it })
-            AppTextField(strings.swimSpeedFullLabel(unitShort), swimText, { swimText = it })
-            AppTextField(strings.flySpeedLabel(unitShort), flyText, { flyText = it })
+            )
+            showEditSpeedsDialog = false
         }
+    ) {
+        AppTextField(strings.groundSpeedLabel(unitShort), walkText, { walkText = it })
+        AppTextField(strings.swimSpeedFullLabel(unitShort), swimText, { swimText = it })
+        AppTextField(strings.flySpeedLabel(unitShort), flyText, { flyText = it })
+    }
     }
 
     if (showNoShortRestsDialog) {

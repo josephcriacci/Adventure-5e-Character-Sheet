@@ -67,6 +67,7 @@ fun FeaturesTabContent(
     var inspectFeature by remember { mutableStateOf<FeatureItem?>(null) }
     var activePoolPicker by remember { mutableStateOf<CompendiumFeaturePool?>(null) }
     var showSubclassPicker by remember { mutableStateOf(false) }
+    var showVariantPicker by remember { mutableStateOf(false) }
 
     val categories = DnDConstants.FEATURE_CATEGORIES
     val categoryAccents = listOf(AppColors.Gold, AppColors.Teal, AppColors.Muted)
@@ -100,9 +101,14 @@ fun FeaturesTabContent(
     val canChooseSubclass = matchedClass != null &&
         matchedClass.subclasses.isNotEmpty() &&
         activeClassLevel >= matchedClass.subclassLevel
+    val matchedSub = remember(catalog, matchedClass, activeClass.subclassName) {
+        catalog.findSubclass(matchedClass, activeClass.subclassName)
+    }
+    val canChooseVariant = matchedSub != null &&
+        matchedSub.variants.isNotEmpty() &&
+        activeClassLevel >= matchedSub.variantLevel
 
     val activePools = remember(catalog, activeClass.className, activeClass.subclassName, activeClassLevel) {
-        val matchedSub = catalog.findSubclass(matchedClass, activeClass.subclassName)
         val combined = buildList {
             matchedClass?.featurePools?.let(::addAll)
             matchedSub?.featurePools?.let(::addAll)
@@ -116,11 +122,17 @@ fun FeaturesTabContent(
             if (entry.id != activeClass.id) {
                 entry
             } else {
+                val keptVariant = if (entry.subclassName.equals(cleanSub, ignoreCase = true)) {
+                    entry.subclassVariant
+                } else {
+                    ""
+                }
                 val isThirdCaster = SpellcastingProgression.isThirdCasterSubclass(cleanSub)
                 val wasThirdCaster = SpellcastingProgression.isThirdCasterSubclass(entry.subclassName)
                 var updated = when {
                     isThirdCaster -> entry.copy(
                         subclassName = cleanSub,
+                        subclassVariant = keptVariant,
                         isSpellcaster = true,
                         isPreparedCaster = false,
                         isHalfCaster = false,
@@ -128,11 +140,12 @@ fun FeaturesTabContent(
                     )
                     wasThirdCaster && matchedClass != null && !matchedClass.isSpellcaster -> entry.copy(
                         subclassName = cleanSub,
+                        subclassVariant = keptVariant,
                         isSpellcaster = false,
                         cantripLimit = 0,
                         preparedSpellLimit = 0
                     )
-                    else -> entry.copy(subclassName = cleanSub)
+                    else -> entry.copy(subclassName = cleanSub, subclassVariant = keptVariant)
                 }
                 if (updated.isSpellcaster) {
                     val limits = SpellcastingProgression.computeClassSpellLimits(updated, catalog)
@@ -170,6 +183,34 @@ fun FeaturesTabContent(
                 preparedSpellLimit = firstCaster?.preparedSpellLimit ?: currentSheet.preparedSpellLimit,
                 cantripLimit = firstCaster?.cantripLimit ?: currentSheet.cantripLimit,
                 slots = updatedSlots,
+                spells = updatedSpells,
+                features = updatedFeatures
+            )
+        )
+    }
+
+    fun applySubclassVariantSelection(nextVariantName: String) {
+        val cleanVar = nextVariantName.trim()
+        val updatedEntries = currentSheet.effectiveHitDice.map { entry ->
+            if (entry.id != activeClass.id) entry else entry.copy(subclassVariant = cleanVar)
+        }
+        val updatedFeatures = CharacterCompendiumSync.syncFeatures(
+            existingFeatures = currentSheet.features,
+            raceName = currentSheet.race,
+            backgroundName = currentSheet.background,
+            classEntries = updatedEntries,
+            catalog = catalog,
+            language = strings.language
+        )
+        val updatedSpells = CharacterCompendiumSync.syncSubclassSpells(
+            existingSpells = currentSheet.spells,
+            classEntries = updatedEntries,
+            catalog = catalog,
+            spellCompendiums = spellCompendiums
+        )
+        currentOnUpdateSheet(
+            currentSheet.copy(
+                hitDice = updatedEntries,
                 spells = updatedSpells,
                 features = updatedFeatures
             )
@@ -306,7 +347,7 @@ fun FeaturesTabContent(
             )
         }
 
-        if (isClassFeatureTab && (canChooseSubclass || activePools.isNotEmpty())) {
+        if (isClassFeatureTab && (canChooseSubclass || canChooseVariant || activePools.isNotEmpty())) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
@@ -372,6 +413,72 @@ fun FeaturesTabContent(
                             ) {
                                 Text(
                                     text = if (hasSubclass) strings.subclassBannerChangeUpper else strings.racePickerChangeUpper,
+                                    color = AppColors.Teal,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (canChooseVariant && matchedSub != null) {
+                    val hasVariant = activeClass.subclassVariant.isNotBlank()
+                    val varAccent = if (hasVariant) AppColors.Teal else AppColors.Gold
+                    val varLabel = matchedSub.variantLabel.ifBlank { strings.subclassVariantDefaultLabel }
+                    Surface(
+                        onClick = { showVariantPicker = true },
+                        shape = RoundedCornerShape(11.dp),
+                        color = AppColors.CardLight,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = varAccent.copy(alpha = if (!hasVariant) 0.65f else 0.35f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (hasVariant) "$varLabel: ${activeClass.subclassVariant}" else varLabel,
+                                    color = AppColors.Text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!hasVariant) {
+                                    Text(
+                                        text = strings.featurePoolRemainingHint(1),
+                                        color = AppColors.Gold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = varAccent.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, varAccent.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = "${if (hasVariant) 1 else 0} / 1",
+                                    color = varAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AppColors.Teal.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.60f))
+                            ) {
+                                Text(
+                                    text = if (hasVariant) strings.subclassBannerChangeUpper else strings.racePickerChangeUpper,
                                     color = AppColors.Teal,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -502,6 +609,7 @@ fun FeaturesTabContent(
                                         FeatureCardRow(
                                             sheet = sheet,
                                             feature = feature,
+                                            distanceUnit = distanceUnit,
                                             modifier = Modifier.fillMaxHeight(),
                                             onEdit = {
                                                 val resolved = if (feature.category == "Class Feature") {
@@ -581,6 +689,10 @@ fun FeaturesTabContent(
             if (!classLabel.isNullOrBlank()) {
                 add(strings.classFieldLabel to classLabel)
             }
+            val scaledVal = CharacterRules.effectiveFeatureValue(sheet, feature)
+            if (scaledVal.isNotBlank()) {
+                add(strings.featureCurrentValueMetaLabel to distanceUnit.formatTextDistances(scaledVal, strings))
+            }
             if (feature.isPassive) {
                 add(strings.type to strings.passiveTypeLabel)
             } else {
@@ -656,6 +768,24 @@ fun FeaturesTabContent(
                 showSubclassPicker = false
             },
             onDismiss = { showSubclassPicker = false }
+        )
+    }
+
+    if (showVariantPicker && matchedSub != null && matchedSub.variants.isNotEmpty()) {
+        SubclassVariantPickerDialog(
+            variantLabel = matchedSub.variantLabel,
+            variants = matchedSub.variants,
+            selectedVariantName = activeClass.subclassVariant,
+            distanceUnit = distanceUnit,
+            onSelectVariant = { picked ->
+                applySubclassVariantSelection(picked.name)
+                showVariantPicker = false
+            },
+            onSelectNone = {
+                applySubclassVariantSelection("")
+                showVariantPicker = false
+            },
+            onDismiss = { showVariantPicker = false }
         )
     }
 }
@@ -771,6 +901,7 @@ private fun FeatureClassSwitchButton(
 private fun FeatureCardRow(
     sheet: CharacterSheet,
     feature: FeatureItem,
+    distanceUnit: DistanceUnit,
     modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -781,6 +912,7 @@ private fun FeatureCardRow(
     val maxUses = CharacterRules.featureMaxUses(sheet, feature)
     val isUnlimited = CharacterRules.isFeatureUnlimited(sheet, feature) || maxUses <= 0
     val effectiveRecharge = CharacterRules.effectiveFeatureRecharge(sheet, feature)
+    val scaledValue = CharacterRules.effectiveFeatureValue(sheet, feature)
     val used = feature.used.coerceIn(0, maxUses)
 
     Column(
@@ -789,7 +921,10 @@ private fun FeatureCardRow(
             .background(AppColors.CardLight, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Text(
                 text = feature.name,
                 color = AppColors.Text,
@@ -797,6 +932,21 @@ private fun FeatureCardRow(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            if (scaledValue.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = AppColors.Gold.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.65f))
+                ) {
+                    Text(
+                        text = distanceUnit.formatTextDistances(scaledValue, strings),
+                        color = AppColors.Gold,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+            }
             ItemOptionsMenu(onEdit = onEdit, onDelete = onDelete)
         }
 

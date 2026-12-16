@@ -189,6 +189,7 @@ internal fun CompanionCombatSection(
             val speedCells = when (movementMode) {
                 0 -> companion.speed
                 1 -> companion.swimSpeed
+                2 -> companion.climbSpeed
                 else -> companion.flySpeed
             }
             val speedAccent = if (movementMode == 0) AppColors.Teal else AppColors.Gold

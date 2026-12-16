@@ -251,6 +251,20 @@ object CharacterRules {
         return sheet.totalLevel.coerceIn(1, 20)
     }
 
+    fun effectiveHpMax(sheet: CharacterSheet): Int =
+        if (sheet.exhaustionLevel >= 4) maxOf(1, sheet.hpMax / 2) else sheet.hpMax
+
+    fun effectiveFeatureValue(sheet: CharacterSheet, feature: FeatureItem): String {
+        if (feature.valueByLevel.isEmpty()) return ""
+        val scalingLvl = featureScalingLevel(sheet, feature)
+        return feature.valueByLevel.entries
+            .filter { it.key <= scalingLvl }
+            .maxByOrNull { it.key }
+            ?.value
+            ?.trim()
+            .orEmpty()
+    }
+
     fun isFeatureUnlimited(sheet: CharacterSheet, feature: FeatureItem): Boolean {
         if (feature.isPassive || feature.unlimitedUses) return true
         if (feature.usesByLevel.isNotEmpty()) {
@@ -291,6 +305,8 @@ object CharacterRules {
             if (thresholdValue < 0) return 0
             val extra = when (feature.useScaling) {
                 "none", "thresholds" -> 0
+                "proficiency", "pb" -> sheet.proficiency
+                "proficiency_x2", "pb_x2" -> sheet.proficiency * 2
                 "level" -> scalingLvl
                 "half_level" -> scalingLvl / 2
                 "half_level_up" -> (scalingLvl + 1) / 2
@@ -302,6 +318,8 @@ object CharacterRules {
         val base = maxOf(0, feature.baseUses)
         val bonus = when (feature.useScaling) {
             "none", "thresholds" -> 0
+            "proficiency", "pb" -> sheet.proficiency
+            "proficiency_x2", "pb_x2" -> sheet.proficiency * 2
             "level" -> scalingLvl
             "half_level" -> scalingLvl / 2
             "half_level_up" -> (scalingLvl + 1) / 2
@@ -374,6 +392,7 @@ object CharacterRules {
             hitDiceUsedBySize = nextUsedBySize,
             hitDiceUsed = nextUsedBySize.values.sum(),
             slots = updatedSlots,
+            pactSlotUsed = 0,
             features = updatedFeatures
         )
     }
@@ -409,13 +428,26 @@ object CharacterRules {
             } else f
         }
         val resetUsedBySize = hitDiceTotalsBySize(sheet).mapValues { 0 }
+        val nextExhaustion = (sheet.exhaustionLevel - 1).coerceIn(0, 6)
+        val nextConditions = if (nextExhaustion == 0) {
+            sheet.conditions.filterNot { it == "Exhaustion" }
+        } else {
+            sheet.conditions
+        }
+        val nextHpMax = if (nextExhaustion >= 4) maxOf(1, sheet.hpMax / 2) else sheet.hpMax
         return sheet.copy(
-            hpCurrent = sheet.hpMax,
+            hpCurrent = nextHpMax,
             tempHp = 0,
+            exhaustionLevel = nextExhaustion,
+            conditions = nextConditions,
+            deathSaveSuccesses = 0,
+            deathSaveFailures = 0,
             hitDiceUsedBySize = resetUsedBySize,
             hitDiceUsed = 0,
             shortRestsUsed = 0,
             slots = resetSlots,
+            pactSlotUsed = 0,
+            mysticArcanumUsed = emptyMap(),
             features = resetFeatures
         )
     }

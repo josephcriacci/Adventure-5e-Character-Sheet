@@ -405,9 +405,14 @@ private fun raceSpeedSummary(
         append(" · ").append(strings.speedLabel(1)).append(" ")
         append(distanceUnit.format(swimCells, includeUnit = true, strings = strings))
     }
+    if (race.climbSpeedCells != 0) {
+        val climbCells = if (race.climbSpeedCells < 0) race.speedCells else race.climbSpeedCells
+        append(" · ").append(strings.speedLabel(2)).append(" ")
+        append(distanceUnit.format(climbCells, includeUnit = true, strings = strings))
+    }
     if (race.flySpeedCells != 0) {
         val flyCells = if (race.flySpeedCells < 0) race.speedCells else race.flySpeedCells
-        append(" · ").append(strings.speedLabel(2)).append(" ")
+        append(" · ").append(strings.speedLabel(3)).append(" ")
         append(distanceUnit.format(flyCells, includeUnit = true, strings = strings))
     }
 }
@@ -612,10 +617,18 @@ private fun RaceDetailPanel(
                         accent = AppColors.Teal
                     )
                 }
+                if (race.climbSpeedCells != 0) {
+                    val climbCells = if (race.climbSpeedCells < 0) race.speedCells else race.climbSpeedCells
+                    RaceStatPill(
+                        label = strings.speedLabel(2),
+                        value = distanceUnit.format(climbCells, includeUnit = true, strings = strings),
+                        accent = AppColors.Teal
+                    )
+                }
                 if (race.flySpeedCells != 0) {
                     val flyCells = if (race.flySpeedCells < 0) race.speedCells else race.flySpeedCells
                     RaceStatPill(
-                        label = strings.speedLabel(2),
+                        label = strings.speedLabel(3),
                         value = distanceUnit.format(flyCells, includeUnit = true, strings = strings),
                         accent = AppColors.Gold
                     )

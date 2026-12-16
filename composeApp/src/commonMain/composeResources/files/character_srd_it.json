@@ -629,7 +629,12 @@
             "17": 6,
             "20": -1
           },
-          "id": "rage"
+          "id": "rage",
+          "valueByLevel": {
+            "1": "+2",
+            "9": "+3",
+            "16": "+4"
+          }
         },
         {
           "name": "Difesa Senza Armatura",
@@ -838,7 +843,13 @@
             "1": "Long Rest",
             "5": "Short Rest"
           },
-          "id": "bardic_inspiration"
+          "id": "bardic_inspiration",
+          "valueByLevel": {
+            "1": "d6",
+            "5": "d8",
+            "10": "d10",
+            "15": "d12"
+          }
         },
         {
           "name": "Factotum",
@@ -860,7 +871,13 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "song_of_rest"
+          "id": "song_of_rest",
+          "valueByLevel": {
+            "2": "1d6",
+            "9": "1d8",
+            "13": "1d10",
+            "17": "1d12"
+          }
         },
         {
           "name": "Maestria",
@@ -968,6 +985,13 @@
               "id": "peerless_skill"
             }
           ]
+        }
+      ],
+      "initiativeBonuses": [
+        {
+          "minLevel": 2,
+          "label": "Tuttofare",
+          "proficiencyMode": "half_down"
         }
       ]
     },
@@ -1078,7 +1102,11 @@
               "baseUses": 0,
               "useScaling": "none",
               "recharge": "Never",
-              "id": "divine_strike"
+              "id": "divine_strike",
+              "valueByLevel": {
+                "8": "+1d8",
+                "14": "+2d8"
+              }
             },
             {
               "name": "Guarigione Suprema",
@@ -1298,6 +1326,395 @@
               "recharge": "Never",
               "id": "nature_s_sanctuary"
             }
+          ],
+          "variantLabel": "Terreno del Circolo",
+          "variantLevel": 3,
+          "variants": [
+            {
+              "id": "arctic",
+              "name": "Artico",
+              "description": "Incantesimi del Circolo legati ai ghiacciai, alla tundra e alle lande artiche.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_hold_person",
+                  "spellName": "Blocca persone",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spike_growth",
+                  "spellName": "Crescita di spine",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_sleet_storm",
+                  "spellName": "Tempesta di nevischio",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_slow",
+                  "spellName": "Lentezza",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Libertà di movimento",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_ice_storm",
+                  "spellName": "Tempesta di ghiaccio",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_commune_with_nature",
+                  "spellName": "Comunione con la natura",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_cone_of_cold",
+                  "spellName": "Cono di freddo",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "coast",
+              "name": "Costa",
+              "description": "Incantesimi del Circolo legati alle maree, alle isole e alle acque costiere.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_mirror_image",
+                  "spellName": "Immagine speculare",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_misty_step",
+                  "spellName": "Passo velato",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_water_breathing",
+                  "spellName": "Respirare sott'acqua",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_water_walk",
+                  "spellName": "Camminare sull'acqua",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_control_water",
+                  "spellName": "Controllare acqua",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Libertà di movimento",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_conjure_elemental",
+                  "spellName": "Evoca elementale",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_scrying",
+                  "spellName": "Scrutare",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "desert",
+              "name": "Deserto",
+              "description": "Incantesimi del Circolo legati alle dune roventi, ai miraggi e ai deserti aridi.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_blur",
+                  "spellName": "Sfocatura",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_silence",
+                  "spellName": "Silenzio",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_create_food_and_water",
+                  "spellName": "Creare cibo e acqua",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_protection_from_energy",
+                  "spellName": "Protezione dall'energia",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_blight",
+                  "spellName": "Inaridire",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_hallucinatory_terrain",
+                  "spellName": "Terreno illusorio",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_insect_plague",
+                  "spellName": "Piaga degli insetti",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_wall_of_stone",
+                  "spellName": "Muro di pietra",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "forest",
+              "name": "Foresta",
+              "description": "Incantesimi del Circolo legati ai boschi secolari e alle foreste primeve.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_barkskin",
+                  "spellName": "Pelle coriacea",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spider_climb",
+                  "spellName": "Movimenti del ragno",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_call_lightning",
+                  "spellName": "Invocare il fulmine",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_plant_growth",
+                  "spellName": "Crescita vegetale",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_divination",
+                  "spellName": "Divinazione",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Libertà di movimento",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_commune_with_nature",
+                  "spellName": "Comunione con la natura",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_tree_stride",
+                  "spellName": "Traslazione arborea",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "grassland",
+              "name": "Prateria",
+              "description": "Incantesimi del Circolo legati alle steppe sconfinate e alle praterie battute dal vento.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_invisibility",
+                  "spellName": "Invisibilità",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_pass_without_trace",
+                  "spellName": "Passare senza tracce",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_daylight",
+                  "spellName": "Luce diurna",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_haste",
+                  "spellName": "Velocità",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_divination",
+                  "spellName": "Divinazione",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Libertà di movimento",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_dream",
+                  "spellName": "Sogno",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_insect_plague",
+                  "spellName": "Piaga degli insetti",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "mountain",
+              "name": "Montagna",
+              "description": "Incantesimi del Circolo legati alle vette impervie e alle cime rocciose.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spider_climb",
+                  "spellName": "Movimenti del ragno",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spike_growth",
+                  "spellName": "Crescita di spine",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_lightning_bolt",
+                  "spellName": "Fulmine",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_meld_into_stone",
+                  "spellName": "Fondersi nella pietra",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_stone_shape",
+                  "spellName": "Scolpire pietra",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_stoneskin",
+                  "spellName": "Pelle di pietra",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_passwall",
+                  "spellName": "Passapareti",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_wall_of_stone",
+                  "spellName": "Muro di pietra",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "swamp",
+              "name": "Palude",
+              "description": "Incantesimi del Circolo legati alle acquitrini, alle nebbie e alle paludi.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_acid_arrow",
+                  "spellName": "Freccia acida",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_darkness",
+                  "spellName": "Oscurità",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_water_walk",
+                  "spellName": "Camminare sull'acqua",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_stinking_cloud",
+                  "spellName": "Nube maleodorante",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Libertà di movimento",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_locate_creature",
+                  "spellName": "Localizza creatura",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_insect_plague",
+                  "spellName": "Piaga degli insetti",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_scrying",
+                  "spellName": "Scrutare",
+                  "spellLevel": 5
+                }
+              ]
+            }
           ]
         }
       ]
@@ -1437,6 +1854,13 @@
               "recharge": "Never",
               "id": "survivor"
             }
+          ],
+          "initiativeBonuses": [
+            {
+              "minLevel": 7,
+              "label": "Atleta Straordinario",
+              "proficiencyMode": "half_up"
+            }
           ]
         }
       ]
@@ -1471,7 +1895,13 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "martial_arts"
+          "id": "martial_arts",
+          "valueByLevel": {
+            "1": "1d4",
+            "5": "1d6",
+            "11": "1d8",
+            "17": "1d10"
+          }
         },
         {
           "name": "Ki",
@@ -1705,6 +2135,13 @@
           "applyWalkBonusToAll": true,
           "armorRestriction": "unarmored"
         }
+      ],
+      "saveModifiers": [
+        {
+          "minLevel": 14,
+          "label": "Anima di Diamante",
+          "grantAllProficiencies": true
+        }
       ]
     },
     {
@@ -1792,7 +2229,11 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "aura_of_protection"
+          "id": "aura_of_protection",
+          "valueByLevel": {
+            "6": "10 feet",
+            "18": "30 feet"
+          }
         },
         {
           "name": "Aura di Coraggio",
@@ -1803,7 +2244,11 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "aura_of_courage"
+          "id": "aura_of_courage",
+          "valueByLevel": {
+            "10": "10 feet",
+            "18": "30 feet"
+          }
         },
         {
           "name": "Punizione Divina Migliorata",
@@ -1962,6 +2407,14 @@
               "spellLevel": 5
             }
           ]
+        }
+      ],
+      "saveModifiers": [
+        {
+          "minLevel": 6,
+          "label": "Aura di Protezione",
+          "bonusAbilityKey": "cha",
+          "minBonus": 1
         }
       ]
     },
@@ -2169,7 +2622,19 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "sneak_attack"
+          "id": "sneak_attack",
+          "valueByLevel": {
+            "1": "1d6",
+            "3": "2d6",
+            "5": "3d6",
+            "7": "4d6",
+            "9": "5d6",
+            "11": "6d6",
+            "13": "7d6",
+            "15": "8d6",
+            "17": "9d6",
+            "19": "10d6"
+          }
         },
         {
           "name": "Gergo Ladresco",
@@ -2446,6 +2911,60 @@
               "label": "Ali di Drago",
               "flySpeedCells": -1,
               "armorRestriction": "none"
+            }
+          ],
+          "variantLabel": "Discendenza Draconica",
+          "variantLevel": 1,
+          "variants": [
+            {
+              "id": "black",
+              "name": "Drago Nero (Acido)",
+              "description": "Tipo di danno associato: Acido. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da acido e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "blue",
+              "name": "Drago Blu (Fulmine)",
+              "description": "Tipo di danno associato: Fulmine. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da fulmine e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "brass",
+              "name": "Drago d'Ottone (Fuoco)",
+              "description": "Tipo di danno associato: Fuoco. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da fuoco e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "bronze",
+              "name": "Drago di Bronzo (Fulmine)",
+              "description": "Tipo di danno associato: Fulmine. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da fulmine e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "copper",
+              "name": "Drago di Rame (Acido)",
+              "description": "Tipo di danno associato: Acido. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da acido e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "gold",
+              "name": "Drago d'Oro (Fuoco)",
+              "description": "Tipo di danno associato: Fuoco. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da fuoco e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "green",
+              "name": "Drago Verde (Veleno)",
+              "description": "Tipo di danno associato: Veleno. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da veleno e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "red",
+              "name": "Drago Rosso (Fuoco)",
+              "description": "Tipo di danno associato: Fuoco. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da fuoco e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "silver",
+              "name": "Drago d'Argento (Freddo)",
+              "description": "Tipo di danno associato: Freddo. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da freddo e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            },
+            {
+              "id": "white",
+              "name": "Drago Bianco (Freddo)",
+              "description": "Tipo di danno associato: Freddo. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da freddo e puoi ottenere resistenza spendendo 1 punto stregoneria."
             }
           ]
         }

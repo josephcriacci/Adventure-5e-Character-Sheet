@@ -629,7 +629,12 @@
             "17": 6,
             "20": -1
           },
-          "id": "rage"
+          "id": "rage",
+          "valueByLevel": {
+            "1": "+2",
+            "9": "+3",
+            "16": "+4"
+          }
         },
         {
           "name": "Unarmored Defense",
@@ -838,7 +843,13 @@
             "1": "Long Rest",
             "5": "Short Rest"
           },
-          "id": "bardic_inspiration"
+          "id": "bardic_inspiration",
+          "valueByLevel": {
+            "1": "d6",
+            "5": "d8",
+            "10": "d10",
+            "15": "d12"
+          }
         },
         {
           "name": "Jack of All Trades",
@@ -860,7 +871,13 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "song_of_rest"
+          "id": "song_of_rest",
+          "valueByLevel": {
+            "2": "1d6",
+            "9": "1d8",
+            "13": "1d10",
+            "17": "1d12"
+          }
         },
         {
           "name": "Expertise",
@@ -968,6 +985,13 @@
               "id": "peerless_skill"
             }
           ]
+        }
+      ],
+      "initiativeBonuses": [
+        {
+          "minLevel": 2,
+          "label": "Jack of All Trades",
+          "proficiencyMode": "half_down"
         }
       ]
     },
@@ -1078,7 +1102,11 @@
               "baseUses": 0,
               "useScaling": "none",
               "recharge": "Never",
-              "id": "divine_strike"
+              "id": "divine_strike",
+              "valueByLevel": {
+                "8": "+1d8",
+                "14": "+2d8"
+              }
             },
             {
               "name": "Supreme Healing",
@@ -1298,6 +1326,395 @@
               "recharge": "Never",
               "id": "nature_s_sanctuary"
             }
+          ],
+          "variantLabel": "Circle Land",
+          "variantLevel": 3,
+          "variants": [
+            {
+              "id": "arctic",
+              "name": "Arctic",
+              "description": "Circle spells drawn from frozen tundra, glaciers, and arctic wastes.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_hold_person",
+                  "spellName": "Hold Person",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spike_growth",
+                  "spellName": "Spike Growth",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_sleet_storm",
+                  "spellName": "Sleet Storm",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_slow",
+                  "spellName": "Slow",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Freedom of Movement",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_ice_storm",
+                  "spellName": "Ice Storm",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_commune_with_nature",
+                  "spellName": "Commune with Nature",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_cone_of_cold",
+                  "spellName": "Cone of Cold",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "coast",
+              "name": "Coast",
+              "description": "Circle spells drawn from ocean tides, reefs, and coastal waters.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_mirror_image",
+                  "spellName": "Mirror Image",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_misty_step",
+                  "spellName": "Misty Step",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_water_breathing",
+                  "spellName": "Water Breathing",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_water_walk",
+                  "spellName": "Water Walk",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_control_water",
+                  "spellName": "Control Water",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Freedom of Movement",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_conjure_elemental",
+                  "spellName": "Conjure Elemental",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_scrying",
+                  "spellName": "Scrying",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "desert",
+              "name": "Desert",
+              "description": "Circle spells drawn from scorching sands, mirages, and arid deserts.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_blur",
+                  "spellName": "Blur",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_silence",
+                  "spellName": "Silence",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_create_food_and_water",
+                  "spellName": "Create Food and Water",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_protection_from_energy",
+                  "spellName": "Protection from Energy",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_blight",
+                  "spellName": "Blight",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_hallucinatory_terrain",
+                  "spellName": "Hallucinatory Terrain",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_insect_plague",
+                  "spellName": "Insect Plague",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_wall_of_stone",
+                  "spellName": "Wall of Stone",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "forest",
+              "name": "Forest",
+              "description": "Circle spells drawn from ancient woodlands and deep primeval forests.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_barkskin",
+                  "spellName": "Barkskin",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spider_climb",
+                  "spellName": "Spider Climb",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_call_lightning",
+                  "spellName": "Call Lightning",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_plant_growth",
+                  "spellName": "Plant Growth",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_divination",
+                  "spellName": "Divination",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Freedom of Movement",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_commune_with_nature",
+                  "spellName": "Commune with Nature",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_tree_stride",
+                  "spellName": "Tree Stride",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "grassland",
+              "name": "Grassland",
+              "description": "Circle spells drawn from open plains and windswept steppes.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_invisibility",
+                  "spellName": "Invisibility",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_pass_without_trace",
+                  "spellName": "Pass without Trace",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_daylight",
+                  "spellName": "Daylight",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_haste",
+                  "spellName": "Haste",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_divination",
+                  "spellName": "Divination",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Freedom of Movement",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_dream",
+                  "spellName": "Dream",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_insect_plague",
+                  "spellName": "Insect Plague",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "mountain",
+              "name": "Mountain",
+              "description": "Circle spells drawn from rugged peaks and rocky mountain heights.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spider_climb",
+                  "spellName": "Spider Climb",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_spike_growth",
+                  "spellName": "Spike Growth",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_lightning_bolt",
+                  "spellName": "Lightning Bolt",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_meld_into_stone",
+                  "spellName": "Meld into Stone",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_stone_shape",
+                  "spellName": "Stone Shape",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_stoneskin",
+                  "spellName": "Stoneskin",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_passwall",
+                  "spellName": "Passwall",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_wall_of_stone",
+                  "spellName": "Wall of Stone",
+                  "spellLevel": 5
+                }
+              ]
+            },
+            {
+              "id": "swamp",
+              "name": "Swamp",
+              "description": "Circle spells drawn from misty fens, bogs, and marshes.",
+              "alwaysPreparedSpells": [
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_acid_arrow",
+                  "spellName": "Acid Arrow",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 3,
+                  "spellId": "srd_darkness",
+                  "spellName": "Darkness",
+                  "spellLevel": 2
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_water_walk",
+                  "spellName": "Water Walk",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 5,
+                  "spellId": "srd_stinking_cloud",
+                  "spellName": "Stinking Cloud",
+                  "spellLevel": 3
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_freedom_of_movement",
+                  "spellName": "Freedom of Movement",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 7,
+                  "spellId": "srd_locate_creature",
+                  "spellName": "Locate Creature",
+                  "spellLevel": 4
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_insect_plague",
+                  "spellName": "Insect Plague",
+                  "spellLevel": 5
+                },
+                {
+                  "minLevel": 9,
+                  "spellId": "srd_scrying",
+                  "spellName": "Scrying",
+                  "spellLevel": 5
+                }
+              ]
+            }
           ]
         }
       ]
@@ -1437,6 +1854,13 @@
               "recharge": "Never",
               "id": "survivor"
             }
+          ],
+          "initiativeBonuses": [
+            {
+              "minLevel": 7,
+              "label": "Remarkable Athlete",
+              "proficiencyMode": "half_up"
+            }
           ]
         }
       ]
@@ -1471,7 +1895,13 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "martial_arts"
+          "id": "martial_arts",
+          "valueByLevel": {
+            "1": "1d4",
+            "5": "1d6",
+            "11": "1d8",
+            "17": "1d10"
+          }
         },
         {
           "name": "Ki",
@@ -1705,6 +2135,13 @@
           "applyWalkBonusToAll": true,
           "armorRestriction": "unarmored"
         }
+      ],
+      "saveModifiers": [
+        {
+          "minLevel": 14,
+          "label": "Diamond Soul",
+          "grantAllProficiencies": true
+        }
       ]
     },
     {
@@ -1792,7 +2229,11 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "aura_of_protection"
+          "id": "aura_of_protection",
+          "valueByLevel": {
+            "6": "10 feet",
+            "18": "30 feet"
+          }
         },
         {
           "name": "Aura of Courage",
@@ -1803,7 +2244,11 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "aura_of_courage"
+          "id": "aura_of_courage",
+          "valueByLevel": {
+            "10": "10 feet",
+            "18": "30 feet"
+          }
         },
         {
           "name": "Improved Divine Smite",
@@ -1962,6 +2407,14 @@
               "spellLevel": 5
             }
           ]
+        }
+      ],
+      "saveModifiers": [
+        {
+          "minLevel": 6,
+          "label": "Aura of Protection",
+          "bonusAbilityKey": "cha",
+          "minBonus": 1
         }
       ]
     },
@@ -2169,7 +2622,19 @@
           "baseUses": 0,
           "useScaling": "none",
           "recharge": "Never",
-          "id": "sneak_attack"
+          "id": "sneak_attack",
+          "valueByLevel": {
+            "1": "1d6",
+            "3": "2d6",
+            "5": "3d6",
+            "7": "4d6",
+            "9": "5d6",
+            "11": "6d6",
+            "13": "7d6",
+            "15": "8d6",
+            "17": "9d6",
+            "19": "10d6"
+          }
         },
         {
           "name": "Thieves' Cant",
@@ -2446,6 +2911,60 @@
               "label": "Dragon Wings",
               "flySpeedCells": -1,
               "armorRestriction": "none"
+            }
+          ],
+          "variantLabel": "Dragon Ancestor",
+          "variantLevel": 1,
+          "variants": [
+            {
+              "id": "black",
+              "name": "Black Dragon (Acid)",
+              "description": "Associated damage type: Acid. At 6th level you add your Charisma modifier to one damage roll of spells dealing acid damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "blue",
+              "name": "Blue Dragon (Lightning)",
+              "description": "Associated damage type: Lightning. At 6th level you add your Charisma modifier to one damage roll of spells dealing lightning damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "brass",
+              "name": "Brass Dragon (Fire)",
+              "description": "Associated damage type: Fire. At 6th level you add your Charisma modifier to one damage roll of spells dealing fire damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "bronze",
+              "name": "Bronze Dragon (Lightning)",
+              "description": "Associated damage type: Lightning. At 6th level you add your Charisma modifier to one damage roll of spells dealing lightning damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "copper",
+              "name": "Copper Dragon (Acid)",
+              "description": "Associated damage type: Acid. At 6th level you add your Charisma modifier to one damage roll of spells dealing acid damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "gold",
+              "name": "Gold Dragon (Fire)",
+              "description": "Associated damage type: Fire. At 6th level you add your Charisma modifier to one damage roll of spells dealing fire damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "green",
+              "name": "Green Dragon (Poison)",
+              "description": "Associated damage type: Poison. At 6th level you add your Charisma modifier to one damage roll of spells dealing poison damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "red",
+              "name": "Red Dragon (Fire)",
+              "description": "Associated damage type: Fire. At 6th level you add your Charisma modifier to one damage roll of spells dealing fire damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "silver",
+              "name": "Silver Dragon (Cold)",
+              "description": "Associated damage type: Cold. At 6th level you add your Charisma modifier to one damage roll of spells dealing cold damage and can spend 1 sorcery point for resistance."
+            },
+            {
+              "id": "white",
+              "name": "White Dragon (Cold)",
+              "description": "Associated damage type: Cold. At 6th level you add your Charisma modifier to one damage roll of spells dealing cold damage and can spend 1 sorcery point for resistance."
             }
           ]
         }

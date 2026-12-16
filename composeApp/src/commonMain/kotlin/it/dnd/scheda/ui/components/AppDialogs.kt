@@ -30,6 +30,7 @@ fun NumberInputDialog(
     initialValue: Int,
     min: Int,
     max: Int,
+    subtitle: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
@@ -41,23 +42,32 @@ fun NumberInputDialog(
         containerColor = AppColors.Card,
         title = { Text(title, color = AppColors.Text, fontWeight = FontWeight.Bold) },
         text = {
-            OutlinedTextField(
-                value = rawText,
-                onValueChange = { rawText = it },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = AppColors.CardLight,
-                    unfocusedContainerColor = AppColors.CardLight,
-                    focusedTextColor = AppColors.Text,
-                    unfocusedTextColor = AppColors.Text,
-                    focusedBorderColor = AppColors.Teal,
-                    unfocusedBorderColor = Color.Transparent
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .touchTextInputSupport()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = AppColors.Gold,
+                        fontSize = 12.sp
+                    )
+                }
+                OutlinedTextField(
+                    value = rawText,
+                    onValueChange = { rawText = it },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = AppColors.CardLight,
+                        unfocusedContainerColor = AppColors.CardLight,
+                        focusedTextColor = AppColors.Text,
+                        unfocusedTextColor = AppColors.Text,
+                        focusedBorderColor = AppColors.Teal,
+                        unfocusedBorderColor = Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .touchTextInputSupport()
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = {

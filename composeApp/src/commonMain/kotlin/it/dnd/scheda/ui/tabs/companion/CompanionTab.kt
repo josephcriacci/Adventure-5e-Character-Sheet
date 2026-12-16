@@ -405,7 +405,7 @@ private fun CompanionDetailBody(
             onHpClick = { showHpModal = true },
             onAcClick = { showTempAcDialog = true },
             onInitClick = { showEditInitDialog = true },
-            onSpeedClick = { movementMode = (movementMode + 1) % 3 },
+            onSpeedClick = { movementMode = (movementMode + 1) % 4 },
             onConditionsClick = { showConditionsDialog = true },
             onProfClick = { showEditProfDialog = true },
             fillHeight = fillHeight
@@ -707,6 +707,7 @@ private fun EditCompanionProfileDialog(
     var proficiency by remember { mutableIntStateOf(initial.proficiency) }
     var speedText by remember { mutableStateOf(distanceUnit.format(initial.speed, includeUnit = false, strings = strings)) }
     var swimSpeedText by remember { mutableStateOf(distanceUnit.format(initial.swimSpeed, includeUnit = false, strings = strings)) }
+    var climbSpeedText by remember { mutableStateOf(distanceUnit.format(initial.climbSpeed, includeUnit = false, strings = strings)) }
     var flySpeedText by remember { mutableStateOf(distanceUnit.format(initial.flySpeed, includeUnit = false, strings = strings)) }
     var weaponProfs by remember { mutableStateOf(initial.weaponProficiencies) }
     var armorProfs by remember { mutableStateOf(initial.armorProficiencies) }
@@ -732,6 +733,7 @@ private fun EditCompanionProfileDialog(
                     proficiency = proficiency.coerceIn(0, 20),
                     speed = (distanceUnit.parseToCells(speedText) ?: initial.speed).coerceIn(0, 200),
                     swimSpeed = (distanceUnit.parseToCells(swimSpeedText) ?: initial.swimSpeed).coerceIn(0, 200),
+                    climbSpeed = (distanceUnit.parseToCells(climbSpeedText) ?: initial.climbSpeed).coerceIn(0, 200),
                     flySpeed = (distanceUnit.parseToCells(flySpeedText) ?: initial.flySpeed).coerceIn(0, 200),
                     weaponProficiencies = weaponProfs,
                     armorProficiencies = armorProfs
@@ -746,6 +748,7 @@ private fun EditCompanionProfileDialog(
         AppIntField(strings.proficiencyBonusDialogTitle, proficiency, { proficiency = it })
         AppTextField(strings.groundSpeedLabel(unitShort), speedText, { speedText = it })
         AppTextField(strings.swimSpeedLabel(unitShort), swimSpeedText, { swimSpeedText = it })
+        AppTextField(strings.climbSpeedLabel(unitShort), climbSpeedText, { climbSpeedText = it })
         AppTextField(strings.flySpeedLabel(unitShort), flySpeedText, { flySpeedText = it })
 
         HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))

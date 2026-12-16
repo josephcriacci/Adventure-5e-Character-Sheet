@@ -608,6 +608,7 @@ object SheetSerializer {
             proficiency = obj.intOrDefault("proficiency", 2),
             speed = feetToCells(obj.intOrDefault("speed", 30)),
             swimSpeed = feetToCells(obj.intOrDefault("swimSpeed", 0)),
+            climbSpeed = feetToCells(obj.intOrDefault("climbSpeed", 0)),
             flySpeed = feetToCells(obj.intOrDefault("flySpeed", 0)),
             initiativeBonus = obj.intOrDefault("initiativeBonus", 0),
             portraitUri = obj.stringOrDefault("portraitUri", ""),

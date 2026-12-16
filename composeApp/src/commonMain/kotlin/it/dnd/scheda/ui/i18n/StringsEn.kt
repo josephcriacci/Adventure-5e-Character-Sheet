@@ -137,6 +137,8 @@ object StringsEn : AppStrings {
 
     override fun featureUseScalingLabel(key: String, useClassLevel: Boolean): String = when (key) {
         "none" -> "None (fixed value only)"
+        "proficiency", "pb" -> "+ Proficiency bonus"
+        "proficiency_x2", "pb_x2" -> "+ 2 × Proficiency bonus"
         "str" -> "+ Strength"
         "dex" -> "+ Dexterity"
         "con" -> "+ Constitution"
@@ -173,6 +175,7 @@ object StringsEn : AppStrings {
     override fun speedLabel(mode: Int): String = when (mode) {
         0 -> "SPEED · WALK"
         1 -> "SPEED · SWIM"
+        2 -> "SPEED · CLIMB"
         else -> "SPEED · FLY"
     }
 
@@ -452,12 +455,14 @@ object StringsEn : AppStrings {
     override fun groundSpeedLabel(unitShort: String) = "Walking speed ($unitShort)"
     override fun swimSpeedLabel(unitShort: String) = "Swimming speed ($unitShort)"
     override fun swimSpeedFullLabel(unitShort: String) = "Swimming speed ($unitShort)"
+    override fun climbSpeedLabel(unitShort: String) = "Climbing speed ($unitShort)"
     override fun flySpeedLabel(unitShort: String) = "Flying speed ($unitShort)"
     override val autoSpeedsCardTitle = "SPEEDS (AUTO)"
     override val speedBonusesButtonUpper = "BONUSES"
     override val speedBonusesHideUpper = "HIDE"
     override fun extraWalkBonusLabel(unitShort: String) = "Extra walking bonus ($unitShort)"
     override fun extraSwimBonusLabel(unitShort: String) = "Extra swimming bonus ($unitShort)"
+    override fun extraClimbBonusLabel(unitShort: String) = "Extra climbing bonus ($unitShort)"
     override fun extraFlyBonusLabel(unitShort: String) = "Extra flying bonus ($unitShort)"
     override fun speedBlockedByArmor(restriction: String) = when (restriction) {
         "unarmored" -> "inactive (armor/shield)"
@@ -466,6 +471,29 @@ object StringsEn : AppStrings {
         else -> "inactive"
     }
     override val speedEqualWalkShort = "= walk"
+    override val deathSavesTitle = "DEATH SAVING THROWS"
+    override val deathSaveSuccessesLabel = "Successes"
+    override val deathSaveFailuresLabel = "Failures"
+    override val deathSaveStabilizedBadge = "STABILIZED"
+    override val deathSaveDeadBadge = "DEAD"
+    override val resetUpper = "RESET"
+    override val exhaustionLevelTitle = "Exhaustion Level"
+    override fun exhaustionShortBadge(level: Int) = "Exh. $level"
+    override fun exhaustionEffect(level: Int) = when (level) {
+        1 -> "1: Disadvantage on ability checks"
+        2 -> "2: Speed halved"
+        3 -> "3: Disadvantage on attack rolls and saving throws"
+        4 -> "4: Hit point maximum halved"
+        5 -> "5: Speed reduced to 0"
+        6 -> "6: Death"
+        else -> ""
+    }
+    override val exhaustionDisadvChecksHint = "Disadvantage on ability checks (Exhaustion 1+)"
+    override val exhaustionDisadvAttacksSavesHint = "Disadvantage on saving throws (Exhaustion 3+)"
+    override fun exhaustionHalfHpShort(level: Int) = "Exh. $level (½ HP)"
+    override val exhaustionHalfSpeedShort = "½ Exhaustion"
+    override val exhaustionZeroSpeedShort = "0 Exhaustion 5+"
+    override fun autoInitiativeNote(summary: String) = "Auto bonuses included: $summary"
 
     // Rests
     override val restsTitle = "RESTS"
@@ -656,6 +684,7 @@ object StringsEn : AppStrings {
     override val baseUsesLabel = "Base uses"
     override val useScalingLabel = "Additional uses bonus"
     override val defaultFeatureName = "Feature"
+    override val featureCurrentValueMetaLabel = "Current value"
 
     // Spells
     override val spellsTitle = "SPELLS"
@@ -675,6 +704,14 @@ object StringsEn : AppStrings {
     override val spellSlotsViewHint = "Tap − to expend a slot and + to restore it."
     override fun spellSlotMaxShort(level: Int) = "Max lvl $level"
     override fun spellSlotLevel(level: Int) = spellLevelLabel(level)
+    override val pactMagicTitle = "PACT MAGIC (WARLOCK)"
+    override fun pactMagicSubtitle(slotLevel: Int, shortRestLabel: String) =
+        "Level $slotLevel · Recharges on $shortRestLabel"
+    override val standardSlotsHeader = "STANDARD SPELL SLOTS"
+    override val mysticArcanumTitle = "MYSTIC ARCANUM"
+    override val mysticArcanumSubtitle = "1/Long Rest per unlocked spell level"
+    override val arcanumAvailableShort = "Ready"
+    override val arcanumUsedShort = "Used"
     override val knownSpellsTitle = "KNOWN SPELLS"
     override fun classSpellsTitle(classUpper: String) = "SPELLS · $classUpper"
     override val cantripsUpper = "CANTRIPS"
@@ -883,6 +920,11 @@ object StringsEn : AppStrings {
     override val subclassPickerCustomTitle = "Custom Subclass"
     override fun subclassPickerFeatureCountShort(count: Int) = if (count == 1) "1 feature" else "$count features"
     override val subclassBannerChangeUpper = "CHANGE"
+    override val subclassVariantDefaultLabel = "Specialization"
+    override fun subclassVariantPickerTitle(label: String) = "Choose $label"
+    override fun subclassVariantPickerCount(count: Int) = if (count == 1) "1 option" else "$count options"
+    override val subclassVariantSpellsHeader = "ALWAYS PREPARED SPELLS"
+    override val subclassVariantExpandedHeader = "EXPANDED SPELL LIST"
     override fun compendiumBackgroundFeaturesPreview(names: String) =
         "Background feature: $names"
     override fun compendiumClassFeaturesPreview(level: Int, classCount: Int, subclassCount: Int) =

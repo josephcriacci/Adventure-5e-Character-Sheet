@@ -414,37 +414,110 @@ fun TempAbilityDialog(
 @Composable
 fun ConditionsSelectionDialog(
     activeConditions: List<String>,
+    exhaustionLevel: Int = 0,
     title: String? = null,
     headerText: ((Int) -> String)? = null,
     onDismiss: () -> Unit,
-    onSave: (List<String>) -> Unit
+    onSave: (List<String>) -> Unit,
+    onSaveWithExhaustion: ((List<String>, Int) -> Unit)? = null
 ) {
     val strings = LocalStrings.current
     var selectedConditions by remember { mutableStateOf(activeConditions.toSet()) }
+    var tempExhaustion by remember {
+        mutableIntStateOf(
+            if (exhaustionLevel > 0) exhaustionLevel.coerceIn(0, 6)
+            else if (onSaveWithExhaustion != null && "Exhaustion" in activeConditions) 1
+            else 0
+        )
+    }
     var inspectCondition by remember { mutableStateOf<ConditionInfo?>(null) }
 
-    val sortedConditions = remember(strings) {
-        val order = CharacterRules.sortByLocaleName(strings.conditions.map { it.name }, strings.locale)
-        order.map { strings.conditions[it] }
+    val sortedConditions = remember(strings, onSaveWithExhaustion != null) {
+        val baseList = if (onSaveWithExhaustion != null) {
+            strings.conditions.filterNot { it.key == "Exhaustion" }
+        } else {
+            strings.conditions
+        }
+        val order = CharacterRules.sortByLocaleName(baseList.map { it.name }, strings.locale)
+        order.map { baseList[it] }
     }
+    val activeCount = selectedConditions.count { onSaveWithExhaustion == null || it != "Exhaustion" } +
+        if (onSaveWithExhaustion != null && tempExhaustion > 0) 1 else 0
 
     FormDialog(
         title = title ?: strings.conditionsDialogTitle,
         onDismiss = onDismiss,
         onSave = {
-            val ordered = sortedConditions
+            val orderedBase = sortedConditions
                 .map { it.key }
                 .filter { it in selectedConditions }
-            onSave(ordered)
+            if (onSaveWithExhaustion != null) {
+                val withExh = if (tempExhaustion > 0) (orderedBase + "Exhaustion").distinct() else orderedBase
+                onSaveWithExhaustion(withExh, tempExhaustion.coerceIn(0, 6))
+            } else {
+                onSave(orderedBase)
+            }
         }
     ) {
         Text(
-            text = headerText?.invoke(selectedConditions.size)
-                ?: strings.conditionsCharacterHeader(selectedConditions.size),
+            text = headerText?.invoke(activeCount)
+                ?: strings.conditionsCharacterHeader(activeCount),
             color = AppColors.Muted,
             fontSize = 13.sp,
             modifier = Modifier.padding(bottom = 8.dp)
         )
+
+        if (onSaveWithExhaustion != null) {
+            val exhActive = tempExhaustion > 0
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (exhActive) AppColors.CardEquipped else AppColors.CardLight,
+                border = if (exhActive) BorderStroke(1.dp, AppColors.RedAccent) else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = strings.exhaustionLevelTitle,
+                            color = if (exhActive) AppColors.RedAccent else AppColors.Text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StepIconButton("−", AppColors.Muted, size = 34.dp, onClick = {
+                            if (tempExhaustion > 0) tempExhaustion--
+                        })
+                        Text(
+                            text = "$tempExhaustion / 6",
+                            color = if (exhActive) AppColors.RedAccent else AppColors.Muted,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        StepIconButton("+", AppColors.RedAccent, size = 34.dp, onClick = {
+                            if (tempExhaustion < 6) tempExhaustion++
+                        })
+                    }
+                    if (tempExhaustion > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        (1..tempExhaustion).forEach { lvl ->
+                            Text(
+                                text = "• ${strings.exhaustionEffect(lvl)}",
+                                color = if (lvl >= 5) AppColors.RedAccent else AppColors.Muted,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             sortedConditions.forEach { condition ->

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.EffectiveSaveModifiers
 import it.dnd.scheda.platform.touchTextInputSupport
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
@@ -285,6 +286,7 @@ fun SavingThrowsSection(
     tempSavingThrows: Map<String, Boolean>,
     onToggleEdit: () -> Unit,
     onUpdateTemp: (String, Boolean) -> Unit,
+    saveModifiers: EffectiveSaveModifiers = EffectiveSaveModifiers(),
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
@@ -297,14 +299,45 @@ fun SavingThrowsSection(
         actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
         onAction = onToggleEdit
     ) {
+        if (saveModifiers.sources.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = AppColors.CardEquipped,
+                border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            ) {
+                Text(
+                    text = "★ ${saveModifiers.sources.joinToString(" · ")}",
+                    color = AppColors.Gold,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = CenteredButtonTextStyle,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+        }
+        if (sheet.exhaustionLevel >= 3) {
+            Text(
+                text = "⚠ ${strings.exhaustionDisadvAttacksSavesHint}",
+                color = AppColors.RedAccent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
         DnDConstants.ABILITY_KEYS.forEachIndexed { idx, key ->
-            val proficient = if (isEditing) {
+            val manualProficient = if (isEditing) {
                 tempSavingThrows[key] == true
             } else {
                 sheet.saves[key] == true
             }
+            val proficient = manualProficient || (!isEditing && saveModifiers.grantAllProficiencies)
             val baseMod = CharacterRules.abilityModifier(sheet, key)
-            val bonus = baseMod + if (proficient) sheet.proficiency else 0
+            val bonus = baseMod + (if (proficient) sheet.proficiency else 0) +
+                (if (!isEditing) saveModifiers.allSavesBonus else 0)
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -312,12 +345,12 @@ fun SavingThrowsSection(
                     .fillMaxWidth()
                     .height(42.dp)
                     .clickable(enabled = isEditing) {
-                        onUpdateTemp(key, !proficient)
+                        onUpdateTemp(key, !manualProficient)
                     }
             ) {
                 if (isEditing) {
                     Checkbox(
-                        checked = proficient,
+                        checked = manualProficient,
                         onCheckedChange = { checked -> onUpdateTemp(key, checked) },
                         colors = CheckboxDefaults.colors(
                             checkedColor = AppColors.Teal,
@@ -378,6 +411,15 @@ fun SkillsSection(
         actionColor = if (isEditing) AppColors.Gold else AppColors.Teal,
         onAction = onToggleEdit
     ) {
+        if (sheet.exhaustionLevel >= 1) {
+            Text(
+                text = "⚠ ${strings.exhaustionDisadvChecksHint}",
+                color = AppColors.RedAccent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         if (isEditing) {
             Text(
                 text = strings.skillsEditHint,
