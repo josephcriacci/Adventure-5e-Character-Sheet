@@ -611,6 +611,59 @@ interface AppStrings {
     val featureThresholdLevelShort: String
     val featureThresholdUsesShort: String
     val addThresholdUpper: String
+
+    // Attunement tracker
+    val attunementTitle: String
+    fun attunementSlotsLabel(used: Int, max: Int): String
+    fun attunementOverLimitWarning(excess: Int): String
+    fun attunementArtificerNote(max: Int): String
+    val attunementEmptyHint: String
+    val requiresAttunementCheckLabel: String
+    val attunedCheckLabel: String
+    val attuneUpper: String
+    val attunedUpper: String
+    val attunementMetaLabel: String
+
+    // Concentration & spell duration tracker
+    val activeSpellsTitle: String
+    val concentrationActiveLabel: String
+    val noConcentrationActive: String
+    val dropConcentrationUpper: String
+    val concentrateUpper: String
+    val trackSpellUpper: String
+    val activeSpellUpper: String
+    val replaceConcentrationTitle: String
+    fun replaceConcentrationMessage(oldSpell: String, newSpell: String): String
+    val replaceUpper: String
+    fun concentrationDamageBanner(spellName: String, dc: Int): String
+    val concentrationCheckTitle: String
+    fun concentrationCheckMessage(damage: Int, spellName: String, dc: Int): String
+    val concentrationKeptUpper: String
+    val concentrationLostUpper: String
+    val spellDurationLabel: String
+    val advanceRoundShort: String
+    val advanceOneMinShort: String
+    val advanceTenMinShort: String
+    val advanceOneHourShort: String
+    fun roundsShort(n: Int): String
+    fun minutesShort(n: Int): String
+    fun hoursShort(n: Int): String
+    fun daysShort(n: Int): String
+    val noActiveSpellsHint: String
+
+    // Non-proficient armor penalties
+    fun armorPenaltyBanner(items: String): String
+    val armorPenaltyNotProficient: String
+    val armorPenaltyWeaponDisadv: String
+    val armorPenaltySavesHint: String
+    val armorPenaltySkillsHint: String
+    fun armorPenaltySpellsBanner(items: String): String
+    val disadvantageShortBadge: String
+
+    // Starting equipment & innate spells
+    val applyStartingEquipmentCheckLabel: String
+    val autoProficienciesHint: String
+    val addInnateSpellUpper: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

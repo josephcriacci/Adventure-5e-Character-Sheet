@@ -237,6 +237,9 @@ object CharacterCompendiumSerializer {
             if (cleanName.isEmpty()) null else bg.copy(
                 id = bg.id.ifBlank { slug(cleanName) },
                 name = cleanName,
+                skillProficiencies = bg.skillProficiencies.map { it.trim() }.filter { it.isNotEmpty() },
+                toolProficiencies = bg.toolProficiencies.map { it.trim() }.filter { it.isNotEmpty() },
+                startingEquipment = bg.startingEquipment.map { it.trim() }.filter { it.isNotEmpty() },
                 features = normalizeFeatureTemplates(bg.features)
             )
         }
@@ -248,6 +251,11 @@ object CharacterCompendiumSerializer {
                 id = cls.id.ifBlank { slug(cleanName) },
                 name = cleanName,
                 hitDie = cls.hitDie.takeIf { it in DnDConstants.HIT_DIE_SIZES } ?: 8,
+                savingThrows = cls.savingThrows
+                    .map { it.trim().lowercase(Locale.ROOT) }
+                    .filter { it in DnDConstants.ABILITY_KEYS }
+                    .distinct(),
+                startingEquipment = cls.startingEquipment.map { it.trim() }.filter { it.isNotEmpty() },
                 castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
                 subclassLevel = cls.subclassLevel.coerceIn(1, 20),
                 features = normalizeFeatureTemplates(cls.features),

@@ -37,6 +37,13 @@ internal fun SpellFormDialog(
     var concentration by remember { mutableStateOf(initialSpell.concentration) }
     var ritual by remember { mutableStateOf(initialSpell.ritual) }
     var alwaysPrepared by remember { mutableStateOf(initialSpell.alwaysPrepared) }
+    var duration by remember {
+        mutableStateOf(
+            initialSpell.duration.ifBlank {
+                it.dnd.scheda.domain.rules.SpellDurationRules.extractDurationLine(initialSpell.description)
+            }
+        )
+    }
     var description by remember { mutableStateOf(initialSpell.description) }
 
     val casterOptions = remember(spellcastingClasses, strings.language) {
@@ -77,6 +84,7 @@ internal fun SpellFormDialog(
                     school = DnDConstants.SPELL_SCHOOLS[schoolIdx],
                     concentration = concentration,
                     ritual = ritual,
+                    duration = duration.trim(),
                     cantripKnown = levelIdx == 0 && wasSelected && !isAlwaysPrepared,
                     prepared = levelIdx > 0 && wasSelected && !isAlwaysPrepared,
                     alwaysPrepared = isAlwaysPrepared,
@@ -105,6 +113,7 @@ internal fun SpellFormDialog(
             checked = alwaysPrepared,
             onCheckedChange = { alwaysPrepared = it }
         )
+        AppTextField(strings.spellDurationLabel, duration, { duration = it })
         AppTextField(strings.description, description, { description = it }, singleLine = false, minLines = 3)
     }
 }
@@ -122,6 +131,10 @@ internal fun SpellDetailsDialog(
     val meta = buildList {
         if (!casterClassName.isNullOrBlank()) add(strings.classFieldLabel to casterClassName)
         if (spell.concentration) add(strings.concentrationMetaLabel to strings.yes)
+        val resolvedDur = spell.duration.ifBlank {
+            it.dnd.scheda.domain.rules.SpellDurationRules.extractDurationLine(spell.description)
+        }
+        if (resolvedDur.isNotBlank()) add(strings.spellDurationLabel.substringBefore(" (") to resolvedDur)
         when {
             spell.alwaysPrepared -> {
                 val status = if (isPreparedCaster && spell.level > 0) {

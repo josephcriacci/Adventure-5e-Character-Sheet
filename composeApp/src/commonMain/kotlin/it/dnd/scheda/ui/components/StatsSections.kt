@@ -328,6 +328,15 @@ fun SavingThrowsSection(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
         }
+        if (CharacterRules.hasArmorProficiencyPenalty(sheet)) {
+            Text(
+                text = "⚠ ${strings.armorPenaltySavesHint}",
+                color = AppColors.RedAccent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
         DnDConstants.ABILITY_KEYS.forEachIndexed { idx, key ->
             val manualProficient = if (isEditing) {
                 tempSavingThrows[key] == true
@@ -414,6 +423,15 @@ fun SkillsSection(
         if (sheet.exhaustionLevel >= 1) {
             Text(
                 text = "⚠ ${strings.exhaustionDisadvChecksHint}",
+                color = AppColors.RedAccent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+        if (CharacterRules.hasArmorProficiencyPenalty(sheet)) {
+            Text(
+                text = "⚠ ${strings.armorPenaltySkillsHint}",
                 color = AppColors.RedAccent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -17,10 +17,12 @@ import it.dnd.scheda.domain.model.CompendiumSubclass
 import it.dnd.scheda.domain.model.CompendiumSubclassSpellGrant
 import it.dnd.scheda.domain.model.CompendiumSubclassVariant
 import it.dnd.scheda.domain.model.EquipmentCompendium
+import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.model.SpellItem
+import it.dnd.scheda.domain.model.ToolProficiency
 import java.util.Locale
 import java.util.UUID
 
@@ -169,7 +171,16 @@ object CharacterCompendiumSync {
             }
             comp.backgrounds.forEach { bg ->
                 val key = bg.id.ifBlank { bg.name }.lowercase(Locale.ROOT)
-                backgroundsByKey[key] = bg
+                val prev = backgroundsByKey[key]
+                backgroundsByKey[key] = if (prev == null) {
+                    bg
+                } else {
+                    bg.copy(
+                        skillProficiencies = if (bg.skillProficiencies.isNotEmpty()) bg.skillProficiencies else prev.skillProficiencies,
+                        toolProficiencies = if (bg.toolProficiencies.isNotEmpty()) bg.toolProficiencies else prev.toolProficiencies,
+                        startingEquipment = if (bg.startingEquipment.isNotEmpty()) bg.startingEquipment else prev.startingEquipment
+                    )
+                }
             }
             comp.classes.forEach { cls ->
                 val existingEntry = classesByKey.entries.firstOrNull { (_, existing) ->
@@ -253,6 +264,8 @@ object CharacterCompendiumSync {
                         existing.features
                     }
                     classesByKey[existingEntry.key] = existing.copy(
+                        savingThrows = if (cls.savingThrows.isNotEmpty()) cls.savingThrows else existing.savingThrows,
+                        startingEquipment = if (cls.startingEquipment.isNotEmpty()) cls.startingEquipment else existing.startingEquipment,
                         subclassFeatureLevels = mergedSubLevels,
                         features = mergedFeatures,
                         subclasses = mergedSubclasses.values.toList(),
@@ -299,16 +312,20 @@ object CharacterCompendiumSync {
     ): List<FeatureItem> {
         val desired = mutableListOf<FeatureItem>()
 
+        val totalLevel = classEntries.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
+
         catalog.findRaceByName(raceName)?.let { race ->
-            race.traits.forEach { trait ->
-                val tag = "race:${race.id}:${featureKey(trait)}"
-                desired.add(
-                    trait.toFeatureItem(
-                        category = "Racial Trait",
-                        sourceTag = tag
+            race.traits
+                .filter { it.minLevel <= totalLevel }
+                .forEach { trait ->
+                    val tag = "race:${race.id}:${featureKey(trait)}"
+                    desired.add(
+                        trait.toFeatureItem(
+                            category = "Racial Trait",
+                            sourceTag = tag
+                        )
                     )
-                )
-            }
+                }
         }
 
         catalog.findBackgroundByName(backgroundName)?.let { bg ->
@@ -434,29 +451,31 @@ object CharacterCompendiumSync {
                 val needsMultiplierBackfill = target.useScaling == "level_x5" && feat.useScaling == "none"
                 val needsProfBackfill = target.useScaling in setOf("proficiency", "proficiency_x2") &&
                     feat.useScaling != target.useScaling
+                val needsDailyUseBackfill = feat.isPassive && !target.isPassive && !target.unlimitedUses && target.baseUses > 0
                 val needsValueBackfill = target.valueByLevel.isNotEmpty() && feat.valueByLevel != target.valueByLevel
                 if (
                     needsThresholdBackfill ||
                     needsRechargeBackfill ||
                     needsMultiplierBackfill ||
                     needsProfBackfill ||
+                    needsDailyUseBackfill ||
                     needsValueBackfill
                 ) {
                     feat.copy(
-                        isPassive = if (needsProfBackfill) target.isPassive else feat.isPassive,
-                        unlimitedUses = if (needsProfBackfill) target.unlimitedUses else feat.unlimitedUses,
-                        useScaling = if (needsThresholdBackfill || needsMultiplierBackfill || needsProfBackfill) {
+                        isPassive = if (needsProfBackfill || needsDailyUseBackfill) target.isPassive else feat.isPassive,
+                        unlimitedUses = if (needsProfBackfill || needsDailyUseBackfill) target.unlimitedUses else feat.unlimitedUses,
+                        useScaling = if (needsThresholdBackfill || needsMultiplierBackfill || needsProfBackfill || needsDailyUseBackfill) {
                             target.useScaling
                         } else {
                             feat.useScaling
                         },
-                        baseUses = if (needsMultiplierBackfill || needsProfBackfill) target.baseUses else feat.baseUses,
+                        baseUses = if (needsMultiplierBackfill || needsProfBackfill || needsDailyUseBackfill) target.baseUses else feat.baseUses,
                         usesByLevel = when {
                             needsProfBackfill -> target.usesByLevel
                             needsThresholdBackfill -> target.usesByLevel
                             else -> feat.usesByLevel
                         },
-                        recharge = if (needsProfBackfill) target.recharge else feat.recharge,
+                        recharge = if (needsProfBackfill || needsDailyUseBackfill) target.recharge else feat.recharge,
                         rechargeByLevel = if (needsRechargeBackfill) target.rechargeByLevel else feat.rechargeByLevel,
                         valueByLevel = if (needsValueBackfill) target.valueByLevel else feat.valueByLevel
                     )
@@ -816,13 +835,21 @@ object CharacterCompendiumSync {
         val localizedItems = sheet.equipment.map { item ->
             if (item.customText) return@map item
             val tag = item.sourceTag.trim()
+            val eqMarkerIdx = tag.indexOf("eq:")
             val key = when {
-                tag.startsWith("eq:") -> tag.removePrefix("eq:").trim().lowercase(Locale.ROOT)
-                tag.isEmpty() -> nameToId[item.name.trim().lowercase(Locale.ROOT)] ?: return@map item
+                eqMarkerIdx >= 0 -> tag.substring(eqMarkerIdx + 3).trim().lowercase(Locale.ROOT)
+                tag.isEmpty() || tag.startsWith("start_bg:") || tag.startsWith("start_cls:") ->
+                    nameToId[item.name.trim().lowercase(Locale.ROOT)] ?: return@map item
                 else -> return@map item
             }
             val target = byId[key] ?: return@map item
-            val nextTag = "eq:${target.id.trim()}"
+            val nextTag = if (eqMarkerIdx > 0) {
+                "${tag.substring(0, eqMarkerIdx)}eq:${target.id.trim()}"
+            } else if (tag.isEmpty() || tag.startsWith("eq:")) {
+                "eq:${target.id.trim()}"
+            } else {
+                tag
+            }
             val nextName = target.name.trim()
             val nextDesc = target.description.trim()
             val nextProps = if (item.type == "Weapon") target.properties.trim() else item.properties
@@ -1535,6 +1562,596 @@ object CharacterCompendiumSync {
             }
         }
         return byId.values.toList()
+    }
+
+    private val STANDARD_CLASS_SAVING_THROWS: Map<String, List<String>> = mapOf(
+        "artificer" to listOf("con", "int"),
+        "barbarian" to listOf("str", "con"),
+        "bard" to listOf("dex", "cha"),
+        "cleric" to listOf("wis", "cha"),
+        "druid" to listOf("int", "wis"),
+        "fighter" to listOf("str", "con"),
+        "monk" to listOf("str", "dex"),
+        "paladin" to listOf("wis", "cha"),
+        "ranger" to listOf("str", "dex"),
+        "rogue" to listOf("dex", "int"),
+        "sorcerer" to listOf("con", "cha"),
+        "warlock" to listOf("wis", "cha"),
+        "wizard" to listOf("int", "wis")
+    )
+
+    private data class StartingItemSpec(
+        val equipmentId: String = "",
+        val fallbackNameEn: String,
+        val fallbackNameIt: String = fallbackNameEn,
+        val quantity: Int = 1,
+        val type: String = "Other"
+    )
+
+    private val STANDARD_CLASS_STARTING_EQUIPMENT: Map<String, List<StartingItemSpec>> = mapOf(
+        "artificer" to listOf(
+            StartingItemSpec("studded_leather", "Studded leather", "Cuoio borchiato", 1, "Armor"),
+            StartingItemSpec("crossbow_light", "Crossbow, light", "Balestra leggera", 1, "Weapon"),
+            StartingItemSpec("crossbow_bolts_20", "Crossbow bolts (20)", "Quadrelli da balestra (20)", 1, "Consumable"),
+            StartingItemSpec("thieves_tools", "Thieves' tools", "Arnesi da scasso", 1, "Other"),
+            StartingItemSpec("dungeoneers_pack", "Dungeoneer's Pack", "Dotazione da avventuriero", 1, "Other")
+        ),
+        "barbarian" to listOf(
+            StartingItemSpec("greataxe", "Greataxe", "Ascia bipenne", 1, "Weapon"),
+            StartingItemSpec("handaxe", "Handaxe", "Ascia", 2, "Weapon"),
+            StartingItemSpec("javelin", "Javelin", "Giavellotto", 4, "Weapon"),
+            StartingItemSpec("explorers_pack", "Explorer's Pack", "Dotazione da esploratore", 1, "Other")
+        ),
+        "bard" to listOf(
+            StartingItemSpec("leather", "Leather", "Cuoio", 1, "Armor"),
+            StartingItemSpec("rapier", "Rapier", "Stocco", 1, "Weapon"),
+            StartingItemSpec("dagger", "Dagger", "Pugnale", 1, "Weapon"),
+            StartingItemSpec("lute", "Musical Instrument: Lute", "Strumento musicale: Liuto", 1, "Other"),
+            StartingItemSpec("diplomats_pack", "Diplomat's Pack", "Dotazione da diplomatico", 1, "Other")
+        ),
+        "cleric" to listOf(
+            StartingItemSpec("scale_mail", "Scale mail", "Corazza a scaglie", 1, "Armor"),
+            StartingItemSpec("shield", "Shield", "Scudo", 1, "Shield"),
+            StartingItemSpec("mace", "Mace", "Mazza", 1, "Weapon"),
+            StartingItemSpec("crossbow_light", "Crossbow, light", "Balestra leggera", 1, "Weapon"),
+            StartingItemSpec("crossbow_bolts_20", "Crossbow bolts (20)", "Quadrelli da balestra (20)", 1, "Consumable"),
+            StartingItemSpec("amulet", "Holy Symbol: Amulet", "Simbolo sacro: Amuleto", 1, "Other"),
+            StartingItemSpec("priests_pack", "Priest's Pack", "Dotazione da sacerdote", 1, "Other")
+        ),
+        "druid" to listOf(
+            StartingItemSpec("leather", "Leather", "Cuoio", 1, "Armor"),
+            StartingItemSpec("shield", "Shield", "Scudo", 1, "Shield"),
+            StartingItemSpec("scimitar", "Scimitar", "Scimitarra", 1, "Weapon"),
+            StartingItemSpec("wooden_staff", "Druidic Focus: Wooden Staff", "Focus druidico: Bastone di legno", 1, "Other"),
+            StartingItemSpec("explorers_pack", "Explorer's Pack", "Dotazione da esploratore", 1, "Other")
+        ),
+        "fighter" to listOf(
+            StartingItemSpec("chain_mail", "Chain mail", "Cotta di maglia", 1, "Armor"),
+            StartingItemSpec("shield", "Shield", "Scudo", 1, "Shield"),
+            StartingItemSpec("longsword", "Longsword", "Spada lunga", 1, "Weapon"),
+            StartingItemSpec("crossbow_light", "Crossbow, light", "Balestra leggera", 1, "Weapon"),
+            StartingItemSpec("crossbow_bolts_20", "Crossbow bolts (20)", "Quadrelli da balestra (20)", 1, "Consumable"),
+            StartingItemSpec("dungeoneers_pack", "Dungeoneer's Pack", "Dotazione da avventuriero", 1, "Other")
+        ),
+        "monk" to listOf(
+            StartingItemSpec("shortsword", "Shortsword", "Spada corta", 1, "Weapon"),
+            StartingItemSpec("dart", "Dart", "Dardo", 10, "Weapon"),
+            StartingItemSpec("explorers_pack", "Explorer's Pack", "Dotazione da esploratore", 1, "Other")
+        ),
+        "paladin" to listOf(
+            StartingItemSpec("chain_mail", "Chain mail", "Cotta di maglia", 1, "Armor"),
+            StartingItemSpec("shield", "Shield", "Scudo", 1, "Shield"),
+            StartingItemSpec("longsword", "Longsword", "Spada lunga", 1, "Weapon"),
+            StartingItemSpec("javelin", "Javelin", "Giavellotto", 5, "Weapon"),
+            StartingItemSpec("amulet", "Holy Symbol: Amulet", "Simbolo sacro: Amuleto", 1, "Other"),
+            StartingItemSpec("explorers_pack", "Explorer's Pack", "Dotazione da esploratore", 1, "Other")
+        ),
+        "ranger" to listOf(
+            StartingItemSpec("scale_mail", "Scale mail", "Corazza a scaglie", 1, "Armor"),
+            StartingItemSpec("shortsword", "Shortsword", "Spada corta", 2, "Weapon"),
+            StartingItemSpec("longbow", "Longbow", "Arco lungo", 1, "Weapon"),
+            StartingItemSpec("arrows_20", "Arrows (20)", "Frecce (20)", 1, "Consumable"),
+            StartingItemSpec("explorers_pack", "Explorer's Pack", "Dotazione da esploratore", 1, "Other")
+        ),
+        "rogue" to listOf(
+            StartingItemSpec("leather", "Leather", "Cuoio", 1, "Armor"),
+            StartingItemSpec("rapier", "Rapier", "Stocco", 1, "Weapon"),
+            StartingItemSpec("shortbow", "Shortbow", "Arco corto", 1, "Weapon"),
+            StartingItemSpec("arrows_20", "Arrows (20)", "Frecce (20)", 1, "Consumable"),
+            StartingItemSpec("dagger", "Dagger", "Pugnale", 2, "Weapon"),
+            StartingItemSpec("thieves_tools", "Thieves' tools", "Arnesi da scasso", 1, "Other"),
+            StartingItemSpec("burglars_pack", "Burglar's Pack", "Dotazione da scassinatore", 1, "Other")
+        ),
+        "sorcerer" to listOf(
+            StartingItemSpec("crossbow_light", "Crossbow, light", "Balestra leggera", 1, "Weapon"),
+            StartingItemSpec("crossbow_bolts_20", "Crossbow bolts (20)", "Quadrelli da balestra (20)", 1, "Consumable"),
+            StartingItemSpec("dagger", "Dagger", "Pugnale", 2, "Weapon"),
+            StartingItemSpec("component_pouch", "Component pouch", "Borsa per componenti", 1, "Other"),
+            StartingItemSpec("dungeoneers_pack", "Dungeoneer's Pack", "Dotazione da avventuriero", 1, "Other")
+        ),
+        "warlock" to listOf(
+            StartingItemSpec("leather", "Leather", "Cuoio", 1, "Armor"),
+            StartingItemSpec("crossbow_light", "Crossbow, light", "Balestra leggera", 1, "Weapon"),
+            StartingItemSpec("crossbow_bolts_20", "Crossbow bolts (20)", "Quadrelli da balestra (20)", 1, "Consumable"),
+            StartingItemSpec("dagger", "Dagger", "Pugnale", 2, "Weapon"),
+            StartingItemSpec("component_pouch", "Component pouch", "Borsa per componenti", 1, "Other"),
+            StartingItemSpec("scholars_pack", "Scholar's Pack", "Dotazione da studioso", 1, "Other")
+        ),
+        "wizard" to listOf(
+            StartingItemSpec("quarterstaff", "Quarterstaff", "Bastone ferrato", 1, "Weapon"),
+            StartingItemSpec("component_pouch", "Component pouch", "Borsa per componenti", 1, "Other"),
+            StartingItemSpec("spellbook", "Spellbook", "Libro degli incantesimi", 1, "Other"),
+            StartingItemSpec("scholars_pack", "Scholar's Pack", "Dotazione da studioso", 1, "Other")
+        )
+    )
+
+    private val SKILL_NAME_TO_INDEX: Map<String, Int> = mapOf(
+        "acrobatics" to 0, "acrobazia" to 0,
+        "animal handling" to 1, "addestrare animali" to 1,
+        "arcana" to 2, "arcano" to 2,
+        "athletics" to 3, "atletica" to 3,
+        "stealth" to 4, "furtività" to 4, "furtivita" to 4,
+        "investigation" to 5, "indagare" to 5,
+        "deception" to 6, "inganno" to 6,
+        "intimidation" to 7, "intimidire" to 7,
+        "performance" to 8, "intrattenere" to 8,
+        "insight" to 9, "intuizione" to 9,
+        "medicine" to 10, "medicina" to 10,
+        "nature" to 11, "natura" to 11,
+        "perception" to 12, "percezione" to 12,
+        "persuasion" to 13, "persuasione" to 13,
+        "sleight of hand" to 14, "rapidità di mano" to 14, "rapidita di mano" to 14,
+        "religion" to 15, "religione" to 15,
+        "survival" to 16, "sopravvivenza" to 16,
+        "history" to 17, "storia" to 17
+    )
+
+    private val TOOL_NAME_ALIAS_TO_EQ_ID: Map<String, String> = mapOf(
+        "dagger" to "dagger", "daggers" to "dagger", "pugnale" to "dagger", "pugnali" to "dagger",
+        "quarterstaff" to "quarterstaff", "bastone ferrato" to "quarterstaff",
+        "club" to "club", "randello" to "club",
+        "sickle" to "sickle", "falcetto" to "sickle",
+        "shortbow" to "shortbow", "arco corto" to "shortbow",
+        "longbow" to "longbow", "arco lungo" to "longbow",
+        "shortsword" to "shortsword", "spada corta" to "shortsword",
+        "longsword" to "longsword", "spada lunga" to "longsword",
+        "rapier" to "rapier", "stocco" to "rapier",
+        "scimitar" to "scimitar", "scimitarra" to "scimitar",
+        "mace" to "mace", "mazza" to "mace",
+        "javelin" to "javelin", "javelins" to "javelin", "giavellotto" to "javelin", "giavellotti" to "javelin",
+        "handaxe" to "handaxe", "handaxes" to "handaxe", "ascia" to "handaxe",
+        "greataxe" to "greataxe", "ascia bipenne" to "greataxe",
+        "shield" to "shield", "scudo" to "shield",
+        "leather armor" to "leather", "leather" to "leather", "cuoio" to "leather", "armatura di cuoio" to "leather",
+        "studded leather" to "studded_leather", "cuoio borchiato" to "studded_leather",
+        "chain mail" to "chain_mail", "cotta di maglia" to "chain_mail",
+        "scale mail" to "scale_mail", "corazza a scaglie" to "scale_mail",
+        "pouch" to "pouch", "belt pouch" to "pouch", "borsa" to "pouch", "scarsella" to "pouch",
+        "component pouch" to "component_pouch", "borsa per componenti" to "component_pouch",
+        "backpack" to "backpack", "zaino" to "backpack",
+        "crowbar" to "crowbar", "piede di porco" to "crowbar",
+        "torch" to "torch", "torches" to "torch", "torcia" to "torch", "torce" to "torch",
+        "lantern" to "lantern_hooded", "bullseye lantern" to "lantern_bullseye",
+        "bedroll" to "bedroll", "giaciglio" to "bedroll",
+        "ink" to "ink_1_ounce_bottle", "bottle of ink" to "ink_1_ounce_bottle", "boccetta d'inchiostro" to "ink_1_ounce_bottle",
+        "ink pen" to "ink_pen", "pennino" to "ink_pen",
+        "parchment" to "parchment_one_sheet", "pergamena" to "parchment_one_sheet",
+        "traveler's clothes" to "clothes_travelers", "set of traveler's clothes" to "clothes_travelers",
+        "abito da viaggio" to "clothes_travelers", "vesti da viaggio" to "clothes_travelers",
+        "common clothes" to "clothes_common", "set of common clothes" to "clothes_common",
+        "abiti comuni" to "clothes_common", "abito comune" to "clothes_common",
+        "fine clothes" to "clothes_fine", "set of fine clothes" to "clothes_fine",
+        "abiti eleganti" to "clothes_fine", "abito elegante" to "clothes_fine",
+        "costume" to "clothes_costume", "costume clothes" to "clothes_costume",
+        "holy symbol" to "amulet", "simbolo sacro" to "amulet",
+        "prayer book" to "book", "libro di preghiere" to "book", "book" to "book", "libro" to "book",
+        "spellbook" to "spellbook", "libro degli incantesimi" to "spellbook",
+        "shovel" to "shovel", "pala" to "shovel",
+        "iron pot" to "pot_iron", "pentola di ferro" to "pot_iron",
+        "rope" to "rope_hempen_50_feet", "hempen rope" to "rope_hempen_50_feet", "corda" to "rope_hempen_50_feet",
+        "thieves' tools" to "thieves_tools", "arnesi da scasso" to "thieves_tools",
+        "disguise kit" to "disguise_kit", "kit da camuffamento" to "disguise_kit", "trucco per camuffamento" to "disguise_kit",
+        "forgery kit" to "forgery_kit", "kit da falsificazione" to "forgery_kit", "kit da falsario" to "forgery_kit",
+        "herbalism kit" to "herbalism_kit", "borsa da erborista" to "herbalism_kit",
+        "healer's kit" to "healers_kit", "borsa del guaritore" to "healers_kit",
+        "alchemist's supplies" to "alchemists_supplies", "scorte da alchimista" to "alchemists_supplies",
+        "smith's tools" to "smiths_tools", "strumenti da fabbro" to "smiths_tools",
+        "tinker's tools" to "tinkers_tools", "strumenti da riparatore" to "tinkers_tools",
+        "cartographer's tools" to "cartographers_tools", "strumenti da cartografo" to "cartographers_tools",
+        "navigator's tools" to "navigators_tools", "strumenti da navigatore" to "navigators_tools",
+        "signet ring" to "signet_ring", "anello con sigillo" to "signet_ring",
+        "trinket" to "trinket", "gingillo" to "trinket",
+        "stick of incense" to "incense", "sticks of incense" to "incense", "bastoncino d'incenso" to "incense"
+    )
+
+    fun syncFirstClassSavingThrows(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): CharacterSheet {
+        val firstClass = sheet.effectiveHitDice.firstOrNull() ?: return sheet
+        val rawName = firstClass.className.trim()
+        if (rawName.isEmpty()) return sheet
+        val compClass = catalog.findClassByName(rawName)
+        val canonicalId = SpellcastingProgression.canonicalClassId(compClass?.id?.ifBlank { compClass.name } ?: rawName)
+        val targetSaves = compClass?.savingThrows?.takeIf { it.isNotEmpty() }
+            ?: STANDARD_CLASS_SAVING_THROWS[canonicalId].orEmpty()
+        if (targetSaves.isEmpty()) return sheet
+        if (targetSaves == sheet.autoSaveProficiencies) return sheet
+
+        val updatedSaves = sheet.saves.toMutableMap()
+        sheet.autoSaveProficiencies.forEach { oldKey ->
+            if (oldKey !in targetSaves) {
+                updatedSaves[oldKey] = false
+            }
+        }
+        targetSaves.forEach { key ->
+            updatedSaves[key] = true
+        }
+        return sheet.copy(
+            saves = updatedSaves,
+            autoSaveProficiencies = targetSaves
+        )
+    }
+
+    fun syncBackgroundProficiencies(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): CharacterSheet {
+        val bg = catalog.findBackgroundByName(sheet.background)
+        if (bg == null) {
+            if (sheet.autoBackgroundSkills.isEmpty() && sheet.toolEntries.none { it.sourceTag.startsWith("bg_tool:") }) {
+                return sheet
+            }
+            val cleanedSkills = sheet.skills.toMutableMap()
+            sheet.autoBackgroundSkills.forEach { idx ->
+                val cur = cleanedSkills[idx.toString()] ?: 0
+                if (cur == 2) cleanedSkills[idx.toString()] = 0
+            }
+            val cleanedTools = sheet.effectiveToolProficiencies.filterNot { it.sourceTag.startsWith("bg_tool:") }
+            return sheet.copy(
+                skills = cleanedSkills,
+                autoBackgroundSkills = emptyList(),
+                toolEntries = cleanedTools,
+                toolProficiencies = cleanedTools.map { it.name }
+            )
+        }
+
+        // 1. Parse background skill proficiencies
+        val skillNames = bg.skillProficiencies.ifEmpty {
+            val featDesc = bg.features.firstOrNull {
+                it.id.equals("skill_proficiencies", ignoreCase = true)
+            }?.description.orEmpty()
+            extractSkillNamesFromDescription(featDesc)
+        }
+        val targetSkillIndices = skillNames
+            .mapNotNull { SKILL_NAME_TO_INDEX[it.trim().lowercase(Locale.ROOT)] }
+            .distinct()
+
+        val updatedSkills = sheet.skills.toMutableMap()
+        var nextAutoSkills = sheet.autoBackgroundSkills
+        if (targetSkillIndices != sheet.autoBackgroundSkills) {
+            sheet.autoBackgroundSkills.forEach { oldIdx ->
+                if (oldIdx !in targetSkillIndices) {
+                    val cur = updatedSkills[oldIdx.toString()] ?: 0
+                    if (cur == 2) updatedSkills[oldIdx.toString()] = 0
+                }
+            }
+            targetSkillIndices.forEach { newIdx ->
+                val cur = updatedSkills[newIdx.toString()] ?: 0
+                if (cur < 2) updatedSkills[newIdx.toString()] = 2
+            }
+            nextAutoSkills = targetSkillIndices
+        }
+
+        // 2. Parse background tool proficiencies
+        val rawToolNames = bg.toolProficiencies.ifEmpty {
+            val featDesc = bg.features.firstOrNull {
+                it.id.equals("tool_proficiencies", ignoreCase = true)
+            }?.description.orEmpty()
+            extractToolNamesFromDescription(featDesc)
+        }
+        val prefix = "bg_tool:${bg.id}:"
+        val existingTools = sheet.effectiveToolProficiencies
+        val manualAndOtherTools = existingTools.filterNot { it.sourceTag.startsWith("bg_tool:") }
+        val existingSameBgByTag = existingTools
+            .filter { it.sourceTag.startsWith(prefix) }
+            .associateBy { it.sourceTag }
+
+        val desiredBgTools = rawToolNames.mapNotNull { rawTool ->
+            val clean = rawTool.trim().replace(Regex("^(?:one|two|a|an|un|una|due)\\s+", RegexOption.IGNORE_CASE), "")
+                .trim().trimEnd('.')
+            if (clean.isBlank()) return@mapNotNull null
+            val tag = "$prefix${slug(clean)}"
+            existingSameBgByTag[tag]?.copy(name = clean) ?: ToolProficiency(
+                name = clean,
+                proficiencyLevel = 2,
+                abilityKey = "",
+                sourceTag = tag
+            )
+        }
+
+        val combinedTools = (manualAndOtherTools + desiredBgTools).distinctBy {
+            it.sourceTag.ifBlank { it.name.trim().lowercase(Locale.ROOT) }
+        }
+        val toolNamesList = combinedTools.map { it.name }
+
+        return if (
+            updatedSkills != sheet.skills ||
+            nextAutoSkills != sheet.autoBackgroundSkills ||
+            combinedTools != sheet.toolEntries
+        ) {
+            sheet.copy(
+                skills = updatedSkills,
+                autoBackgroundSkills = nextAutoSkills,
+                toolEntries = combinedTools,
+                toolProficiencies = toolNamesList
+            )
+        } else {
+            sheet
+        }
+    }
+
+    private fun extractSkillNamesFromDescription(desc: String): List<String> {
+        if (desc.isBlank()) return emptyList()
+        val lower = desc.lowercase(Locale.ROOT)
+        return SKILL_NAME_TO_INDEX.keys
+            .filter { key ->
+                Regex("(?<![\\p{L}])${Regex.escape(key)}(?![\\p{L}])").containsMatchIn(lower)
+            }
+            .distinctBy { SKILL_NAME_TO_INDEX[it] }
+    }
+
+    private fun extractToolNamesFromDescription(desc: String): List<String> {
+        val clean = desc.trim()
+        if (clean.isBlank()) return emptyList()
+        val lower = clean.lowercase(Locale.ROOT)
+        if (lower in setOf("none", "nessuna", "nessuno", "—", "-")) return emptyList()
+        // If it lists "X or Y" / "one type of ..." / "un tipo di ...", take the first concrete choice or clean phrase
+        val firstClause = clean
+            .split(Regex("\\s+(?:or|oppure)\\s+", RegexOption.IGNORE_CASE))
+            .firstOrNull()
+            .orEmpty()
+        return firstClause
+            .split(Regex(",|\\s+(?:and|e)\\s+", RegexOption.IGNORE_CASE))
+            .map { it.trim().trimEnd('.', ';') }
+            .filter { token ->
+                val tLow = token.lowercase(Locale.ROOT)
+                token.isNotBlank() &&
+                    !tLow.contains("your choice") &&
+                    !tLow.contains("a tua scelta") &&
+                    !tLow.startsWith("one ") &&
+                    !tLow.startsWith("two ") &&
+                    !tLow.startsWith("any ")
+            }
+    }
+
+    fun syncStartingEquipment(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog,
+        equipmentCompendiums: List<EquipmentCompendium>,
+        includeClass: Boolean = true,
+        includeBackground: Boolean = true,
+        language: AppLanguage = AppLanguage.ENGLISH
+    ): CharacterSheet {
+        val byId = linkedMapOf<String, it.dnd.scheda.domain.model.CompendiumEquipment>()
+        val byName = linkedMapOf<String, it.dnd.scheda.domain.model.CompendiumEquipment>()
+        equipmentCompendiums.forEach { comp ->
+            comp.items.forEach { eq ->
+                val idLow = eq.id.trim().lowercase(Locale.ROOT)
+                val nameLow = eq.name.trim().lowercase(Locale.ROOT)
+                if (idLow.isNotEmpty()) byId.putIfAbsent(idLow, eq)
+                if (nameLow.isNotEmpty()) byName.putIfAbsent(nameLow, eq)
+            }
+        }
+
+        var workingEquipment = sheet.equipment.toMutableList()
+        var workingGold = sheet.gold
+        val grantedTags = sheet.grantedStartingEquipmentTags.toMutableList()
+
+        // 1. Starting equipment for First Class
+        if (includeClass) {
+            val firstClass = sheet.effectiveHitDice.firstOrNull()
+            val className = firstClass?.className?.trim().orEmpty()
+            val compClass = catalog.findClassByName(className)
+            val classId = compClass?.id?.ifBlank { slug(compClass.name) }
+                ?: SpellcastingProgression.canonicalClassId(className).takeIf { className.isNotEmpty() }
+                ?: ""
+            if (classId.isNotEmpty()) {
+                val clsGrantKey = "cls:$classId"
+                if (clsGrantKey !in grantedTags) {
+                    // Remove old auto-granted starting class gear when swapping starting class
+                    val oldClsGrant = grantedTags.firstOrNull { it.startsWith("cls:") && it != clsGrantKey }
+                    if (oldClsGrant != null) {
+                        val oldId = oldClsGrant.removePrefix("cls:")
+                        workingEquipment.removeAll { it.sourceTag.startsWith("start_cls:$oldId:") }
+                        grantedTags.remove(oldClsGrant)
+                    }
+
+                    val canonicalId = SpellcastingProgression.canonicalClassId(compClass?.id?.ifBlank { compClass.name } ?: className)
+                    val classItems: List<StartingItemSpec> = if (compClass != null && compClass.startingEquipment.isNotEmpty()) {
+                        parseEquipmentTextItems(compClass.startingEquipment.joinToString(", ")).first
+                    } else {
+                        STANDARD_CLASS_STARTING_EQUIPMENT[canonicalId].orEmpty()
+                    }
+                    classItems.forEach { spec ->
+                        val item = resolveStartingEquipmentItem(
+                            spec = spec,
+                            tagPrefix = "start_cls:$classId:",
+                            byId = byId,
+                            byName = byName,
+                            language = language
+                        )
+                        mergeStartingItemIntoList(workingEquipment, item)
+                    }
+                    grantedTags.add(clsGrantKey)
+                }
+            }
+        }
+
+        // 2. Starting equipment for Background
+        if (includeBackground) {
+            val bg = catalog.findBackgroundByName(sheet.background)
+            if (bg != null) {
+                val bgGrantKey = "bg:${bg.id}"
+                if (bgGrantKey !in grantedTags) {
+                    val oldBgGrant = grantedTags.firstOrNull { it.startsWith("bg:") && it != bgGrantKey }
+                    if (oldBgGrant != null) {
+                        val oldId = oldBgGrant.removePrefix("bg:")
+                        workingEquipment.removeAll { it.sourceTag.startsWith("start_bg:$oldId:") }
+                        grantedTags.remove(oldBgGrant)
+                    }
+
+                    val rawText = if (bg.startingEquipment.isNotEmpty()) {
+                        bg.startingEquipment.joinToString(", ")
+                    } else {
+                        bg.features.firstOrNull { it.id.equals("equipment", ignoreCase = true) }?.description.orEmpty()
+                    }
+                    val (bgItems, parsedGold) = parseEquipmentTextItems(rawText)
+                    bgItems.forEach { spec ->
+                        val item = resolveStartingEquipmentItem(
+                            spec = spec,
+                            tagPrefix = "start_bg:${bg.id}:",
+                            byId = byId,
+                            byName = byName,
+                            language = language
+                        )
+                        mergeStartingItemIntoList(workingEquipment, item)
+                    }
+                    if (parsedGold > 0) {
+                        workingGold += parsedGold
+                    }
+                    grantedTags.add(bgGrantKey)
+                }
+            }
+        }
+
+        return if (
+            workingEquipment != sheet.equipment ||
+            workingGold != sheet.gold ||
+            grantedTags != sheet.grantedStartingEquipmentTags
+        ) {
+            sheet.copy(
+                equipment = workingEquipment,
+                gold = workingGold,
+                grantedStartingEquipmentTags = grantedTags
+            )
+        } else {
+            sheet
+        }
+    }
+
+    private fun resolveStartingEquipmentItem(
+        spec: StartingItemSpec,
+        tagPrefix: String,
+        byId: Map<String, it.dnd.scheda.domain.model.CompendiumEquipment>,
+        byName: Map<String, it.dnd.scheda.domain.model.CompendiumEquipment>,
+        language: AppLanguage
+    ): EquipmentItem {
+        val eqMatch = byId[spec.equipmentId.lowercase(Locale.ROOT)]
+            ?: byName[spec.fallbackNameEn.lowercase(Locale.ROOT)]
+            ?: byName[spec.fallbackNameIt.lowercase(Locale.ROOT)]
+            ?: TOOL_NAME_ALIAS_TO_EQ_ID[spec.fallbackNameEn.lowercase(Locale.ROOT)]?.let { byId[it] }
+        if (eqMatch != null) {
+            val base = eqMatch.toEquipmentItem(isBuiltIn = true)
+            val qty = maxOf(1, spec.quantity)
+            return base.copy(
+                quantity = if (base.type == "Consumable" || base.type == "Other") maxOf(base.quantity, qty) else qty,
+                sourceTag = "${tagPrefix}eq:${eqMatch.id.trim()}"
+            )
+        }
+        val displayName = if (language == AppLanguage.ITALIAN) spec.fallbackNameIt else spec.fallbackNameEn
+        return EquipmentItem(
+            name = displayName,
+            type = spec.type,
+            quantity = maxOf(1, spec.quantity),
+            sourceTag = "$tagPrefix${slug(spec.fallbackNameEn)}"
+        )
+    }
+
+    private fun mergeStartingItemIntoList(
+        list: MutableList<EquipmentItem>,
+        item: EquipmentItem
+    ) {
+        val isStackable = item.type == "Consumable" || item.type == "Other"
+        if (isStackable) {
+            val matchIdx = list.indexOfFirst { existing ->
+                existing.type == item.type &&
+                    existing.name.trim().equals(item.name.trim(), ignoreCase = true) &&
+                    existing.usesPerUnit == item.usesPerUnit
+            }
+            if (matchIdx >= 0) {
+                val existing = list[matchIdx]
+                list[matchIdx] = existing.copy(
+                    quantity = maxOf(0, existing.quantity) + maxOf(1, item.quantity)
+                )
+                return
+            }
+        }
+        list.add(item)
+    }
+
+    private fun parseEquipmentTextItems(rawText: String): Pair<List<StartingItemSpec>, Int> {
+        if (rawText.isBlank()) return emptyList<StartingItemSpec>() to 0
+        // Trim trailing background feature blurbs if concatenated (e.g. "Longevity ..." in Astral Drifter)
+        val clean = rawText
+            .replace(Regex("\\s*\\([^)]*\\)"), "")
+            .trim()
+
+        var gold = 0
+        val specs = mutableListOf<StartingItemSpec>()
+
+        val tokens = clean
+            .split(Regex(",|\\s+(?:and|e)\\s+(?=[a-zA-Z0-9])", RegexOption.IGNORE_CASE))
+            .map { it.trim().trimEnd('.', ';') }
+            .filter { it.isNotBlank() }
+
+        for (rawToken in tokens) {
+            var token = rawToken
+            // Extract gold coins like "containing 15 gp" or "con 15 mo" or "15 gp"
+            val coinMatch = Regex("(\\d+)\\s*(?:gp|mo)\\b", RegexOption.IGNORE_CASE).find(token)
+            if (coinMatch != null) {
+                gold += coinMatch.groupValues[1].toIntOrNull() ?: 0
+                token = token
+                    .replace(Regex("(?:containing|with|con)?\\s*\\d+\\s*(?:gp|mo)\\b", RegexOption.IGNORE_CASE), "")
+                    .trim()
+                if (token.isBlank()) continue
+            }
+
+            // Pick first option if "X or Y" / "X o Y" / "X oppure Y"
+            token = token
+                .split(Regex("\\s+(?:or|o|oppure)\\s+", RegexOption.IGNORE_CASE))
+                .firstOrNull()
+                .orEmpty()
+                .trim()
+            if (token.isBlank()) continue
+
+            // Parse leading quantity or article ("a ", "an ", "un ", "una ", "5 ", "two ", etc.)
+            var qty = 1
+            val numMatch = Regex("^(\\d+)\\s+(.+)$").find(token)
+            if (numMatch != null) {
+                qty = (numMatch.groupValues[1].toIntOrNull() ?: 1).coerceIn(1, 999)
+                token = numMatch.groupValues[2].trim()
+            } else {
+                token = token.replace(
+                    Regex("^(?:a|an|one|un['’]?|una|uno|some|del|della|dei|delle)\\s+", RegexOption.IGNORE_CASE),
+                    ""
+                ).trim()
+            }
+            if (token.isBlank()) continue
+
+            val cleanName = token.replaceFirstChar { it.titlecase(Locale.ROOT) }
+            val eqId = TOOL_NAME_ALIAS_TO_EQ_ID[token.lowercase(Locale.ROOT)].orEmpty()
+            specs.add(
+                StartingItemSpec(
+                    equipmentId = eqId,
+                    fallbackNameEn = cleanName,
+                    fallbackNameIt = cleanName,
+                    quantity = qty,
+                    type = "Other"
+                )
+            )
+        }
+        return specs to gold
     }
 
     private fun featureKey(feat: CompendiumFeatureTemplate): String =

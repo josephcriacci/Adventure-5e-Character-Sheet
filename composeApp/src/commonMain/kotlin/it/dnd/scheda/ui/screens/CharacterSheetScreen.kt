@@ -302,6 +302,7 @@ fun CharacterSheetScreen(
             distanceUnit = distanceUnit,
             characterCompendiums = characterCompendiums,
             spellCompendiums = spellCompendiums,
+            equipmentCompendiums = equipmentCompendiums,
             onDismiss = { showEditProfile = false },
             onSave = { updated ->
                 onUpdateSheet(updated)

@@ -43,6 +43,7 @@ import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
 import it.dnd.scheda.ui.i18n.LocalStrings
+import it.dnd.scheda.ui.tabs.spells.SpellCompendiumDialog
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
@@ -68,6 +69,7 @@ fun FeaturesTabContent(
     var activePoolPicker by remember { mutableStateOf<CompendiumFeaturePool?>(null) }
     var showSubclassPicker by remember { mutableStateOf(false) }
     var showVariantPicker by remember { mutableStateOf(false) }
+    var showInnateSpellPicker by remember { mutableStateOf(false) }
 
     val categories = DnDConstants.FEATURE_CATEGORIES
     val categoryAccents = listOf(AppColors.Gold, AppColors.Teal, AppColors.Muted)
@@ -641,19 +643,33 @@ fun FeaturesTabContent(
             strings.featureCategoryName(activeCategory).uppercase(strings.locale)
         }
 
-        SmallActionButton(
-            label = strings.addCategoryUpper(addTargetLabel),
-            color = activeAccent,
-            onClick = {
-                editingFeature = -1 to FeatureItem(
-                    name = strings.defaultFeatureName,
-                    category = activeCategory,
-                    classId = if (isClassFeatureTab) activeClass.id else ""
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (spellCompendiums.isNotEmpty()) {
+                SmallActionButton(
+                    label = strings.addInnateSpellUpper,
+                    color = AppColors.Gold,
+                    onClick = { showInnateSpellPicker = true },
+                    modifier = Modifier.weight(1f),
+                    height = 42.dp
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            height = 42.dp
-        )
+            }
+            SmallActionButton(
+                label = strings.addCategoryUpper(addTargetLabel),
+                color = activeAccent,
+                onClick = {
+                    editingFeature = -1 to FeatureItem(
+                        name = strings.defaultFeatureName,
+                        category = activeCategory,
+                        classId = if (isClassFeatureTab) activeClass.id else ""
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                height = 42.dp
+            )
+        }
     }
 
     editingFeature?.let { (index, feature) ->
@@ -786,6 +802,35 @@ fun FeaturesTabContent(
                 showVariantPicker = false
             },
             onDismiss = { showVariantPicker = false }
+        )
+    }
+
+    if (showInnateSpellPicker && spellCompendiums.isNotEmpty()) {
+        val existingSpellFeatureNames = remember(sheet.features, strings.language) {
+            sheet.features.map { it.name.trim().lowercase(strings.locale) }.toSet()
+        }
+        SpellCompendiumDialog(
+            compendiums = spellCompendiums,
+            activeCasterClassName = "",
+            existingSpellNamesLower = existingSpellFeatureNames,
+            distanceUnit = distanceUnit,
+            onAddSpell = { compSpell ->
+                val isCantrip = compSpell.level == 0
+                editingFeature = -1 to FeatureItem(
+                    name = compSpell.name.trim(),
+                    category = activeCategory,
+                    description = compSpell.description.trim(),
+                    isPassive = isCantrip,
+                    unlimitedUses = isCantrip,
+                    baseUses = if (isCantrip) 0 else 1,
+                    useScaling = "none",
+                    recharge = if (isCantrip) "Never" else "Long Rest",
+                    classId = if (isClassFeatureTab) activeClass.id else ""
+                )
+                showInnateSpellPicker = false
+            },
+            onImportCompendium = {},
+            onDismiss = { showInnateSpellPicker = false }
         )
     }
 }

@@ -204,6 +204,27 @@ fun EquipmentTabContent(
                 modifier = Modifier.padding(bottom = 10.dp)
             )
 
+            val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
+            if (nonProficientArmor.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = AppColors.RedAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, AppColors.RedAccent.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    Text(
+                        text = "⚠ ${strings.armorPenaltyBanner(nonProficientArmor.joinToString(", ") { it.name })}",
+                        color = AppColors.RedAccent,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             if (filteredIndices.isEmpty()) {
                 val emptyLabel = when (selectedTabIdx) {
                     0 -> strings.emptyWeapons
@@ -253,6 +274,14 @@ fun EquipmentTabContent(
                                                 modifier = Modifier.fillMaxHeight(),
                                                 onToggleEquip = {
                                                     updateItem(idx, item) { it.copy(equipped = !it.equipped) }
+                                                },
+                                                onToggleAttuned = {
+                                                    updateItem(idx, item) {
+                                                        it.copy(
+                                                            requiresAttunement = true,
+                                                            attuned = !it.attuned
+                                                        )
+                                                    }
                                                 },
                                                 onUseConsumable = {
                                                     updateItem(idx, item) { CharacterRules.useConsumable(it) }
@@ -335,6 +364,20 @@ fun EquipmentTabContent(
         )
     }
 
+    val attunementBlock: @Composable () -> Unit = {
+        AttunementTrackerCard(
+            sheet = sheet,
+            onToggleAttuned = { item ->
+                val list = currentSheet.equipment.toMutableList()
+                val idx = list.indexOfFirst { it.id == item.id }
+                if (idx >= 0) {
+                    list[idx] = list[idx].copy(attuned = !list[idx].attuned)
+                    currentOnUpdateSheet(currentSheet.copy(equipment = list))
+                }
+            }
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isPhone = maxWidth < 720.dp
 
@@ -345,6 +388,7 @@ fun EquipmentTabContent(
             ) {
                 coinsSectionBlock()
                 carryingCapacityBlock()
+                attunementBlock()
                 equipmentSectionBlock()
             }
         } else {
@@ -362,6 +406,7 @@ fun EquipmentTabContent(
                 ) {
                     coinsSectionBlock()
                     carryingCapacityBlock()
+                    attunementBlock()
                 }
             }
         }
@@ -417,6 +462,144 @@ fun EquipmentTabContent(
 }
 
 @Composable
+private fun AttunementTrackerCard(
+    sheet: CharacterSheet,
+    onToggleAttuned: (EquipmentItem) -> Unit
+) {
+    val strings = LocalStrings.current
+    val maxSlots = CharacterRules.maxAttunementSlots(sheet)
+    val attunedItems = CharacterRules.attunedItems(sheet)
+    val usedCount = attunedItems.size
+    val overLimit = (usedCount - maxSlots).coerceAtLeast(0)
+    val accentColor = when {
+        overLimit > 0 -> AppColors.RedAccent
+        usedCount > 0 -> AppColors.Gold
+        else -> AppColors.Teal
+    }
+
+    SectionCard(
+        title = strings.attunementTitle,
+        icon = "✦",
+        accent = accentColor
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = strings.attunementSlotsLabel(usedCount, maxSlots),
+                color = if (overLimit > 0) AppColors.RedAccent else AppColors.Text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(maxSlots) { idx ->
+                    val filled = idx < usedCount
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = if (filled) accentColor else AppColors.CardLight,
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = if (filled) 1f else 0.45f)),
+                        modifier = Modifier.size(12.dp)
+                    ) {}
+                }
+            }
+        }
+
+        if (maxSlots > 3) {
+            Text(
+                text = strings.attunementArtificerNote(maxSlots),
+                color = AppColors.Teal,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+
+        if (overLimit > 0) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = AppColors.RedAccent.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, AppColors.RedAccent.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
+                Text(
+                    text = "⚠ ${strings.attunementOverLimitWarning(overLimit)}",
+                    color = AppColors.RedAccent,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        if (attunedItems.isEmpty()) {
+            Text(
+                text = strings.attunementEmptyHint,
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
+                attunedItems.forEach { item ->
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = AppColors.CardLight,
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = item.name,
+                                color = AppColors.Text,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                onClick = { onToggleAttuned(item) },
+                                shape = RoundedCornerShape(6.dp),
+                                color = AppColors.Card,
+                                border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.45f)),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 7.dp)
+                                ) {
+                                    Text(
+                                        text = "×",
+                                        color = AppColors.Muted,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EquipmentCardRow(
     sheet: CharacterSheet,
     item: EquipmentItem,
@@ -424,6 +607,7 @@ private fun EquipmentCardRow(
     weightUnit: WeightUnit,
     modifier: Modifier = Modifier,
     onToggleEquip: () -> Unit,
+    onToggleAttuned: () -> Unit,
     onUseConsumable: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -434,6 +618,7 @@ private fun EquipmentCardRow(
     val isArmorOrShield = CharacterRules.isDefensiveType(item.type)
     val isEquippable = isWeapon || isArmorOrShield
     val isConsumable = item.type == "Consumable"
+    val isNonProficientEquipped = isArmorOrShield && item.equipped && !CharacterRules.isArmorProficient(sheet, item)
     val cardBg = if (isEquippable && item.equipped) AppColors.CardEquipped else AppColors.CardLight
 
     Column(
@@ -445,7 +630,7 @@ private fun EquipmentCardRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = item.name,
-                color = AppColors.Text,
+                color = if (isNonProficientEquipped) AppColors.RedAccent else AppColors.Text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
@@ -484,17 +669,48 @@ private fun EquipmentCardRow(
 
         EquipmentCardMetadata(sheet, item, distanceUnit, weightUnit, isArmorOrShield, isConsumable)
 
-        if (item.description.isNotBlank()) {
-            Text(
-                text = strings.showAll,
-                color = AppColors.Teal,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+        if (item.requiresAttunement || item.attuned || item.description.isNotBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
-                    .padding(top = 2.dp)
-                    .clickable(onClick = onInspect)
-                    .padding(vertical = 6.dp, horizontal = 4.dp)
-            )
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            ) {
+                if (item.requiresAttunement || item.attuned) {
+                    val attAccent = if (item.attuned) AppColors.Gold else AppColors.Muted
+                    Surface(
+                        onClick = onToggleAttuned,
+                        shape = RoundedCornerShape(7.dp),
+                        color = if (item.attuned) AppColors.Gold.copy(alpha = 0.16f) else AppColors.Card,
+                        border = BorderStroke(1.dp, attAccent.copy(alpha = if (item.attuned) 0.75f else 0.45f)),
+                        modifier = Modifier.height(26.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = if (item.attuned) strings.attunedUpper else strings.attuneUpper,
+                                color = attAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                if (item.description.isNotBlank()) {
+                    Text(
+                        text = strings.showAll,
+                        color = AppColors.Teal,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clickable(onClick = onInspect)
+                            .padding(vertical = 4.dp, horizontal = 4.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -531,6 +747,23 @@ private fun EquipmentCardMetadata(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 6.dp)
             )
+            if (isArmorOrShield && item.equipped && !prof) {
+                Text(
+                    text = "⚠ ${strings.armorPenaltyNotProficient}",
+                    color = AppColors.RedAccent,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            } else if (CharacterRules.isWeaponPenalizedByArmor(sheet, item)) {
+                Text(
+                    text = "⚠ ${strings.armorPenaltyWeaponDisadv}",
+                    color = AppColors.RedAccent,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
             Text(
                 text = strings.weightUpperLabel(formattedWeight),
                 color = AppColors.Muted,
@@ -597,6 +830,9 @@ private fun EquipmentTabDialogs(
         val typeLabel = strings.equipmentTypeName(item.type)
         val meta = buildList {
             add(strings.type to typeLabel)
+            if (item.requiresAttunement || item.attuned) {
+                add(strings.attunementMetaLabel to if (item.attuned) strings.attunedCheckLabel else strings.requiresAttunementCheckLabel)
+            }
             if (item.weight > 0) add(strings.detailWeight to weightUnit.format(item.weight, strings = strings))
             if (item.type == "Consumable") {
                 add(strings.detailInstances to maxOf(0, item.quantity).toString())

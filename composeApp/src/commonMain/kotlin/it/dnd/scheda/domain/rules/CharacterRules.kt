@@ -137,6 +137,38 @@ object CharacterRules {
         return (sheet.armorProficiencies[cat] == true) || item.manualProficient || matchesSpecific
     }
 
+    fun maxAttunementSlots(sheet: CharacterSheet): Int {
+        val artificerLevel = sheet.effectiveHitDice
+            .filter { entry ->
+                val lower = entry.className.trim().lowercase(Locale.ROOT)
+                lower.contains("artificer") || lower.contains("artificiere")
+            }
+            .sumOf { it.count.coerceAtLeast(1) }
+        return when {
+            artificerLevel >= 18 -> 6
+            artificerLevel >= 14 -> 5
+            artificerLevel >= 10 -> 4
+            else -> 3
+        }
+    }
+
+    fun attunedItems(sheet: CharacterSheet): List<EquipmentItem> =
+        sheet.equipment.filter { it.attuned }
+
+    fun attunedCount(sheet: CharacterSheet): Int =
+        sheet.equipment.count { it.attuned }
+
+    fun nonProficientEquippedArmor(sheet: CharacterSheet): List<EquipmentItem> =
+        sheet.equipment.filter { isDefensiveType(it.type) && it.equipped && !isArmorProficient(sheet, it) }
+
+    fun hasArmorProficiencyPenalty(sheet: CharacterSheet): Boolean =
+        nonProficientEquippedArmor(sheet).isNotEmpty()
+
+    fun isWeaponPenalizedByArmor(sheet: CharacterSheet, item: EquipmentItem): Boolean =
+        hasArmorProficiencyPenalty(sheet) &&
+            item.type == "Weapon" &&
+            abilityKeyFromName(item.attackAbility) in setOf("str", "dex")
+
     fun armorEffectiveBase(sheet: CharacterSheet, item: EquipmentItem): Int {
         return if (item.category == "Special") {
             10 + abilityModifierByName(sheet, item.armorAbility)
@@ -388,13 +420,14 @@ object CharacterRules {
             }
         }
 
-        return sheet.copy(
+        val afterRest = sheet.copy(
             hitDiceUsedBySize = nextUsedBySize,
             hitDiceUsed = nextUsedBySize.values.sum(),
             slots = updatedSlots,
             pactSlotUsed = 0,
             features = updatedFeatures
         )
+        return SpellDurationRules.advanceActiveSpells(afterRest, deltaRounds = 600, dropConcentration = false)
     }
 
     fun applyShortRest(
@@ -435,7 +468,7 @@ object CharacterRules {
             sheet.conditions
         }
         val nextHpMax = if (nextExhaustion >= 4) maxOf(1, sheet.hpMax / 2) else sheet.hpMax
-        return sheet.copy(
+        val afterRest = sheet.copy(
             hpCurrent = nextHpMax,
             tempHp = 0,
             exhaustionLevel = nextExhaustion,
@@ -450,6 +483,7 @@ object CharacterRules {
             mysticArcanumUsed = emptyMap(),
             features = resetFeatures
         )
+        return SpellDurationRules.advanceActiveSpells(afterRest, deltaRounds = 4800, dropConcentration = true)
     }
 
     fun equipmentSummary(

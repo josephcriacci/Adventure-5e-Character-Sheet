@@ -544,6 +544,28 @@
           "useScaling": "none",
           "recharge": "Never",
           "id": "infernal_legacy"
+        },
+        {
+          "id": "infernal_legacy_hellish_rebuke",
+          "name": "Infernal Legacy: Hellish Rebuke",
+          "minLevel": 3,
+          "description": "Innate spell from Infernal Legacy. You can cast Hellish Rebuke as a 2nd-level spell once without expending a spell slot and regain the ability to do so when you finish a long rest.",
+          "isPassive": false,
+          "unlimitedUses": false,
+          "baseUses": 1,
+          "useScaling": "none",
+          "recharge": "Long Rest"
+        },
+        {
+          "id": "infernal_legacy_darkness",
+          "name": "Infernal Legacy: Darkness",
+          "minLevel": 5,
+          "description": "Innate spell from Infernal Legacy. You can cast Darkness once without expending a spell slot and regain the ability to do so when you finish a long rest.",
+          "isPassive": false,
+          "unlimitedUses": false,
+          "baseUses": 1,
+          "useScaling": "none",
+          "recharge": "Long Rest"
         }
       ]
     }
@@ -818,6 +840,10 @@
           "applyWalkBonusToAll": true,
           "armorRestriction": "no_heavy"
         }
+      ],
+      "savingThrows": [
+        "str",
+        "con"
       ]
     },
     {
@@ -993,6 +1019,10 @@
           "label": "Jack of All Trades",
           "proficiencyMode": "half_down"
         }
+      ],
+      "savingThrows": [
+        "dex",
+        "cha"
       ]
     },
     {
@@ -1183,6 +1213,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "wis",
+        "cha"
       ]
     },
     {
@@ -1717,6 +1751,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "int",
+        "wis"
       ]
     },
     {
@@ -1863,6 +1901,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "str",
+        "con"
       ]
     },
     {
@@ -2142,6 +2184,10 @@
           "label": "Diamond Soul",
           "grantAllProficiencies": true
         }
+      ],
+      "savingThrows": [
+        "str",
+        "dex"
       ]
     },
     {
@@ -2416,6 +2462,10 @@
           "bonusAbilityKey": "cha",
           "minBonus": 1
         }
+      ],
+      "savingThrows": [
+        "wis",
+        "cha"
       ]
     },
     {
@@ -2590,6 +2640,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "str",
+        "dex"
       ]
     },
     {
@@ -2798,6 +2852,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "dex",
+        "int"
       ]
     },
     {
@@ -2968,6 +3026,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "con",
+        "cha"
       ]
     },
     {
@@ -3099,6 +3161,10 @@
             "srd_hallow"
           ]
         }
+      ],
+      "savingThrows": [
+        "wis",
+        "cha"
       ]
     },
     {
@@ -3207,6 +3273,10 @@
             }
           ]
         }
+      ],
+      "savingThrows": [
+        "int",
+        "wis"
       ]
     }
   ]

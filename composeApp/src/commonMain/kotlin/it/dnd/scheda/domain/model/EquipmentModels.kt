@@ -41,6 +41,8 @@ data class EquipmentItem(
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
     val currentUnitUsed: Int = 0,
+    val requiresAttunement: Boolean = false,
+    val attuned: Boolean = false,
     val description: String = "",
     val sourceTag: String = "",
     val customText: Boolean = false

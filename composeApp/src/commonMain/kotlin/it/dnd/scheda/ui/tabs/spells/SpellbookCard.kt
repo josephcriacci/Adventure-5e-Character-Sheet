@@ -6,10 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +26,7 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.ItemOptionsMenu
@@ -53,6 +56,7 @@ internal fun SpellbookCard(
             CharacterRules.effectiveSpellCasterClassId(sheet, sheet.spells[idx]) == activeCaster.id
         }
     }
+    var pendingConcentrationSpell by remember { mutableStateOf<SpellItem?>(null) }
 
     val availableLevels = remember(sortedIndicesByLevel) {
         sortedIndicesByLevel.keys.sorted()
@@ -422,6 +426,7 @@ internal fun SpellbookCard(
                                                     .weight(1f)
                                                     .fillMaxHeight()
                                             ) {
+                                                val isTrackedActive = SpellDurationRules.isSpellActive(sheet, spell)
                                                 key(spell.id.ifBlank { "spell_$idx" }) {
                                                     SpellCardItem(
                                                         spell = spell,
@@ -430,6 +435,7 @@ internal fun SpellbookCard(
                                                         isPreparedCaster = isPreparedCaster,
                                                         isEditingPrepared = isEditingPrepared,
                                                         canTogglePrepared = canTogglePrepared,
+                                                        isTrackedActive = isTrackedActive,
                                                         modifier = Modifier.fillMaxHeight(),
                                                         onToggleChecked = { checked ->
                                                             if (!canTogglePrepared) return@SpellCardItem
@@ -437,6 +443,26 @@ internal fun SpellbookCard(
                                                                 tempSelectedIndices - idx
                                                             } else {
                                                                 tempSelectedIndices + idx
+                                                            }
+                                                        },
+                                                        onToggleActive = {
+                                                            if (isTrackedActive) {
+                                                                onUpdateSheet(SpellDurationRules.stopTrackingSpell(sheet, spell))
+                                                            } else {
+                                                                val existingConc = sheet.activeConcentration
+                                                                if (spell.concentration && existingConc != null &&
+                                                                    !existingConc.spellName.equals(spell.name.trim(), ignoreCase = true)
+                                                                ) {
+                                                                    pendingConcentrationSpell = spell
+                                                                } else {
+                                                                    onUpdateSheet(
+                                                                        SpellDurationRules.startTrackingSpell(
+                                                                            sheet = sheet,
+                                                                            spell = spell,
+                                                                            asConcentration = spell.concentration
+                                                                        )
+                                                                    )
+                                                                }
                                                             }
                                                         },
                                                         onEdit = { onEditSpell(idx, spell) },
@@ -486,6 +512,46 @@ internal fun SpellbookCard(
                 )
             }
         }
+    }
+
+    pendingConcentrationSpell?.let { nextSpell ->
+        val oldName = sheet.activeConcentration?.spellName.orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingConcentrationSpell = null },
+            containerColor = AppColors.Card,
+            title = {
+                Text(
+                    text = strings.replaceConcentrationTitle,
+                    color = AppColors.Text,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = strings.replaceConcentrationMessage(oldName, nextSpell.name),
+                    color = AppColors.Muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateSheet(
+                        SpellDurationRules.startTrackingSpell(
+                            sheet = sheet,
+                            spell = nextSpell,
+                            asConcentration = true
+                        )
+                    )
+                    pendingConcentrationSpell = null
+                }) {
+                    Text(strings.replaceUpper, color = AppColors.Gold, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingConcentrationSpell = null }) {
+                    Text(strings.cancelUpper, color = AppColors.Muted)
+                }
+            }
+        )
     }
 }
 
@@ -664,8 +730,10 @@ private fun SpellCardItem(
     isPreparedCaster: Boolean,
     isEditingPrepared: Boolean,
     canTogglePrepared: Boolean,
+    isTrackedActive: Boolean,
     modifier: Modifier = Modifier,
     onToggleChecked: (Boolean) -> Unit,
+    onToggleActive: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
@@ -674,11 +742,20 @@ private fun SpellCardItem(
     val isCantrip = spell.level == 0
     val highlighted = isAlwaysPrepared || (canTogglePrepared && !isEditingPrepared && isSelected)
     val highlightColor = if (isAlwaysPrepared) AppColors.Gold else AppColors.Teal
+    val parsedDuration = remember(spell.duration, spell.description) {
+        SpellDurationRules.parseDuration(spell.duration, spell.description)
+    }
+    val canTrack = spell.concentration || (parsedDuration.label.isNotBlank() && !parsedDuration.isInstantaneous)
 
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (highlighted) AppColors.CardEquipped else AppColors.CardLight,
-        border = if (highlighted) BorderStroke(1.dp, highlightColor) else null,
+        border = when {
+            isTrackedActive && spell.concentration -> BorderStroke(1.5.dp, AppColors.Gold)
+            isTrackedActive -> BorderStroke(1.5.dp, AppColors.Teal)
+            highlighted -> BorderStroke(1.dp, highlightColor)
+            else -> null
+        },
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -717,9 +794,16 @@ private fun SpellCardItem(
                 }
             }
 
-            if (spell.school.isNotBlank()) {
+            val schoolAndDuration = buildString {
+                if (spell.school.isNotBlank()) append(strings.spellSchoolName(spell.school))
+                if (parsedDuration.label.isNotBlank() && !parsedDuration.isInstantaneous) {
+                    if (isNotEmpty()) append(" · ")
+                    append(parsedDuration.label)
+                }
+            }
+            if (schoolAndDuration.isNotBlank()) {
                 Text(
-                    text = strings.spellSchoolName(spell.school),
+                    text = schoolAndDuration,
                     color = AppColors.Muted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp)
@@ -740,17 +824,54 @@ private fun SpellCardItem(
                 )
             }
 
-            if (spell.description.isNotBlank()) {
-                Text(
-                    text = strings.description,
-                    color = AppColors.Teal,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+            if ((canTrack && !isEditingPrepared) || spell.description.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clickable(onClick = onInspect)
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
-                )
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                ) {
+                    if (canTrack && !isEditingPrepared) {
+                        val activeAccent = if (spell.concentration) AppColors.Gold else AppColors.Teal
+                        val pillColor = if (isTrackedActive) activeAccent else AppColors.Muted
+                        Surface(
+                            onClick = onToggleActive,
+                            shape = RoundedCornerShape(7.dp),
+                            color = if (isTrackedActive) activeAccent.copy(alpha = 0.16f) else AppColors.Card,
+                            border = BorderStroke(1.dp, pillColor.copy(alpha = if (isTrackedActive) 0.75f else 0.45f)),
+                            modifier = Modifier.height(26.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        isTrackedActive -> strings.activeSpellUpper
+                                        spell.concentration -> strings.concentrateUpper
+                                        else -> strings.trackSpellUpper
+                                    },
+                                    color = pillColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = CenteredTagTextStyle
+                                )
+                            }
+                        }
+                    }
+                    if (spell.description.isNotBlank()) {
+                        Text(
+                            text = strings.description,
+                            color = AppColors.Teal,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable(onClick = onInspect)
+                                .padding(vertical = 4.dp, horizontal = 4.dp)
+                        )
+                    }
+                }
             }
         }
     }

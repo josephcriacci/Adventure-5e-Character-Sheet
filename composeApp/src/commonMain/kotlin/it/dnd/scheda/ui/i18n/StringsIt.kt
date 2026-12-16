@@ -984,4 +984,63 @@ object StringsIt : AppStrings {
     override val featureThresholdLevelShort = "Liv"
     override val featureThresholdUsesShort = "Usi"
     override val addThresholdUpper = "+ AGGIUNGI SOGLIA"
+
+    // Attunement tracker
+    override val attunementTitle = "SINTONIA"
+    override fun attunementSlotsLabel(used: Int, max: Int) = "$used / $max slot in sintonia"
+    override fun attunementOverLimitWarning(excess: Int) =
+        if (excess == 1) "Limite di sintonia superato di 1 oggetto!" else "Limite di sintonia superato di $excess oggetti!"
+    override fun attunementArtificerNote(max: Int) = "Artificiere · Adatto/Esperto/Maestro Oggetti Magici ($max slot)"
+    override val attunementEmptyHint = "Nessun oggetto in sintonia. Attiva \"Richiede sintonia\" su un oggetto per tracciarlo qui."
+    override val requiresAttunementCheckLabel = "Richiede sintonia"
+    override val attunedCheckLabel = "In sintonia"
+    override val attuneUpper = "SINTONIZZA"
+    override val attunedUpper = "SINTONIZZATO ✓"
+    override val attunementMetaLabel = "Sintonia"
+
+    // Concentration & spell duration tracker
+    override val activeSpellsTitle = "INCANTESIMI ATTIVI E CONCENTRAZIONE"
+    override val concentrationActiveLabel = "IN CONCENTRAZIONE SU"
+    override val noConcentrationActive = "Nessuna concentrazione attiva."
+    override val dropConcentrationUpper = "INTERROMPI"
+    override val concentrateUpper = "CONCENTRA"
+    override val trackSpellUpper = "ATTIVA"
+    override val activeSpellUpper = "ATTIVO ✓"
+    override val replaceConcentrationTitle = "Sostituire Concentrazione?"
+    override fun replaceConcentrationMessage(oldSpell: String, newSpell: String) =
+        "Sei già in concentrazione su \"$oldSpell\". Attivando \"$newSpell\" perderai la concentrazione attuale."
+    override val replaceUpper = "SOSTITUISCI"
+    override fun concentrationDamageBanner(spellName: String, dc: Int) =
+        "In concentrazione su $spellName — TS su COS CD $dc ai danni."
+    override val concentrationCheckTitle = "Tiro Salvezza su Concentrazione"
+    override fun concentrationCheckMessage(damage: Int, spellName: String, dc: Int) =
+        "Hai subito $damage danni mentre ti concentravi su \"$spellName\". Effettua un TS su Costituzione con CD $dc."
+    override val concentrationKeptUpper = "MANTENUTA"
+    override val concentrationLostUpper = "PERSA"
+    override val spellDurationLabel = "Durata (es. 1 minuto, 1 ora)"
+    override val advanceRoundShort = "−1 R"
+    override val advanceOneMinShort = "−1m"
+    override val advanceTenMinShort = "−10m"
+    override val advanceOneHourShort = "−1h"
+    override fun roundsShort(n: Int) = "${n}r"
+    override fun minutesShort(n: Int) = "${n}m"
+    override fun hoursShort(n: Int) = "${n}h"
+    override fun daysShort(n: Int) = "${n}g"
+    override val noActiveSpellsHint = "Tocca CONCENTRA o ATTIVA su un incantesimo per tracciarne durata e concentrazione."
+
+    // Non-proficient armor penalties
+    override fun armorPenaltyBanner(items: String) =
+        "Indossato senza competenza ($items): svantaggio a prove, TS e attacchi su FOR/DES; impossibile lanciare incantesimi."
+    override val armorPenaltyNotProficient = "Indossato senza competenza!"
+    override val armorPenaltyWeaponDisadv = "Svantaggio al tiro per colpire (armatura senza competenza)"
+    override val armorPenaltySavesHint = "Penalità armatura: Svantaggio ai TS su FOR e DES."
+    override val armorPenaltySkillsHint = "Penalità armatura: Svantaggio alle prove su FOR e DES."
+    override fun armorPenaltySpellsBanner(items: String) =
+        "Impossibile lanciare incantesimi indossando armature/scudi senza competenza ($items)."
+    override val disadvantageShortBadge = "SVANT."
+
+    // Starting equipment & innate spells
+    override val applyStartingEquipmentCheckLabel = "Aggiungi equipaggiamento iniziale (prima classe e background)"
+    override val autoProficienciesHint = "TS della prima classe e abilità/strumenti del background si aggiornano al salvataggio."
+    override val addInnateSpellUpper = "+ INCANTESIMO INNATO"
 }

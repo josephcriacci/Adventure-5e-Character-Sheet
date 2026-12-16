@@ -26,6 +26,7 @@ import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
@@ -203,10 +204,45 @@ fun SpellsTabContent(
         )
     }
 
+    val activeSpellsBlock: @Composable () -> Unit = {
+        ActiveSpellsTrackerCard(
+            sheet = sheet,
+            onAdvanceTime = { deltaRounds ->
+                currentOnUpdateSheet(SpellDurationRules.advanceActiveSpells(currentSheet, deltaRounds))
+            },
+            onDropConcentration = {
+                currentOnUpdateSheet(SpellDurationRules.dropConcentration(currentSheet))
+            },
+            onStopEffect = { effectId ->
+                currentOnUpdateSheet(SpellDurationRules.stopActiveSpell(currentSheet, effectId))
+            }
+        )
+    }
+
+    val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
+
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
+        if (nonProficientArmor.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.RedAccent.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, AppColors.RedAccent.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "⚠ ${strings.armorPenaltySpellsBanner(nonProficientArmor.joinToString(", ") { it.name })}",
+                    color = AppColors.RedAccent,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+        }
+
         if (hasMultipleCasters) {
             CasterClassSwitcherBar(
                 casters = spellcastingClasses,
@@ -224,6 +260,7 @@ fun SpellsTabContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     statsBlock()
+                    activeSpellsBlock()
                     slotsBlock()
                     spellbookBlock()
                 }
@@ -238,6 +275,7 @@ fun SpellsTabContent(
                         modifier = Modifier.weight(0.38f)
                     ) {
                         statsBlock()
+                        activeSpellsBlock()
                         slotsBlock()
                     }
                     Box(modifier = Modifier.weight(0.62f)) {
@@ -469,5 +507,209 @@ private fun SpellStatsCard(
             fontSize = 14.sp,
             lineHeight = 22.sp
         )
+    }
+}
+
+@Composable
+private fun ActiveSpellsTrackerCard(
+    sheet: CharacterSheet,
+    onAdvanceTime: (Int) -> Unit,
+    onDropConcentration: () -> Unit,
+    onStopEffect: (String) -> Unit
+) {
+    val strings = LocalStrings.current
+    val conc = sheet.activeConcentration
+    val nonConc = sheet.activeSpells.filterNot { it.isConcentration }
+    val cardAccent = if (conc != null) AppColors.Gold else AppColors.Teal
+
+    SectionCard(
+        title = strings.activeSpellsTitle,
+        icon = "◉",
+        accent = cardAccent
+    ) {
+        if (conc != null) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = AppColors.CardEquipped,
+                border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.concentrationActiveLabel,
+                            color = AppColors.Gold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
+                        )
+                        Text(
+                            text = conc.spellName,
+                            color = AppColors.Text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val remStr = if (conc.remainingRounds > 0) {
+                            SpellDurationRules.formatRemainingRounds(conc.remainingRounds, strings)
+                        } else {
+                            conc.durationLabel
+                        }
+                        if (remStr.isNotBlank()) {
+                            Text(
+                                text = remStr,
+                                color = AppColors.Teal,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onDropConcentration,
+                        shape = RoundedCornerShape(7.dp),
+                        color = AppColors.RedAccent.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, AppColors.RedAccent.copy(alpha = 0.65f)),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = strings.dropConcentrationUpper,
+                                color = AppColors.RedAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = CenteredTagTextStyle
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(
+                text = strings.noConcentrationActive,
+                color = AppColors.Muted,
+                fontSize = 12.5.sp
+            )
+        }
+
+        if (nonConc.isNotEmpty()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
+                nonConc.forEach { eff ->
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = AppColors.CardLight,
+                        border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = eff.spellName,
+                                    color = AppColors.Text,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val remStr = if (eff.remainingRounds > 0) {
+                                    SpellDurationRules.formatRemainingRounds(eff.remainingRounds, strings)
+                                } else {
+                                    eff.durationLabel
+                                }
+                                if (remStr.isNotBlank()) {
+                                    Text(
+                                        text = remStr,
+                                        color = AppColors.Teal,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { onStopEffect(eff.id) },
+                                shape = RoundedCornerShape(6.dp),
+                                color = AppColors.Card,
+                                border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.45f)),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 7.dp)
+                                ) {
+                                    Text(
+                                        text = "×",
+                                        color = AppColors.Muted,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (sheet.activeSpells.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf(
+                    strings.advanceRoundShort to 1,
+                    strings.advanceOneMinShort to 10,
+                    strings.advanceTenMinShort to 100,
+                    strings.advanceOneHourShort to 600
+                ).forEach { (label, delta) ->
+                    Surface(
+                        onClick = { onAdvanceTime(delta) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = AppColors.CardLight,
+                        border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Text(
+                                text = label,
+                                color = AppColors.Teal,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = CenteredTagTextStyle
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(
+                text = strings.noActiveSpellsHint,
+                color = AppColors.Muted,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
     }
 }

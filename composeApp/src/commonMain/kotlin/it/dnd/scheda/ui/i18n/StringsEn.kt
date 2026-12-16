@@ -978,4 +978,63 @@ object StringsEn : AppStrings {
     override val featureThresholdLevelShort = "Lv"
     override val featureThresholdUsesShort = "Uses"
     override val addThresholdUpper = "+ ADD THRESHOLD"
+
+    // Attunement tracker
+    override val attunementTitle = "ATTUNEMENT"
+    override fun attunementSlotsLabel(used: Int, max: Int) = "$used / $max slots attuned"
+    override fun attunementOverLimitWarning(excess: Int) =
+        if (excess == 1) "Over attunement limit by 1 item!" else "Over attunement limit by $excess items!"
+    override fun attunementArtificerNote(max: Int) = "Magic Item Adept/Savant/Master ($max slots)"
+    override val attunementEmptyHint = "No attuned items. Enable \"Requires attunement\" on any item to track slots here."
+    override val requiresAttunementCheckLabel = "Requires attunement"
+    override val attunedCheckLabel = "Attuned"
+    override val attuneUpper = "ATTUNE"
+    override val attunedUpper = "ATTUNED ✓"
+    override val attunementMetaLabel = "Attunement"
+
+    // Concentration & spell duration tracker
+    override val activeSpellsTitle = "ACTIVE SPELLS & CONCENTRATION"
+    override val concentrationActiveLabel = "CONCENTRATING ON"
+    override val noConcentrationActive = "Not concentrating on any spell."
+    override val dropConcentrationUpper = "DROP"
+    override val concentrateUpper = "CONCENTRATE"
+    override val trackSpellUpper = "ACTIVATE"
+    override val activeSpellUpper = "ACTIVE ✓"
+    override val replaceConcentrationTitle = "Replace Concentration?"
+    override fun replaceConcentrationMessage(oldSpell: String, newSpell: String) =
+        "You are already concentrating on \"$oldSpell\". Starting \"$newSpell\" will end your current concentration."
+    override val replaceUpper = "REPLACE"
+    override fun concentrationDamageBanner(spellName: String, dc: Int) =
+        "Concentrating on $spellName — CON save DC $dc on damage."
+    override val concentrationCheckTitle = "Concentration Check"
+    override fun concentrationCheckMessage(damage: Int, spellName: String, dc: Int) =
+        "You took $damage damage while concentrating on \"$spellName\". Make a Constitution saving throw against DC $dc."
+    override val concentrationKeptUpper = "CONCENTRATION KEPT"
+    override val concentrationLostUpper = "CONCENTRATION LOST"
+    override val spellDurationLabel = "Duration (e.g. 1 minute, 1 hour)"
+    override val advanceRoundShort = "−1 R"
+    override val advanceOneMinShort = "−1m"
+    override val advanceTenMinShort = "−10m"
+    override val advanceOneHourShort = "−1h"
+    override fun roundsShort(n: Int) = "${n}r"
+    override fun minutesShort(n: Int) = "${n}m"
+    override fun hoursShort(n: Int) = "${n}h"
+    override fun daysShort(n: Int) = "${n}d"
+    override val noActiveSpellsHint = "Tap CONCENTRATE or ACTIVATE on a spell in your spellbook to track its duration."
+
+    // Non-proficient armor penalties
+    override fun armorPenaltyBanner(items: String) =
+        "Wearing without proficiency ($items): disadvantage on STR/DEX ability checks, saves, and attacks; cannot cast spells."
+    override val armorPenaltyNotProficient = "Equipped without proficiency!"
+    override val armorPenaltyWeaponDisadv = "Disadvantage (armor non-proficiency)"
+    override val armorPenaltySavesHint = "Armor penalty: Disadvantage on STR and DEX saving throws."
+    override val armorPenaltySkillsHint = "Armor penalty: Disadvantage on STR and DEX ability checks."
+    override fun armorPenaltySpellsBanner(items: String) =
+        "Cannot cast spells while wearing armor/shield without proficiency ($items)."
+    override val disadvantageShortBadge = "DISADV."
+
+    // Starting equipment & innate spells
+    override val applyStartingEquipmentCheckLabel = "Auto-add starting equipment (first class & background)"
+    override val autoProficienciesHint = "First class saves and background skills/tools sync automatically on save."
+    override val addInnateSpellUpper = "+ INNATE SPELL"
 }

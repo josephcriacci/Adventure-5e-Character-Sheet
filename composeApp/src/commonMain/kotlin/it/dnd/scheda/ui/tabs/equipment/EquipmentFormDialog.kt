@@ -70,6 +70,10 @@ private class EquipmentFormState(
     var quantity by mutableIntStateOf(maxOf(1, initial.quantity))
     var usesPerUnit by mutableIntStateOf(maxOf(1, initial.usesPerUnit))
 
+    // Attunement (all item types)
+    var requiresAttunement by mutableStateOf(initial.requiresAttunement || initial.attuned)
+    var attuned by mutableStateOf(initial.attuned)
+
     val selectedType: String get() = DnDConstants.EQUIPMENT_TYPES[typeIndex]
 
     fun buildItem(): EquipmentItem {
@@ -84,6 +88,9 @@ private class EquipmentFormState(
                     (selectedType == "Weapon" && cleanProps != initial.properties.trim())
                 )
             )
+
+        val finalRequiresAttunement = requiresAttunement || attuned
+        val finalAttuned = finalRequiresAttunement && attuned
 
         return when (selectedType) {
             "Weapon" -> initial.copy(
@@ -105,6 +112,8 @@ private class EquipmentFormState(
                 extraDamage = extraDamages.filter { it.dice.isNotBlank() },
                 manualProficient = manualProficient,
                 weight = cleanWeight,
+                requiresAttunement = finalRequiresAttunement,
+                attuned = finalAttuned,
                 description = cleanDesc,
                 sourceTag = initial.sourceTag,
                 customText = textEditedManually
@@ -124,6 +133,8 @@ private class EquipmentFormState(
                     equipped = equipped,
                     manualProficient = if (isSpecial) true else manualProficient,
                     weight = cleanWeight,
+                    requiresAttunement = finalRequiresAttunement,
+                    attuned = finalAttuned,
                     description = cleanDesc,
                     sourceTag = initial.sourceTag,
                     customText = textEditedManually
@@ -138,6 +149,8 @@ private class EquipmentFormState(
                 equipped = equipped,
                 manualProficient = manualProficient,
                 weight = cleanWeight,
+                requiresAttunement = finalRequiresAttunement,
+                attuned = finalAttuned,
                 description = cleanDesc,
                 sourceTag = initial.sourceTag,
                 customText = textEditedManually
@@ -150,6 +163,8 @@ private class EquipmentFormState(
                 usesPerUnit = maxOf(1, usesPerUnit),
                 currentUnitUsed = initial.currentUnitUsed.coerceIn(0, maxOf(1, usesPerUnit) - 1),
                 weight = cleanWeight,
+                requiresAttunement = finalRequiresAttunement,
+                attuned = finalAttuned,
                 description = cleanDesc,
                 sourceTag = initial.sourceTag,
                 customText = textEditedManually
@@ -160,6 +175,8 @@ private class EquipmentFormState(
                 type = "Other",
                 quantity = maxOf(1, quantity),
                 weight = cleanWeight,
+                requiresAttunement = finalRequiresAttunement,
+                attuned = finalAttuned,
                 description = cleanDesc,
                 sourceTag = initial.sourceTag,
                 customText = textEditedManually
@@ -210,6 +227,21 @@ fun EquipmentFormDialog(
             onValueChange = { state.weightText = it },
             isNumber = weightUnit == WeightUnit.POUNDS
         )
+        AppCheckRow(
+            label = strings.requiresAttunementCheckLabel,
+            checked = state.requiresAttunement,
+            onCheckedChange = { checked ->
+                state.requiresAttunement = checked
+                if (!checked) state.attuned = false
+            }
+        )
+        if (state.requiresAttunement) {
+            AppCheckRow(
+                label = strings.attunedCheckLabel,
+                checked = state.attuned,
+                onCheckedChange = { state.attuned = it }
+            )
+        }
         AppTextField(strings.description, state.description, { state.description = it }, singleLine = false, minLines = 3)
     }
 }

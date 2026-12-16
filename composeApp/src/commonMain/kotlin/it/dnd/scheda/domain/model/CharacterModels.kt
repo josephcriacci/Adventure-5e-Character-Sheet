@@ -9,7 +9,8 @@ data class ToolProficiency(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
     val proficiencyLevel: Int = 2, // 0 = none, 1 = half, 2 = proficient, 3 = expertise
-    val abilityKey: String = ""    // "" = none/optional, or "str"/"dex"/"con"/"int"/"wis"/"cha"
+    val abilityKey: String = "",   // "" = none/optional, or "str"/"dex"/"con"/"int"/"wis"/"cha"
+    val sourceTag: String = ""
 )
 
 @Serializable
@@ -155,8 +156,14 @@ data class CharacterSheet(
     val tempAcNote: String = "",
     val tempStatBonuses: Map<String, Int> = emptyMap(),
     val tempStatNotes: Map<String, String> = emptyMap(),
+    val activeSpells: List<ActiveSpellEffect> = emptyList(),
+    val autoSaveProficiencies: List<String> = emptyList(),
+    val autoBackgroundSkills: List<Int> = emptyList(),
+    val grantedStartingEquipmentTags: List<String> = emptyList(),
     val notes: List<NoteItem> = emptyList()
 ) {
+    val activeConcentration: ActiveSpellEffect?
+        get() = activeSpells.firstOrNull { it.isConcentration }
     val effectiveHitDice: List<HitDieEntry>
         get() {
             if (hitDice.isEmpty()) {

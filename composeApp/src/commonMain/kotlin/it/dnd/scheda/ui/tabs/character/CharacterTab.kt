@@ -15,6 +15,7 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.ui.components.AbilitiesSection
 import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.ConditionsSelectionDialog
@@ -74,6 +75,7 @@ fun CharacterTabContent(
     var showShortRestDialog by remember { mutableStateOf(false) }
     var showNoShortRestsDialog by remember { mutableStateOf(false) }
     var showLongRestConfirmDialog by remember { mutableStateOf(false) }
+    var pendingConcCheck by remember { mutableStateOf<Pair<Int, String>?>(null) }
 
     val maxShortRests = sheet.totalLevel.coerceAtLeast(1)
     val shortRestsRemaining = (maxShortRests - sheet.shortRestsUsed.coerceIn(0, maxShortRests)).coerceAtLeast(0)
@@ -326,17 +328,27 @@ fun CharacterTabContent(
 
     if (showHpModal) {
         val effectiveMaxHp = CharacterRules.effectiveHpMax(sheet)
+        val activeConcSpell = sheet.activeConcentration?.spellName
         HpDamageOrHealDialog(
             hpCurrent = minOf(sheet.hpCurrent, effectiveMaxHp),
             hpMax = effectiveMaxHp,
             tempHp = sheet.tempHp,
+            concentratingSpellName = activeConcSpell,
             onDismiss = { showHpModal = false },
             onApplyDamage = { damage ->
                 val absorbed = minOf(sheet.tempHp, damage)
                 val leftoverDamage = damage - absorbed
                 val nextTempHp = sheet.tempHp - absorbed
                 val nextHp = (minOf(sheet.hpCurrent, effectiveMaxHp) - leftoverDamage).coerceIn(0, effectiveMaxHp)
-                onUpdateSheet(sheet.copy(hpCurrent = nextHp, tempHp = nextTempHp))
+                var nextSheet = sheet.copy(hpCurrent = nextHp, tempHp = nextTempHp)
+                if (activeConcSpell != null && damage > 0) {
+                    if (nextHp == 0) {
+                        nextSheet = SpellDurationRules.dropConcentration(nextSheet)
+                    } else {
+                        pendingConcCheck = damage to activeConcSpell
+                    }
+                }
+                onUpdateSheet(nextSheet)
                 showHpModal = false
             },
             onApplyHeal = { heal ->
@@ -549,6 +561,40 @@ fun CharacterTabContent(
             dismissButton = {
                 TextButton(onClick = { showLongRestConfirmDialog = false }) {
                     Text(strings.cancelUpper, color = AppColors.Muted)
+                }
+            }
+        )
+    }
+
+    pendingConcCheck?.let { (damage, spellName) ->
+        val dc = SpellDurationRules.concentrationSaveDc(damage)
+        AlertDialog(
+            onDismissRequest = { pendingConcCheck = null },
+            containerColor = AppColors.Card,
+            title = {
+                Text(
+                    text = strings.concentrationCheckTitle,
+                    color = AppColors.Gold,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = strings.concentrationCheckMessage(damage, spellName, dc),
+                    color = AppColors.Text
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingConcCheck = null }) {
+                    Text(strings.concentrationKeptUpper, color = AppColors.Teal, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onUpdateSheet(SpellDurationRules.dropConcentration(sheet))
+                    pendingConcCheck = null
+                }) {
+                    Text(strings.concentrationLostUpper, color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.EquipmentCompendium
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellCompendium
 import it.dnd.scheda.domain.rules.CharacterCompendiumSync
@@ -79,7 +80,8 @@ private data class CharacterProfileDraft(
     val flySpeedBonusText: String,
     val portraitUri: String,
     val hasCompanions: Boolean,
-    val autoSyncCompendiumFeatures: Boolean = true
+    val autoSyncCompendiumFeatures: Boolean = true,
+    val applyStartingEquipment: Boolean = true
 ) {
     val totalLevel: Int
         get() = hitDice.sumOf { maxOf(1, it.count) }.coerceAtLeast(1)
@@ -141,7 +143,8 @@ private fun CharacterSheet.toProfileDraft(
         flySpeedBonusText = if (flySpeedBonus != 0) distanceUnit.formatSigned(flySpeedBonus, includeUnit = false, strings = strings) else "0",
         portraitUri = portraitUri,
         hasCompanions = effectiveHasCompanions,
-        autoSyncCompendiumFeatures = true
+        autoSyncCompendiumFeatures = true,
+        applyStartingEquipment = true
     )
 }
 
@@ -150,7 +153,8 @@ private fun CharacterSheet.applyProfileDraft(
     distanceUnit: DistanceUnit,
     strings: AppStrings,
     catalog: MergedCharacterCatalog,
-    spellCompendiums: List<SpellCompendium>
+    spellCompendiums: List<SpellCompendium>,
+    equipmentCompendiums: List<EquipmentCompendium>
 ): CharacterSheet {
     val rawEntries = draft.hitDice
         .map { item ->
@@ -348,10 +352,28 @@ private fun CharacterSheet.applyProfileDraft(
         features = finalFeatures,
         hasCompanions = draft.hasCompanions
     )
-    return if (shouldAutoSync && catalog.findRaceByName(cleanRace) != null) {
-        CharacterCompendiumSync.syncComputedSpeeds(draftAppliedSheet, catalog)
+    val withProficiencies = if (shouldAutoSync) {
+        val withSaves = CharacterCompendiumSync.syncFirstClassSavingThrows(draftAppliedSheet, catalog)
+        val withBgProfs = CharacterCompendiumSync.syncBackgroundProficiencies(withSaves, catalog)
+        if (draft.applyStartingEquipment) {
+            CharacterCompendiumSync.syncStartingEquipment(
+                sheet = withBgProfs,
+                catalog = catalog,
+                equipmentCompendiums = equipmentCompendiums,
+                includeClass = true,
+                includeBackground = true,
+                language = strings.language
+            )
+        } else {
+            withBgProfs
+        }
     } else {
         draftAppliedSheet
+    }
+    return if (shouldAutoSync && catalog.findRaceByName(cleanRace) != null) {
+        CharacterCompendiumSync.syncComputedSpeeds(withProficiencies, catalog)
+    } else {
+        withProficiencies
     }
 }
 
@@ -362,6 +384,7 @@ fun EditCharacterProfileDialog(
     distanceUnit: DistanceUnit,
     characterCompendiums: List<CharacterCompendium> = emptyList(),
     spellCompendiums: List<SpellCompendium> = emptyList(),
+    equipmentCompendiums: List<EquipmentCompendium> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (CharacterSheet) -> Unit
 ) {
@@ -386,7 +409,18 @@ fun EditCharacterProfileDialog(
     FormDialog(
         title = strings.editProfileDialogTitle,
         onDismiss = onDismiss,
-        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit, strings, catalog, spellCompendiums)) }
+        onSave = {
+            onSave(
+                sheet.applyProfileDraft(
+                    draft = draft,
+                    distanceUnit = distanceUnit,
+                    strings = strings,
+                    catalog = catalog,
+                    spellCompendiums = spellCompendiums,
+                    equipmentCompendiums = equipmentCompendiums
+                )
+            )
+        }
     ) {
         CharacterPortraitPickerRow(
             portraitUri = draft.portraitUri,
@@ -634,6 +668,19 @@ fun EditCharacterProfileDialog(
                 checked = draft.autoSyncCompendiumFeatures,
                 onCheckedChange = { draft = draft.copy(autoSyncCompendiumFeatures = it) }
             )
+            if (draft.autoSyncCompendiumFeatures) {
+                AppCheckRow(
+                    label = strings.applyStartingEquipmentCheckLabel,
+                    checked = draft.applyStartingEquipment,
+                    onCheckedChange = { draft = draft.copy(applyStartingEquipment = it) }
+                )
+                Text(
+                    text = strings.autoProficienciesHint,
+                    color = AppColors.Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
+                )
+            }
         }
 
         HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))

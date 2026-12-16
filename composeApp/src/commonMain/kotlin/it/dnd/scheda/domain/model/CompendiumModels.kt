@@ -1,5 +1,6 @@
 package it.dnd.scheda.domain.model
 
+import it.dnd.scheda.domain.rules.SpellDurationRules
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import java.util.UUID
@@ -30,6 +31,7 @@ data class CompendiumSpell(
         school = school,
         concentration = concentration,
         ritual = ritual,
+        duration = SpellDurationRules.extractDurationLine(description),
         description = description.trim(),
         casterClassId = casterClassId,
         sourceTag = if (id.isNotBlank()) "sp:${id.trim()}" else ""
@@ -174,6 +176,9 @@ data class CompendiumBackground(
     val id: String = "",
     val name: String = "",
     val description: String = "",
+    val skillProficiencies: List<String> = emptyList(),
+    val toolProficiencies: List<String> = emptyList(),
+    val startingEquipment: List<String> = emptyList(),
     val features: List<CompendiumFeatureTemplate> = emptyList()
 )
 
@@ -275,6 +280,8 @@ data class CompendiumClass(
     val id: String = "",
     val name: String = "",
     val hitDie: Int = 8,
+    val savingThrows: List<String> = emptyList(),
+    val startingEquipment: List<String> = emptyList(),
     val isSpellcaster: Boolean = false,
     val isPreparedCaster: Boolean = true,
     val isHalfCaster: Boolean = false,
@@ -369,6 +376,7 @@ data class CompendiumEquipment(
     val weight: Int = 0,
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
+    val requiresAttunement: Boolean = false,
     val description: String = ""
 ) {
     fun toEquipmentItem(isBuiltIn: Boolean = false): EquipmentItem = EquipmentItem(
@@ -397,6 +405,9 @@ data class CompendiumEquipment(
         quantity = maxOf(1, quantity),
         usesPerUnit = maxOf(1, usesPerUnit),
         currentUnitUsed = 0,
+        requiresAttunement = requiresAttunement ||
+            description.contains("requires attunement", ignoreCase = true) ||
+            description.contains("richiede sintonia", ignoreCase = true),
         description = description.trim(),
         sourceTag = if (id.isNotBlank()) "eq:${id.trim()}" else ""
     )

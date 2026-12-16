@@ -197,6 +197,7 @@ internal fun CombatStatsSection(
         ) {
             val initTotal = effectiveInitiative?.total ?: CharacterRules.initiativeTotal(sheet)
             val initAutoBonus = effectiveInitiative?.autoBonus ?: 0
+            val armorDisadv = CharacterRules.hasArmorProficiencyPenalty(sheet)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -213,7 +214,17 @@ internal fun CombatStatsSection(
                     fontSize = if (isCompact) 23.sp else 26.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+                if (armorDisadv) {
+                    Text(
+                        text = strings.disadvantageShortBadge,
+                        color = AppColors.RedAccent,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(
                     text = strings.initiativeUpper,
                     color = AppColors.Teal,

@@ -17,6 +17,7 @@ data class SpellItem(
     val school: String = "Abjuration",
     val concentration: Boolean = false,
     val ritual: Boolean = false,
+    val duration: String = "",
     val description: String = "",
     val prepared: Boolean = false,
     val alwaysPrepared: Boolean = false,
@@ -24,4 +25,15 @@ data class SpellItem(
     val casterClassId: String = "",
     val sourceTag: String = "",
     val customText: Boolean = false
+)
+
+@Serializable
+data class ActiveSpellEffect(
+    val id: String = UUID.randomUUID().toString(),
+    val spellId: String = "",
+    val spellName: String = "",
+    val isConcentration: Boolean = false,
+    val durationLabel: String = "",
+    val totalRounds: Int = -1,
+    val remainingRounds: Int = -1
 )

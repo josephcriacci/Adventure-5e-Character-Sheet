@@ -127,6 +127,9 @@ object EquipmentCompendiumSerializer {
                 weight = maxOf(0, item.weight),
                 quantity = maxOf(1, item.quantity),
                 usesPerUnit = maxOf(1, item.usesPerUnit),
+                requiresAttunement = item.requiresAttunement ||
+                    item.description.contains("requires attunement", ignoreCase = true) ||
+                    item.description.contains("richiede sintonia", ignoreCase = true),
                 description = item.description.trim()
             )
         }

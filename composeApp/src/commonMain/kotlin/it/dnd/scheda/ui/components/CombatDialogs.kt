@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.ConditionInfo
+import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
@@ -30,6 +31,7 @@ fun HpDamageOrHealDialog(
     tempHp: Int,
     title: String? = null,
     setTempHpLabel: String? = null,
+    concentratingSpellName: String? = null,
     onDismiss: () -> Unit,
     onApplyDamage: (Int) -> Unit,
     onApplyHeal: (Int) -> Unit,
@@ -70,6 +72,25 @@ fun HpDamageOrHealDialog(
                     onValueChange = { amountText = it },
                     isNumber = true
                 )
+
+                if (!concentratingSpellName.isNullOrBlank()) {
+                    val dmgVal = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
+                    val dc = SpellDurationRules.concentrationSaveDc(dmgVal)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = AppColors.Gold.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "⚠ ${strings.concentrationDamageBanner(concentratingSpellName, dc)}",
+                            color = AppColors.Gold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                }
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
