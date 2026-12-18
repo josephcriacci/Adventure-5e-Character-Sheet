@@ -35,12 +35,12 @@ import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
 import it.dnd.scheda.ui.components.AppTextField
-import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
-import it.dnd.scheda.ui.components.QuickFilterChip
+import it.dnd.scheda.ui.components.QuickFilterOption
+import it.dnd.scheda.ui.components.SearchAndFilterBar
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
@@ -590,39 +590,26 @@ fun FeaturesTabContent(
         }
 
         if (sheet.features.isNotEmpty()) {
-            CompactSearchBar(
+            SearchAndFilterBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = strings.searchFeaturesPlaceholder,
-                accent = activeAccent,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            val filterScrollState = rememberScrollState()
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .touchHorizontalScroll(filterScrollState)
-                    .padding(bottom = 10.dp)
-            ) {
-                QuickFilterChip(
-                    label = strings.filterWithUsesUpper,
-                    selected = filterWithUsesOnly,
-                    accent = AppColors.Gold,
-                    onClick = { filterWithUsesOnly = !filterWithUsesOnly }
-                )
-                if (hasActiveFilters) {
-                    QuickFilterChip(
-                        label = strings.clearFiltersUpper,
-                        selected = true,
-                        accent = AppColors.RedAccent,
-                        onClick = {
-                            searchQuery = ""
-                            filterWithUsesOnly = false
-                        }
+                filters = listOf(
+                    QuickFilterOption(
+                        label = strings.filterWithUsesUpper,
+                        selected = filterWithUsesOnly,
+                        accent = AppColors.Gold,
+                        onToggle = { filterWithUsesOnly = !filterWithUsesOnly }
                     )
-                }
-            }
+                ),
+                clearFiltersLabel = strings.clearFiltersUpper,
+                onClearFilters = {
+                    searchQuery = ""
+                    filterWithUsesOnly = false
+                },
+                accent = activeAccent,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
         }
 
         if (sortedIndices.isEmpty()) {

@@ -18,12 +18,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.platform.touchDragScrollOnly
 import it.dnd.scheda.platform.touchTextInputSupport
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.CloseIconCanvas
+import it.dnd.scheda.ui.theme.FilterIconCanvas
 import it.dnd.scheda.ui.theme.SearchIconCanvas
 
 @Composable
@@ -271,23 +273,31 @@ fun CompactSearchBar(
     }
 }
 
+data class QuickFilterOption(
+    val label: String,
+    val selected: Boolean,
+    val accent: Color,
+    val onToggle: () -> Unit
+)
+
 @Composable
 fun QuickFilterChip(
     label: String,
     selected: Boolean,
     accent: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: Dp = 40.dp
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (selected) AppColors.CardEquipped else AppColors.CardLight,
         border = BorderStroke(
             width = 1.dp,
             color = if (selected) accent else AppColors.Muted.copy(alpha = 0.28f)
         ),
-        modifier = modifier.height(30.dp)
+        modifier = modifier.height(height)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -306,6 +316,135 @@ fun QuickFilterChip(
                 overflow = TextOverflow.Ellipsis,
                 style = CenteredButtonTextStyle
             )
+        }
+    }
+}
+
+@Composable
+fun SearchAndFilterBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    filters: List<QuickFilterOption> = emptyList(),
+    clearFiltersLabel: String = "",
+    onClearFilters: (() -> Unit)? = null,
+    accent: Color = AppColors.Teal,
+    modifier: Modifier = Modifier
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val activeCount = filters.count { it.selected }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val estimatedChipsWidth = filters.sumOf { it.label.length * 7 + 28 }.dp + (filters.size * 6).dp
+        val showInlineChips = filters.isEmpty() || (maxWidth - estimatedChipsWidth) >= 185.dp
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            CompactSearchBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = placeholder,
+                accent = accent,
+                modifier = Modifier.weight(1f)
+            )
+            if (filters.isNotEmpty() && showInlineChips) {
+                filters.forEach { option ->
+                    QuickFilterChip(
+                        label = option.label,
+                        selected = option.selected,
+                        accent = option.accent,
+                        onClick = option.onToggle,
+                        height = 40.dp
+                    )
+                }
+            } else if (filters.isNotEmpty()) {
+                val filterAccent = if (activeCount > 0) accent else AppColors.Muted
+                Box {
+                    Surface(
+                        onClick = { menuExpanded = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (activeCount > 0) AppColors.CardEquipped else AppColors.CardLight,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (activeCount > 0) accent else AppColors.Muted.copy(alpha = 0.28f)
+                        ),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 11.dp)
+                        ) {
+                            FilterIconCanvas(
+                                color = filterAccent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            if (activeCount > 0) {
+                                Text(
+                                    text = activeCount.toString(),
+                                    color = filterAccent,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = CenteredButtonTextStyle
+                                )
+                            }
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = AppColors.Card
+                    ) {
+                        filters.forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = if (option.selected) "✓" else " ",
+                                            color = option.accent,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = option.label,
+                                            color = if (option.selected) option.accent else AppColors.Text,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (option.selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                },
+                                onClick = { option.onToggle() }
+                            )
+                        }
+                        if (activeCount > 0 && onClearFilters != null && clearFiltersLabel.isNotBlank()) {
+                            HorizontalDivider(color = AppColors.CardLight)
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = clearFiltersLabel,
+                                        color = AppColors.RedAccent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onClearFilters()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -27,9 +27,9 @@ import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
-import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.ItemOptionsMenu
-import it.dnd.scheda.ui.components.QuickFilterChip
+import it.dnd.scheda.ui.components.QuickFilterOption
+import it.dnd.scheda.ui.components.SearchAndFilterBar
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
@@ -342,55 +342,48 @@ internal fun SpellbookCard(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         } else {
-            CompactSearchBar(
+            val spellFilters = buildList {
+                if (isPreparedCaster && !isEditingPrepared) {
+                    add(
+                        QuickFilterOption(
+                            label = strings.filterPreparedUpper,
+                            selected = filterPreparedOnly,
+                            accent = AppColors.Teal,
+                            onToggle = { filterPreparedOnly = !filterPreparedOnly }
+                        )
+                    )
+                }
+                add(
+                    QuickFilterOption(
+                        label = strings.filterConcentrationUpper,
+                        selected = filterConcentrationOnly,
+                        accent = AppColors.Gold,
+                        onToggle = { filterConcentrationOnly = !filterConcentrationOnly }
+                    )
+                )
+                add(
+                    QuickFilterOption(
+                        label = strings.filterRitualUpper,
+                        selected = filterRitualOnly,
+                        accent = AppColors.Teal,
+                        onToggle = { filterRitualOnly = !filterRitualOnly }
+                    )
+                )
+            }
+            SearchAndFilterBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = strings.searchSpellsPlaceholder,
-                modifier = Modifier.padding(bottom = 8.dp)
+                filters = spellFilters,
+                clearFiltersLabel = strings.clearFiltersUpper,
+                onClearFilters = {
+                    searchQuery = ""
+                    filterPreparedOnly = false
+                    filterConcentrationOnly = false
+                    filterRitualOnly = false
+                },
+                modifier = Modifier.padding(bottom = 10.dp)
             )
-
-            val filterScrollState = rememberScrollState()
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .touchHorizontalScroll(filterScrollState)
-                    .padding(bottom = 10.dp)
-            ) {
-                if (isPreparedCaster && !isEditingPrepared) {
-                    QuickFilterChip(
-                        label = strings.filterPreparedUpper,
-                        selected = filterPreparedOnly,
-                        accent = AppColors.Teal,
-                        onClick = { filterPreparedOnly = !filterPreparedOnly }
-                    )
-                }
-                QuickFilterChip(
-                    label = strings.filterConcentrationUpper,
-                    selected = filterConcentrationOnly,
-                    accent = AppColors.Gold,
-                    onClick = { filterConcentrationOnly = !filterConcentrationOnly }
-                )
-                QuickFilterChip(
-                    label = strings.filterRitualUpper,
-                    selected = filterRitualOnly,
-                    accent = AppColors.Teal,
-                    onClick = { filterRitualOnly = !filterRitualOnly }
-                )
-                if (hasActiveFilters) {
-                    QuickFilterChip(
-                        label = strings.clearFiltersUpper,
-                        selected = true,
-                        accent = AppColors.RedAccent,
-                        onClick = {
-                            searchQuery = ""
-                            filterPreparedOnly = false
-                            filterConcentrationOnly = false
-                            filterRitualOnly = false
-                        }
-                    )
-                }
-            }
 
             val levelScrollState = rememberScrollState()
             Column(

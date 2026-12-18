@@ -433,3 +433,33 @@ fun SearchIconCanvas(color: Color, modifier: Modifier = Modifier.size(14.dp)) {
         )
     }
 }
+
+@Composable
+fun FilterIconCanvas(color: Color, modifier: Modifier = Modifier.size(14.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.7.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(w * 0.12f, h * 0.26f),
+            end = Offset(w * 0.88f, h * 0.26f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.24f, h * 0.50f),
+            end = Offset(w * 0.76f, h * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.38f, h * 0.74f),
+            end = Offset(w * 0.62f, h * 0.74f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}

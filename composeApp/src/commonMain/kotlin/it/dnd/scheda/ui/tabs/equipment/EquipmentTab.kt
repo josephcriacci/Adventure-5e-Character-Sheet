@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,11 +25,10 @@ import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.domain.rules.sortedEquipmentIndicesWhere
-import it.dnd.scheda.platform.touchHorizontalScroll
-import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
-import it.dnd.scheda.ui.components.QuickFilterChip
+import it.dnd.scheda.ui.components.QuickFilterOption
+import it.dnd.scheda.ui.components.SearchAndFilterBar
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
@@ -236,48 +234,40 @@ fun EquipmentTabContent(
             )
 
             if (sheet.equipment.isNotEmpty()) {
-                CompactSearchBar(
+                val equipFilters = buildList {
+                    if (selectedTabIdx <= 1 || trimmedQuery.isNotEmpty()) {
+                        add(
+                            QuickFilterOption(
+                                label = strings.filterEquippedUpper,
+                                selected = filterEquippedOnly,
+                                accent = AppColors.Teal,
+                                onToggle = { filterEquippedOnly = !filterEquippedOnly }
+                            )
+                        )
+                    }
+                    add(
+                        QuickFilterOption(
+                            label = strings.filterAttunementUpper,
+                            selected = filterAttunementOnly,
+                            accent = AppColors.Gold,
+                            onToggle = { filterAttunementOnly = !filterAttunementOnly }
+                        )
+                    )
+                }
+                SearchAndFilterBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     placeholder = strings.searchEquipmentPlaceholder,
+                    filters = equipFilters,
+                    clearFiltersLabel = strings.clearFiltersUpper,
+                    onClearFilters = {
+                        searchQuery = ""
+                        filterEquippedOnly = false
+                        filterAttunementOnly = false
+                    },
                     accent = activeAccent,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 10.dp)
                 )
-                val filterScrollState = rememberScrollState()
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .touchHorizontalScroll(filterScrollState)
-                        .padding(bottom = 10.dp)
-                ) {
-                    if (selectedTabIdx <= 1 || trimmedQuery.isNotEmpty()) {
-                        QuickFilterChip(
-                            label = strings.filterEquippedUpper,
-                            selected = filterEquippedOnly,
-                            accent = AppColors.Teal,
-                            onClick = { filterEquippedOnly = !filterEquippedOnly }
-                        )
-                    }
-                    QuickFilterChip(
-                        label = strings.filterAttunementUpper,
-                        selected = filterAttunementOnly,
-                        accent = AppColors.Gold,
-                        onClick = { filterAttunementOnly = !filterAttunementOnly }
-                    )
-                    if (hasActiveFilters) {
-                        QuickFilterChip(
-                            label = strings.clearFiltersUpper,
-                            selected = true,
-                            accent = AppColors.RedAccent,
-                            onClick = {
-                                searchQuery = ""
-                                filterEquippedOnly = false
-                                filterAttunementOnly = false
-                            }
-                        )
-                    }
-                }
             }
 
             val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
