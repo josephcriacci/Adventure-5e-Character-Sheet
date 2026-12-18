@@ -27,12 +27,14 @@ import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.SpellDurationRules
+import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
+import it.dnd.scheda.ui.theme.CloseIconCanvas
 import java.util.UUID
 
 internal val CenteredTagTextStyle = TextStyle(
@@ -161,8 +163,17 @@ fun SpellsTabContent(
         SpellSlotsCard(
             sheet = sheet,
             characterCatalog = characterCatalog,
-            onSaveAllSlots = { nextSlots ->
-                currentOnUpdateSheet(currentSheet.copy(slots = nextSlots))
+            onSaveAllSlots = { nextSlots, nextPactMaxOverride ->
+                val effectiveMaxPact = nextPactMaxOverride
+                    ?: SpellcastingProgression.pactMagicInfo(currentSheet.effectiveHitDice, characterCatalog)?.maxSlots
+                    ?: 0
+                currentOnUpdateSheet(
+                    currentSheet.copy(
+                        slots = nextSlots,
+                        pactSlotMaxOverride = nextPactMaxOverride,
+                        pactSlotUsed = currentSheet.pactSlotUsed.coerceIn(0, maxOf(0, effectiveMaxPact))
+                    )
+                )
             },
             onUpdateSlot = { level, updatedSlot ->
                 val next = currentSheet.slots.toMutableMap().apply {
@@ -188,7 +199,6 @@ fun SpellsTabContent(
             activeCaster = activeCaster,
             casterDisplayName = activeCasterName,
             hasMultipleCasters = hasMultipleCasters,
-            characterCatalog = characterCatalog,
             showCompendiumButton = spellCompendiums.isNotEmpty(),
             sortedIndicesByLevel = sortedIndicesByLevel,
             onUpdateSheet = { currentOnUpdateSheet(it) },
@@ -345,11 +355,37 @@ fun SpellsTabContent(
         } else {
             null
         }
+        val canCastNormal = spell.level > 0 &&
+            (!spellCaster.isPreparedCaster || spell.alwaysPrepared || spell.prepared)
+        val ritualOnlyCast = spell.level > 0 && !canCastNormal && spell.ritual
+        val isTrackedActive = SpellDurationRules.isSpellActive(sheet, spell)
         SpellDetailsDialog(
+            sheet = sheet,
             spell = spell,
+            characterCatalog = characterCatalog,
             casterClassName = casterLabel,
             isPreparedCaster = spellCaster.isPreparedCaster,
+            canCastNormal = canCastNormal,
+            ritualOnlyCast = ritualOnlyCast,
+            isTrackedActive = isTrackedActive,
             distanceUnit = distanceUnit,
+            onCast = { method ->
+                currentOnUpdateSheet(SpellDurationRules.castSpell(currentSheet, spell, method, characterCatalog))
+                inspectSpell = null
+            },
+            onToggleTrack = {
+                val updated = if (isTrackedActive) {
+                    SpellDurationRules.stopTrackingSpell(currentSheet, spell)
+                } else {
+                    SpellDurationRules.startTrackingSpell(
+                        sheet = currentSheet,
+                        spell = spell,
+                        asConcentration = spell.concentration
+                    )
+                }
+                currentOnUpdateSheet(updated)
+                inspectSpell = null
+            },
             onDismiss = { inspectSpell = null }
         )
     }
@@ -647,17 +683,15 @@ private fun ActiveSpellsTrackerCard(
                                 shape = RoundedCornerShape(6.dp),
                                 color = AppColors.Card,
                                 border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.45f)),
-                                modifier = Modifier.height(24.dp)
+                                modifier = Modifier.size(24.dp)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 7.dp)
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
-                                    Text(
-                                        text = "×",
+                                    CloseIconCanvas(
                                         color = AppColors.Muted,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        modifier = Modifier.size(10.dp)
                                     )
                                 }
                             }

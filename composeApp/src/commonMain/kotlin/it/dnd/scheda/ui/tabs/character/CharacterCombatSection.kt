@@ -26,6 +26,8 @@ import it.dnd.scheda.domain.rules.EffectiveInitiative
 import it.dnd.scheda.domain.rules.EffectiveSpeeds
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
+import it.dnd.scheda.ui.theme.ResetIconCanvas
+import it.dnd.scheda.ui.theme.SkullIconCanvas
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
 import it.dnd.scheda.ui.theme.drawCircleTile
 import it.dnd.scheda.ui.theme.drawHeartTile
@@ -414,8 +416,13 @@ internal fun CombatStatsSection(
                     .fillMaxWidth()
                     .height(22.dp)
             ) {
+                SkullIconCanvas(
+                    color = deathAccent,
+                    cutoutColor = AppColors.Card,
+                    modifier = Modifier.size(if (isCompact) 16.dp else 17.dp)
+                )
                 Text(
-                    text = "☠ ${strings.deathSavesTitle.uppercase(strings.locale)}",
+                    text = strings.deathSavesTitle.uppercase(strings.locale),
                     color = deathAccent,
                     fontSize = if (isCompact) 9.5.sp else 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -450,13 +457,13 @@ internal fun CombatStatsSection(
                         border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.55f)),
                         modifier = Modifier.size(22.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "↺",
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            ResetIconCanvas(
                                 color = AppColors.Text,
-                                fontSize = 12.sp,
-                                lineHeight = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                modifier = Modifier.size(13.dp)
                             )
                         }
                     }

@@ -116,6 +116,7 @@ data class CharacterSheet(
     val deathSaveSuccesses: Int = 0,
     val deathSaveFailures: Int = 0,
     val pactSlotUsed: Int = 0,
+    val pactSlotMaxOverride: Int? = null,
     val mysticArcanumUsed: Map<Int, Boolean> = emptyMap(),
     val initiativeBonus: Int = 0,
     val portraitUri: String = "",

@@ -470,9 +470,11 @@ object PdfSheetFieldMapper {
                 }
             )
 
-            val pactInfo = SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice)
-            val spellsByLevel = sheet.spells.groupBy { it.level }
+            val pactInfo = SpellcastingProgression.effectivePactMagicInfo(sheet)
             val casterById = casters.associateBy { it.id }
+            val spellsByLevel = sheet.spells
+                .filter { CharacterRules.effectiveSpellCasterClassId(sheet, it) in casterById }
+                .groupBy { it.level }
             SPELL_LEVEL_BLOCKS.forEach { (lvl, block) ->
                 if (lvl > 0 && block.totalField != null && block.remainingField != null) {
                     val slotInfo = sheet.slots[lvl.toString()]

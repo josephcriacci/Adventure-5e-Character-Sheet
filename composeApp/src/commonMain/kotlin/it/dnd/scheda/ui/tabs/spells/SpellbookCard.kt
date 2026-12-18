@@ -6,12 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +24,6 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
-import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
@@ -42,7 +39,6 @@ internal fun SpellbookCard(
     activeCaster: HitDieEntry,
     casterDisplayName: String,
     hasMultipleCasters: Boolean,
-    characterCatalog: MergedCharacterCatalog = MergedCharacterCatalog(),
     showCompendiumButton: Boolean = true,
     sortedIndicesByLevel: Map<Int, List<Int>>,
     onUpdateSheet: (CharacterSheet) -> Unit,
@@ -58,8 +54,6 @@ internal fun SpellbookCard(
             CharacterRules.effectiveSpellCasterClassId(sheet, sheet.spells[idx]) == activeCaster.id
         }
     }
-    var pendingConcentrationSpell by remember { mutableStateOf<SpellItem?>(null) }
-    var castingSpell by remember { mutableStateOf<Pair<SpellItem, Boolean>?>(null) }
 
     val availableLevels = remember(sortedIndicesByLevel) {
         sortedIndicesByLevel.keys.sorted()
@@ -448,27 +442,9 @@ internal fun SpellbookCard(
                                                                 tempSelectedIndices + idx
                                                             }
                                                         },
-                                                        onToggleActive = {
-                                                            if (isTrackedActive) {
-                                                                onUpdateSheet(SpellDurationRules.stopTrackingSpell(sheet, spell))
-                                                            } else {
-                                                                val existingConc = sheet.activeConcentration
-                                                                if (spell.concentration && existingConc != null &&
-                                                                    !existingConc.spellName.equals(spell.name.trim(), ignoreCase = true)
-                                                                ) {
-                                                                    pendingConcentrationSpell = spell
-                                                                } else {
-                                                                    onUpdateSheet(
-                                                                        SpellDurationRules.startTrackingSpell(
-                                                                            sheet = sheet,
-                                                                            spell = spell,
-                                                                            asConcentration = spell.concentration
-                                                                        )
-                                                                    )
-                                                                }
-                                                            }
+                                                        onStopActive = {
+                                                            onUpdateSheet(SpellDurationRules.stopTrackingSpell(sheet, spell))
                                                         },
-                                                        onCastSpell = { ritualOnly -> castingSpell = spell to ritualOnly },
                                                         onEdit = { onEditSpell(idx, spell) },
                                                         onDelete = { onDeleteSpell(idx, spell) },
                                                         onInspect = { onInspectSpell(spell) }
@@ -516,60 +492,6 @@ internal fun SpellbookCard(
                 )
             }
         }
-    }
-
-    pendingConcentrationSpell?.let { nextSpell ->
-        val oldName = sheet.activeConcentration?.spellName.orEmpty()
-        AlertDialog(
-            onDismissRequest = { pendingConcentrationSpell = null },
-            containerColor = AppColors.Card,
-            title = {
-                Text(
-                    text = strings.replaceConcentrationTitle,
-                    color = AppColors.Text,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = strings.replaceConcentrationMessage(oldName, nextSpell.name),
-                    color = AppColors.Muted
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onUpdateSheet(
-                        SpellDurationRules.startTrackingSpell(
-                            sheet = sheet,
-                            spell = nextSpell,
-                            asConcentration = true
-                        )
-                    )
-                    pendingConcentrationSpell = null
-                }) {
-                    Text(strings.replaceUpper, color = AppColors.Gold, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingConcentrationSpell = null }) {
-                    Text(strings.cancelUpper, color = AppColors.Muted)
-                }
-            }
-        )
-    }
-
-    castingSpell?.let { (sp, ritualOnly) ->
-        CastSpellDialog(
-            sheet = sheet,
-            spell = sp,
-            characterCatalog = characterCatalog,
-            ritualOnly = ritualOnly,
-            onCast = { method ->
-                onUpdateSheet(SpellDurationRules.castSpell(sheet, sp, method, characterCatalog))
-                castingSpell = null
-            },
-            onDismiss = { castingSpell = null }
-        )
     }
 }
 
@@ -751,8 +673,7 @@ private fun SpellCardItem(
     isTrackedActive: Boolean,
     modifier: Modifier = Modifier,
     onToggleChecked: (Boolean) -> Unit,
-    onToggleActive: () -> Unit,
-    onCastSpell: (ritualOnly: Boolean) -> Unit,
+    onStopActive: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
@@ -777,7 +698,11 @@ private fun SpellCardItem(
         },
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(
+            modifier = Modifier
+                .clickable(enabled = !isEditingPrepared, onClick = onInspect)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isEditingPrepared && canTogglePrepared) {
                     Checkbox(
@@ -843,13 +768,10 @@ private fun SpellCardItem(
                 )
             }
 
-            val canCastNormal = !isPreparedCaster || isSelected || isAlwaysPrepared
-            val ritualOnlyCast = !canCastNormal && spell.ritual
-            val showCastButton = !isEditingPrepared && !isCantrip && (canCastNormal || ritualOnlyCast)
-            val showCantripTrackButton = !isEditingPrepared && isCantrip && canTrack
-            val showStopActiveForLeveled = !isEditingPrepared && !isCantrip && isTrackedActive
+            val showStopActivePill = !isEditingPrepared && isTrackedActive
+            val showDescriptionLink = !isEditingPrepared && (spell.description.isNotBlank() || !isCantrip || canTrack)
 
-            if (showCastButton || showCantripTrackButton || showStopActiveForLeveled || spell.description.isNotBlank()) {
+            if (showStopActivePill || showDescriptionLink) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -857,37 +779,13 @@ private fun SpellCardItem(
                         .fillMaxWidth()
                         .padding(top = 6.dp)
                 ) {
-                    if (showCastButton) {
-                        val castAccent = if (ritualOnlyCast) AppColors.Teal else if (spell.concentration) AppColors.Gold else AppColors.Teal
-                        Surface(
-                            onClick = { onCastSpell(ritualOnlyCast) },
-                            shape = RoundedCornerShape(7.dp),
-                            color = castAccent.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, castAccent.copy(alpha = 0.70f)),
-                            modifier = Modifier.height(26.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.fillMaxHeight().padding(horizontal = 9.dp)
-                            ) {
-                                Text(
-                                    text = if (ritualOnlyCast) strings.castRitualUpper else strings.castSpellUpper,
-                                    color = castAccent,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = CenteredTagTextStyle
-                                )
-                            }
-                        }
-                    }
-                    if (showStopActiveForLeveled || showCantripTrackButton) {
+                    if (showStopActivePill) {
                         val activeAccent = if (spell.concentration) AppColors.Gold else AppColors.Teal
-                        val pillColor = if (isTrackedActive) activeAccent else AppColors.Muted
                         Surface(
-                            onClick = onToggleActive,
+                            onClick = onStopActive,
                             shape = RoundedCornerShape(7.dp),
-                            color = if (isTrackedActive) activeAccent.copy(alpha = 0.16f) else AppColors.Card,
-                            border = BorderStroke(1.dp, pillColor.copy(alpha = if (isTrackedActive) 0.75f else 0.45f)),
+                            color = activeAccent.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.75f)),
                             modifier = Modifier.height(26.dp)
                         ) {
                             Box(
@@ -895,12 +793,8 @@ private fun SpellCardItem(
                                 modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp)
                             ) {
                                 Text(
-                                    text = when {
-                                        isTrackedActive -> strings.activeSpellUpper
-                                        spell.concentration -> strings.concentrateUpper
-                                        else -> strings.trackSpellUpper
-                                    },
-                                    color = pillColor,
+                                    text = strings.activeSpellUpper,
+                                    color = activeAccent,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = CenteredTagTextStyle
@@ -908,7 +802,7 @@ private fun SpellCardItem(
                             }
                         }
                     }
-                    if (spell.description.isNotBlank()) {
+                    if (showDescriptionLink) {
                         Text(
                             text = strings.description,
                             color = AppColors.Teal,

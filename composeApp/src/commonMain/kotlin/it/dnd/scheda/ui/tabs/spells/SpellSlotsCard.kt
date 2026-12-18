@@ -27,15 +27,18 @@ import it.dnd.scheda.ui.theme.AppColors
 internal fun SpellSlotsCard(
     sheet: CharacterSheet,
     characterCatalog: MergedCharacterCatalog,
-    onSaveAllSlots: (Map<String, SpellSlot>) -> Unit,
+    onSaveAllSlots: (Map<String, SpellSlot>, Int?) -> Unit,
     onUpdateSlot: (level: Int, updated: SpellSlot) -> Unit,
     onUpdatePactUsed: (Int) -> Unit,
     onToggleArcanum: (level: Int, used: Boolean) -> Unit
 ) {
     val strings = LocalStrings.current
     val slots = sheet.slots
-    val pactInfo = remember(sheet.effectiveHitDice, characterCatalog) {
+    val basePactInfo = remember(sheet.effectiveHitDice, characterCatalog) {
         SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice, characterCatalog)
+    }
+    val pactInfo = remember(sheet.effectiveHitDice, sheet.pactSlotMaxOverride, characterCatalog) {
+        SpellcastingProgression.effectivePactMagicInfo(sheet, characterCatalog)
     }
     val arcanumLevels = remember(sheet.effectiveHitDice, characterCatalog) {
         SpellcastingProgression.mysticArcanumLevels(sheet.effectiveHitDice, characterCatalog)
@@ -51,6 +54,7 @@ internal fun SpellSlotsCard(
     var tempMaxSlots by remember {
         mutableStateOf((1..9).associateWith { maxOf(0, slots[it.toString()]?.max ?: 0) })
     }
+    var tempPactMax by remember { mutableIntStateOf(pactInfo?.maxSlots ?: 0) }
 
     SectionCard(
         title = strings.spellSlotsTitle,
@@ -61,6 +65,7 @@ internal fun SpellSlotsCard(
         onAction = {
             if (!isEditing) {
                 tempMaxSlots = (1..9).associateWith { maxOf(0, slots[it.toString()]?.max ?: 0) }
+                tempPactMax = pactInfo?.maxSlots ?: 0
                 isEditing = true
             } else {
                 val nextSlots = (1..9).associate { lvl ->
@@ -68,7 +73,13 @@ internal fun SpellSlotsCard(
                     val oldUsed = slots[lvl.toString()]?.used ?: 0
                     lvl.toString() to SpellSlot(max = newMax, used = oldUsed.coerceIn(0, newMax))
                 }
-                onSaveAllSlots(nextSlots)
+                val nextPactOverride = if (basePactInfo != null) {
+                    val clampedPactMax = tempPactMax.coerceIn(0, 99)
+                    if (clampedPactMax != basePactInfo.maxSlots) clampedPactMax else null
+                } else {
+                    sheet.pactSlotMaxOverride
+                }
+                onSaveAllSlots(nextSlots, nextPactOverride)
                 isEditing = false
             }
         }
@@ -79,7 +90,10 @@ internal fun SpellSlotsCard(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = AppColors.CardEquipped,
-                border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.55f)),
+                border = BorderStroke(
+                    width = if (isEditing) 1.5.dp else 1.dp,
+                    color = if (isEditing) AppColors.Gold else AppColors.Gold.copy(alpha = 0.55f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp)
@@ -98,13 +112,17 @@ internal fun SpellSlotsCard(
                             letterSpacing = 0.6.sp
                         )
                         Text(
-                            text = strings.pactMagicSubtitle(pactInfo.slotLevel, strings.shortRestButton),
-                            color = AppColors.Muted,
+                            text = if (isEditing) {
+                                strings.spellSlotMaxShort(pactInfo.slotLevel)
+                            } else {
+                                strings.pactMagicSubtitle(pactInfo.slotLevel, strings.shortRestButton)
+                            },
+                            color = if (isEditing) AppColors.Gold else AppColors.Muted,
                             fontSize = 11.5.sp
                         )
                     }
                     Text(
-                        text = "$pactRemaining / ${pactInfo.maxSlots}",
+                        text = if (isEditing) tempPactMax.toString() else "$pactRemaining / ${pactInfo.maxSlots}",
                         color = AppColors.Gold,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -112,13 +130,25 @@ internal fun SpellSlotsCard(
                     SlotStepButton(
                         symbol = "−",
                         color = AppColors.Muted,
-                        onClick = { if (pactUsed < pactInfo.maxSlots) onUpdatePactUsed(pactUsed + 1) },
+                        onClick = {
+                            if (isEditing) {
+                                if (tempPactMax > 0) tempPactMax -= 1
+                            } else if (pactUsed < pactInfo.maxSlots) {
+                                onUpdatePactUsed(pactUsed + 1)
+                            }
+                        },
                         modifier = Modifier.width(34.dp)
                     )
                     SlotStepButton(
                         symbol = "+",
                         color = AppColors.Gold,
-                        onClick = { if (pactUsed > 0) onUpdatePactUsed(pactUsed - 1) },
+                        onClick = {
+                            if (isEditing) {
+                                if (tempPactMax < 99) tempPactMax += 1
+                            } else if (pactUsed > 0) {
+                                onUpdatePactUsed(pactUsed - 1)
+                            }
+                        },
                         modifier = Modifier.width(34.dp)
                     )
                 }

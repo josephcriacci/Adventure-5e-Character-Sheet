@@ -296,3 +296,116 @@ fun NavIconCanvas(page: Int, color: Color, selected: Boolean, modifier: Modifier
         }
     }
 }
+
+@Composable
+fun CloseIconCanvas(color: Color, modifier: Modifier = Modifier.size(10.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.7.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(w * 0.18f, h * 0.18f),
+            end = Offset(w * 0.82f, h * 0.82f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.82f, h * 0.18f),
+            end = Offset(w * 0.18f, h * 0.82f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun ResetIconCanvas(color: Color, modifier: Modifier = Modifier.size(13.dp)) {
+    Canvas(modifier = modifier) {
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
+        val r = size.minDimension * 0.33f
+        val strokeWidth = 1.7.dp.toPx()
+        drawArc(
+            color = color,
+            startAngle = -135f,
+            sweepAngle = 285f,
+            useCenter = false,
+            topLeft = Offset(cx - r, cy - r),
+            size = Size(r * 2f, r * 2f),
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+        )
+        val tip = Offset(cx - r * 0.7071f, cy - r * 0.7071f)
+        val arrowLen = r * 0.58f
+        val arrow = Path().apply {
+            moveTo(tip.x, tip.y - arrowLen)
+            lineTo(tip.x, tip.y)
+            lineTo(tip.x + arrowLen, tip.y)
+        }
+        drawPath(
+            path = arrow,
+            color = color,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+@Composable
+fun SkullIconCanvas(
+    color: Color,
+    cutoutColor: Color,
+    modifier: Modifier = Modifier.size(17.dp)
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawOval(
+            color = color,
+            topLeft = Offset(w * 0.12f, h * 0.06f),
+            size = Size(w * 0.76f, h * 0.68f),
+            style = Fill
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.28f, h * 0.58f),
+            size = Size(w * 0.44f, h * 0.34f),
+            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+            style = Fill
+        )
+        drawCircle(
+            color = cutoutColor,
+            radius = w * 0.115f,
+            center = Offset(w * 0.35f, h * 0.43f),
+            style = Fill
+        )
+        drawCircle(
+            color = cutoutColor,
+            radius = w * 0.115f,
+            center = Offset(w * 0.65f, h * 0.43f),
+            style = Fill
+        )
+        val nose = Path().apply {
+            moveTo(w * 0.50f, h * 0.53f)
+            lineTo(w * 0.44f, h * 0.64f)
+            lineTo(w * 0.56f, h * 0.64f)
+            close()
+        }
+        drawPath(path = nose, color = cutoutColor, style = Fill)
+        val toothStroke = 1.2.dp.toPx()
+        drawLine(
+            color = cutoutColor,
+            start = Offset(w * 0.42f, h * 0.77f),
+            end = Offset(w * 0.42f, h * 0.93f),
+            strokeWidth = toothStroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = cutoutColor,
+            start = Offset(w * 0.58f, h * 0.77f),
+            end = Offset(w * 0.58f, h * 0.93f),
+            strokeWidth = toothStroke,
+            cap = StrokeCap.Round
+        )
+    }
+}

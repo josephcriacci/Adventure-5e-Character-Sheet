@@ -39,6 +39,7 @@ import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
+import java.util.Locale
 import java.util.UUID
 
 private data class HitDieDraft(
@@ -232,6 +233,15 @@ private fun CharacterSheet.applyProfileDraft(
     } else {
         slots
     }
+    val prevBasePact = SpellcastingProgression.pactMagicInfo(effectiveHitDice, catalog)
+    val nextBasePact = SpellcastingProgression.pactMagicInfo(normalizedEntries, catalog)
+    val finalPactMaxOverride = if (shouldAutoSync && prevBasePact != nextBasePact) {
+        null
+    } else {
+        pactSlotMaxOverride
+    }
+    val effectivePactMax = finalPactMaxOverride ?: nextBasePact?.maxSlots ?: 0
+    val finalPactSlotUsed = pactSlotUsed.coerceIn(0, maxOf(0, effectivePactMax))
 
     val newTotalLevel = normalizedEntries.sumOf { it.count }.coerceAtLeast(1)
     val finalProficiency = if (shouldAutoSync && (newTotalLevel != totalLevel || proficiency == 2)) {
@@ -272,12 +282,27 @@ private fun CharacterSheet.applyProfileDraft(
     val primaryEntry = normalizedEntries.first()
     val firstCaster = normalizedEntries.firstOrNull { it.isSpellcaster }
 
-    val anchoredSpells = if (firstCaster != null && spells.any { it.casterClassId.isBlank() }) {
-        spells.map { spell ->
+    val previousClassIds = effectiveHitDice.map { it.id }.filter { it.isNotBlank() }.toSet()
+    val remainingClassIds = normalizedEntries.map { it.id }.filter { it.isNotBlank() }.toSet()
+    val removedClassIds = previousClassIds - remainingClassIds
+
+    val removedSpells = if (removedClassIds.isEmpty()) {
+        emptyList()
+    } else {
+        spells.filter { it.casterClassId.isNotBlank() && it.casterClassId in removedClassIds }
+    }
+    val retainedSpells = if (removedClassIds.isEmpty()) {
+        spells
+    } else {
+        spells.filterNot { it.casterClassId.isNotBlank() && it.casterClassId in removedClassIds }
+    }
+
+    val anchoredSpells = if (firstCaster != null && retainedSpells.any { it.casterClassId.isBlank() }) {
+        retainedSpells.map { spell ->
             if (spell.casterClassId.isBlank()) spell.copy(casterClassId = firstCaster.id) else spell
         }
     } else {
-        spells
+        retainedSpells
     }
     val finalSpells = if (shouldAutoSync) {
         CharacterCompendiumSync.syncSubclassSpells(
@@ -290,8 +315,32 @@ private fun CharacterSheet.applyProfileDraft(
         anchoredSpells
     }
 
-    val anchoredFeatures = if (features.any { it.category == "Class Feature" && it.classId.isBlank() }) {
-        features.map { feature ->
+    val finalActiveSpells = if (removedSpells.isEmpty()) {
+        activeSpells
+    } else {
+        val remainingSpellIds = finalSpells.mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        val remainingSpellNames = finalSpells.map { it.name.trim().lowercase(Locale.ROOT) }.toSet()
+        val removedSpellIds = removedSpells.mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        val removedSpellNames = removedSpells.map { it.name.trim().lowercase(Locale.ROOT) }.toSet()
+        activeSpells.filterNot { eff ->
+            val matchesRemoved = (eff.spellId.isNotBlank() && eff.spellId in removedSpellIds) ||
+                eff.spellName.trim().lowercase(Locale.ROOT) in removedSpellNames
+            val stillPresent = (eff.spellId.isNotBlank() && eff.spellId in remainingSpellIds) ||
+                eff.spellName.trim().lowercase(Locale.ROOT) in remainingSpellNames
+            matchesRemoved && !stillPresent
+        }
+    }
+
+    val retainedFeatures = if (removedClassIds.isEmpty()) {
+        features
+    } else {
+        features.filterNot {
+            it.category == "Class Feature" && it.classId.isNotBlank() && it.classId in removedClassIds
+        }
+    }
+
+    val anchoredFeatures = if (retainedFeatures.any { it.category == "Class Feature" && it.classId.isBlank() }) {
+        retainedFeatures.map { feature ->
             if (feature.category == "Class Feature" && feature.classId.isBlank()) {
                 feature.copy(classId = primaryEntry.id)
             } else {
@@ -299,7 +348,7 @@ private fun CharacterSheet.applyProfileDraft(
             }
         }
     } else {
-        features
+        retainedFeatures
     }
 
     val cleanRace = draft.race.trim()
@@ -348,7 +397,10 @@ private fun CharacterSheet.applyProfileDraft(
         preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
         cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
         slots = finalSlots,
+        pactSlotUsed = finalPactSlotUsed,
+        pactSlotMaxOverride = finalPactMaxOverride,
         spells = finalSpells,
+        activeSpells = finalActiveSpells,
         features = finalFeatures,
         hasCompanions = draft.hasCompanions
     )

@@ -209,7 +209,7 @@ object SpellDurationRules {
                 sheet.copy(slots = nextSlots)
             }
             SpellCastMethod.PactSlot -> {
-                val pactInfo = SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice, catalog)
+                val pactInfo = SpellcastingProgression.effectivePactMagicInfo(sheet, catalog)
                 if (pactInfo != null) {
                     sheet.copy(pactSlotUsed = (sheet.pactSlotUsed + 1).coerceIn(0, pactInfo.maxSlots))
                 } else {

@@ -1026,7 +1026,7 @@ object StringsIt : AppStrings {
     override fun minutesShort(n: Int) = "${n}m"
     override fun hoursShort(n: Int) = "${n}h"
     override fun daysShort(n: Int) = "${n}g"
-    override val noActiveSpellsHint = "Tocca CONCENTRA o ATTIVA su un incantesimo per tracciarne durata e concentrazione."
+    override val noActiveSpellsHint = "Apri un incantesimo e lancialo o attivalo per tracciarne automaticamente durata e concentrazione."
 
     // Non-proficient armor penalties
     override fun armorPenaltyBanner(items: String) =
@@ -1044,23 +1044,16 @@ object StringsIt : AppStrings {
     override val autoProficienciesHint = "TS della prima classe e abilità/strumenti del background si aggiornano al salvataggio."
     override val addInnateSpellUpper = "+ INCANTESIMO INNATO"
 
-    // Cast spell dialog
+    // Cast spell in details dialog
     override val castSpellUpper = "LANCIA"
     override val castRitualUpper = "RITUALE"
-    override fun castSpellDialogTitle(spellName: String) = "Lancia $spellName"
-    override val castSpellSelectSlotHint = "Scegli quale slot consumare:"
+    override val castAsRitualUpper = "LANCIA RITUALE"
     override val castSpellRitualOnlyHint = "Non preparato: può essere lanciato solo come Rituale."
-    override fun castSpellStandardSlotOption(slotLevel: Int, remaining: Int, max: Int, isUpcast: Boolean) =
-        if (isUpcast) {
-            "Slot ${slotLevel}° liv. · Potenziato ($remaining/$max)"
-        } else {
-            "Slot ${slotLevel}° liv. ($remaining/$max)"
-        }
-    override fun castSpellPactSlotOption(slotLevel: Int, remaining: Int, max: Int) =
-        "Magia del Patto · ${slotLevel}° liv. ($remaining/$max)"
-    override fun castSpellArcanumOption(level: Int) =
-        "Arcanum Mistico · ${level}° liv. (1/Riposo Lungo)"
-    override val castSpellRitualOption = "Lancia come Rituale (senza slot)"
+    override val spellNotPreparedCannotCast = "Incantesimo non preparato."
+    override fun castSlotShortLabel(slotLevel: Int) = "${slotLevel}° liv."
+    override fun castPactSlotShortLabel(slotLevel: Int) = "Patto ${slotLevel}°"
+    override fun castArcanumShortLabel(level: Int) = "Arcanum ${level}°"
+    override fun castSlotsRemainingLabel(remaining: Int) = "Slot rimanenti: $remaining"
     override val castSpellNoSlotsAvailable = "Nessuno slot disponibile di questo livello o superiore."
     override fun castSpellWillReplaceConcentration(oldSpell: String) =
         "Sostituirà la concentrazione attiva su \"$oldSpell\"."

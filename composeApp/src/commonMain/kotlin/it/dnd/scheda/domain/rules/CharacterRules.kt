@@ -264,12 +264,9 @@ object CharacterRules {
 
     fun effectiveFeatureClassId(sheet: CharacterSheet, feature: FeatureItem): String {
         if (feature.category != "Class Feature") return ""
+        if (feature.classId.isNotBlank()) return feature.classId
         val classes = sheet.effectiveHitDice
-        if (classes.isEmpty()) return feature.classId
-        if (feature.classId.isNotBlank() && classes.any { it.id == feature.classId }) {
-            return feature.classId
-        }
-        return classes.first().id
+        return classes.firstOrNull()?.id.orEmpty()
     }
 
     fun featureScalingLevel(sheet: CharacterSheet, feature: FeatureItem): Int {
@@ -574,12 +571,8 @@ object CharacterRules {
     }
 
     fun effectiveSpellCasterClassId(sheet: CharacterSheet, spell: SpellItem): String {
-        val casters = sheet.spellcastingClasses
-        if (casters.isEmpty()) return spell.casterClassId
-        if (spell.casterClassId.isNotBlank() && casters.any { it.id == spell.casterClassId }) {
-            return spell.casterClassId
-        }
-        return casters.first().id
+        if (spell.casterClassId.isNotBlank()) return spell.casterClassId
+        return sheet.spellcastingClasses.firstOrNull()?.id.orEmpty()
     }
 
     fun preparedSpellBaseLimit(sheet: CharacterSheet, caster: HitDieEntry): Int {

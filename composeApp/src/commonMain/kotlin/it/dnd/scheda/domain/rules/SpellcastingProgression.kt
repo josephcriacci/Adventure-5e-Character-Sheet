@@ -1,5 +1,6 @@
 package it.dnd.scheda.domain.rules
 
+import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellSlot
 import java.util.Locale
@@ -172,6 +173,19 @@ object SpellcastingProgression {
             else -> 5
         }
         return PactMagicInfo(slotLevel = pactSlotLevel, maxSlots = pactCount)
+    }
+
+    fun effectivePactMagicInfo(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog? = null
+    ): PactMagicInfo? {
+        val base = pactMagicInfo(sheet.effectiveHitDice, catalog) ?: return null
+        val overrideMax = sheet.pactSlotMaxOverride
+        return if (overrideMax != null) {
+            base.copy(maxSlots = overrideMax.coerceIn(0, 99))
+        } else {
+            base
+        }
     }
 
     fun mysticArcanumLevels(

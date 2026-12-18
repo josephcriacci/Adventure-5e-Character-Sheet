@@ -665,16 +665,16 @@ interface AppStrings {
     val autoProficienciesHint: String
     val addInnateSpellUpper: String
 
-    // Cast spell dialog
+    // Cast spell in details dialog
     val castSpellUpper: String
     val castRitualUpper: String
-    fun castSpellDialogTitle(spellName: String): String
-    val castSpellSelectSlotHint: String
+    val castAsRitualUpper: String
     val castSpellRitualOnlyHint: String
-    fun castSpellStandardSlotOption(slotLevel: Int, remaining: Int, max: Int, isUpcast: Boolean): String
-    fun castSpellPactSlotOption(slotLevel: Int, remaining: Int, max: Int): String
-    fun castSpellArcanumOption(level: Int): String
-    val castSpellRitualOption: String
+    val spellNotPreparedCannotCast: String
+    fun castSlotShortLabel(slotLevel: Int): String
+    fun castPactSlotShortLabel(slotLevel: Int): String
+    fun castArcanumShortLabel(level: Int): String
+    fun castSlotsRemainingLabel(remaining: Int): String
     val castSpellNoSlotsAvailable: String
     fun castSpellWillReplaceConcentration(oldSpell: String): String
 }
