@@ -63,6 +63,8 @@ private class EquipmentFormState(
     )
     var maxDexIdx by mutableIntStateOf(if (initial.maxDexBonus < 0) 0 else (initial.maxDexBonus + 1).coerceIn(0, 7))
     var armorClassBonus by mutableIntStateOf(initial.armorClass)
+    var minStrength by mutableIntStateOf(CharacterRules.effectiveArmorMinStrength(initial))
+    var stealthDisadvantage by mutableStateOf(CharacterRules.effectiveArmorStealthDisadvantage(initial))
     var equipped by mutableStateOf(initial.equipped)
     var manualProficient by mutableStateOf(initial.manualProficient)
 
@@ -81,11 +83,16 @@ private class EquipmentFormState(
         val cleanWeight = maxOf(0, weightUnit.parseToPounds(weightText) ?: initial.weight)
         val cleanDesc = description.trim()
         val cleanProps = properties.trim()
+        val initialMinStr = CharacterRules.effectiveArmorMinStrength(initial)
+        val initialStealthDisadv = CharacterRules.effectiveArmorStealthDisadvantage(initial)
         val textEditedManually = initial.customText || (
             initial.sourceTag.isNotBlank() && (
                 name.trim() != initial.name.trim() ||
                     cleanDesc != initial.description.trim() ||
-                    (selectedType == "Weapon" && cleanProps != initial.properties.trim())
+                    (selectedType == "Weapon" && cleanProps != initial.properties.trim()) ||
+                    (selectedType == "Armor" && (
+                        minStrength != initialMinStr || stealthDisadvantage != initialStealthDisadv
+                        ))
                 )
             )
 
@@ -130,6 +137,8 @@ private class EquipmentFormState(
                     armorAbility = DnDConstants.ABILITY_NAMES[armorAbilityIdx],
                     maxDexBonus = if (isSpecial || maxDexIdx == 0) -1 else (maxDexIdx - 1),
                     armorClass = armorClassBonus,
+                    minStrength = if (isSpecial) 0 else maxOf(0, minStrength),
+                    stealthDisadvantage = if (isSpecial) false else stealthDisadvantage,
                     equipped = equipped,
                     manualProficient = if (isSpecial) true else manualProficient,
                     weight = cleanWeight,
@@ -370,6 +379,10 @@ private fun ArmorFormFields(state: EquipmentFormState) {
         DropdownSelector(strings.maxDexBonusLabel, dexCapLabels, state.maxDexIdx, { state.maxDexIdx = it })
     }
     AppIntField(strings.extraAcBonusLabel, state.armorClassBonus, { state.armorClassBonus = it })
+    if (!isSpecialArmor) {
+        AppIntField(strings.armorMinStrengthLabel, state.minStrength, { state.minStrength = maxOf(0, it) })
+        AppCheckRow(strings.armorStealthDisadvCheckLabel, state.stealthDisadvantage, { state.stealthDisadvantage = it })
+    }
     AppCheckRow(strings.equippedLabel, state.equipped, { state.equipped = it })
     if (!isSpecialArmor) {
         AppCheckRow(strings.manualProficiencyLabel, state.manualProficient, { state.manualProficient = it })

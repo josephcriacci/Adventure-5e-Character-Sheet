@@ -1,5 +1,6 @@
 package it.dnd.scheda.domain.model
 
+import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.SpellDurationRules
 import kotlinx.serialization.Serializable
 import java.util.Locale
@@ -373,6 +374,8 @@ data class CompendiumEquipment(
     val maxDexBonus: Int = -1,
     val armorAbility: String = "Constitution",
     val armorClass: Int = 0,
+    val minStrength: Int = 0,
+    val stealthDisadvantage: Boolean = false,
     val weight: Int = 0,
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
@@ -399,6 +402,8 @@ data class CompendiumEquipment(
         armorBase = armorBase,
         armorAbility = armorAbility,
         armorClass = armorClass,
+        minStrength = if (minStrength > 0) minStrength else CharacterRules.parseMinStrengthFromText(description),
+        stealthDisadvantage = stealthDisadvantage || CharacterRules.hasStealthDisadvantageInText(description),
         equipped = false,
         manualProficient = false,
         weight = maxOf(0, weight),

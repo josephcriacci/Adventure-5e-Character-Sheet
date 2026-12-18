@@ -252,9 +252,14 @@ internal fun CombatStatsSection(
             } else {
                 0
             }
+            val armorStrPenalty = if (movementMode == 0) {
+                effectiveSpeeds?.armorStrengthPenaltyCells ?: CharacterRules.armorStrengthSpeedPenaltyCells(sheet)
+            } else {
+                0
+            }
             val speedPenalizedByExh = effectiveSpeeds?.exhaustionHalved == true || effectiveSpeeds?.exhaustionZeroed == true
             val speedValueColor = when {
-                speedPenalizedByExh -> AppColors.RedAccent
+                speedPenalizedByExh || armorStrPenalty > 0 -> AppColors.RedAccent
                 activeSpeedBonus > 0 -> AppColors.Green
                 activeSpeedBonus < 0 -> AppColors.RedAccent
                 else -> AppColors.Text
@@ -294,6 +299,16 @@ internal fun CombatStatsSection(
                 } else if (effectiveSpeeds?.exhaustionHalved == true) {
                     Text(
                         text = strings.exhaustionHalfSpeedShort,
+                        color = AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (armorStrPenalty > 0) {
+                    Text(
+                        text = strings.armorStrSpeedPenaltyShort(distanceUnit.format(armorStrPenalty, strings = strings)),
                         color = AppColors.RedAccent,
                         fontSize = if (isCompact) 9.5.sp else 10.5.sp,
                         fontWeight = FontWeight.Bold,

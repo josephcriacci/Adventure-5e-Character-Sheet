@@ -49,6 +49,7 @@ data class EffectiveSpeeds(
     val isAutoCalculated: Boolean,
     val exhaustionHalved: Boolean = false,
     val exhaustionZeroed: Boolean = false,
+    val armorStrengthPenaltyCells: Int = 0,
     val breakdown: List<SpeedBreakdownEntry> = emptyList()
 )
 
@@ -1127,8 +1128,22 @@ object CharacterCompendiumSync {
     fun computeEffectiveSpeeds(
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog,
-        applyExhaustion: Boolean = true
+        applyExhaustion: Boolean = true,
+        applyArmorPenalty: Boolean = true
     ): EffectiveSpeeds {
+        val underStrengthArmors = if (applyArmorPenalty) {
+            CharacterRules.underStrengthEquippedArmor(sheet)
+        } else {
+            emptyList()
+        }
+        val armorStrPenalty = if (
+            underStrengthArmors.isNotEmpty() && !CharacterRules.isDwarfHeavyArmorSpeedExempt(sheet)
+        ) {
+            2
+        } else {
+            0
+        }
+
         fun applyExh(walk: Int, swim: Int, climb: Int, fly: Int): List<Int> {
             if (!applyExhaustion) return listOf(walk, swim, climb, fly)
             return when {
@@ -1139,7 +1154,8 @@ object CharacterCompendiumSync {
         }
 
         if (catalog.races.isEmpty() && catalog.classes.isEmpty()) {
-            val (ew, es, ec, ef) = applyExh(sheet.speed, sheet.swimSpeed, sheet.climbSpeed, sheet.flySpeed)
+            val baseWalkPenalized = maxOf(0, sheet.speed - armorStrPenalty)
+            val (ew, es, ec, ef) = applyExh(baseWalkPenalized, sheet.swimSpeed, sheet.climbSpeed, sheet.flySpeed)
             return EffectiveSpeeds(
                 walkCells = ew,
                 swimCells = es,
@@ -1152,7 +1168,8 @@ object CharacterCompendiumSync {
                 hasCompendiumRace = false,
                 isAutoCalculated = false,
                 exhaustionHalved = applyExhaustion && sheet.exhaustionLevel in 2..4,
-                exhaustionZeroed = applyExhaustion && sheet.exhaustionLevel >= 5
+                exhaustionZeroed = applyExhaustion && sheet.exhaustionLevel >= 5,
+                armorStrengthPenaltyCells = armorStrPenalty
             )
         }
 
@@ -1345,7 +1362,16 @@ object CharacterCompendiumSync {
         )
 
         val hasAutoEffect = matchedRace != null || anyModifierApplied
-        val preExhWalk = if (hasAutoEffect) (autoWalk + sheet.speedBonus).coerceIn(0, 200) else sheet.speed
+        val baseWalkTotal = if (hasAutoEffect) (autoWalk + sheet.speedBonus).coerceIn(0, 200) else sheet.speed
+        val preExhWalk = maxOf(0, baseWalkTotal - armorStrPenalty)
+        if (armorStrPenalty > 0) {
+            breakdown.add(
+                SpeedBreakdownEntry(
+                    source = underStrengthArmors.joinToString(", ") { it.name },
+                    walkDeltaCells = -armorStrPenalty
+                )
+            )
+        }
         val preExhSwim = if (hasAutoEffect) (autoSwim + sheet.swimSpeedBonus).coerceIn(0, 200) else sheet.swimSpeed
         val preExhClimb = if (hasAutoEffect) (autoClimb + sheet.climbSpeedBonus).coerceIn(0, 200) else sheet.climbSpeed
         val preExhFly = if (hasAutoEffect) (autoFly + sheet.flySpeedBonus).coerceIn(0, 200) else sheet.flySpeed
@@ -1364,6 +1390,7 @@ object CharacterCompendiumSync {
             isAutoCalculated = matchedRace != null || breakdown.isNotEmpty(),
             exhaustionHalved = applyExhaustion && sheet.exhaustionLevel in 2..4,
             exhaustionZeroed = applyExhaustion && sheet.exhaustionLevel >= 5,
+            armorStrengthPenaltyCells = armorStrPenalty,
             breakdown = breakdown
         )
     }
@@ -1377,7 +1404,7 @@ object CharacterCompendiumSync {
         catalog: MergedCharacterCatalog
     ): CharacterSheet {
         if (catalog.findRaceByName(sheet.race) == null) return sheet
-        val eff = computeEffectiveSpeeds(sheet, catalog, applyExhaustion = false)
+        val eff = computeEffectiveSpeeds(sheet, catalog, applyExhaustion = false, applyArmorPenalty = false)
         return if (
             sheet.speed != eff.walkCells ||
             sheet.swimSpeed != eff.swimCells ||

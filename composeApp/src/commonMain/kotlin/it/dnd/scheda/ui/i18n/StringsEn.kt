@@ -1032,6 +1032,15 @@ object StringsEn : AppStrings {
     override fun armorPenaltySpellsBanner(items: String) =
         "Cannot cast spells while wearing armor/shield without proficiency ($items)."
     override val disadvantageShortBadge = "DISADV."
+    override val armorMinStrengthLabel = "Minimum Strength (0 = none)"
+    override val armorStealthDisadvCheckLabel = "Disadvantage on Stealth"
+    override val armorStealthDisadvShort = "Stealth: Disadvantage"
+    override fun armorMinStrengthMeta(req: Int) = "Strength required: $req"
+    override fun armorMinStrengthPenalty(req: Int, speedDelta: String) =
+        "STR $req required (−$speedDelta speed)"
+    override fun armorMinStrengthDwarfExempt(req: Int) = "STR $req (no speed penalty · Dwarf)"
+    override fun armorStealthSkillsHint(items: String) = "Disadvantage on Stealth ($items)."
+    override fun armorStrSpeedPenaltyShort(speedDelta: String) = "−$speedDelta (STR)"
 
     // Starting equipment & innate spells
     override val applyStartingEquipmentCheckLabel = "Auto-add starting equipment (first class & background)"

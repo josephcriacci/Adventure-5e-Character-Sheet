@@ -34,6 +34,8 @@ data class EquipmentItem(
     val armorBase: Int = 11,
     val armorAbility: String = "Constitution",
     val armorClass: Int = 0,
+    val minStrength: Int = 0,
+    val stealthDisadvantage: Boolean = false,
     val equipped: Boolean = false,
     val manualProficient: Boolean = false,
     // Common / Consumable / Misc fields (weight stored internally in pounds)

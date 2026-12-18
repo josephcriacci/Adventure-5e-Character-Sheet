@@ -659,6 +659,14 @@ interface AppStrings {
     val armorPenaltySkillsHint: String
     fun armorPenaltySpellsBanner(items: String): String
     val disadvantageShortBadge: String
+    val armorMinStrengthLabel: String
+    val armorStealthDisadvCheckLabel: String
+    val armorStealthDisadvShort: String
+    fun armorMinStrengthMeta(req: Int): String
+    fun armorMinStrengthPenalty(req: Int, speedDelta: String): String
+    fun armorMinStrengthDwarfExempt(req: Int): String
+    fun armorStealthSkillsHint(items: String): String
+    fun armorStrSpeedPenaltyShort(speedDelta: String): String
 
     // Starting equipment & innate spells
     val applyStartingEquipmentCheckLabel: String

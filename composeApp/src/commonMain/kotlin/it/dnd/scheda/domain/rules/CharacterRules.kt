@@ -164,6 +164,64 @@ object CharacterRules {
     fun hasArmorProficiencyPenalty(sheet: CharacterSheet): Boolean =
         nonProficientEquippedArmor(sheet).isNotEmpty()
 
+    private val STEALTH_DISADV_TEXT_REGEX = Regex(
+        "(?:Stealth|Furtivit[aà])\\s*:\\s*(?:Disadvantage|Svantaggio)",
+        RegexOption.IGNORE_CASE
+    )
+    private val MIN_STRENGTH_TEXT_REGEX = Regex(
+        "(?:Strength\\s+required|Forza\\s+richiesta)\\s*:\\s*(\\d+)",
+        RegexOption.IGNORE_CASE
+    )
+    private val DWARF_RACE_REGEX = Regex(
+        "\\b(?:dwarf|dwarven|nano|nani|nana)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun hasStealthDisadvantageInText(description: String): Boolean =
+        STEALTH_DISADV_TEXT_REGEX.containsMatchIn(description)
+
+    fun parseMinStrengthFromText(description: String): Int =
+        MIN_STRENGTH_TEXT_REGEX.find(description)?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+
+    fun effectiveArmorStealthDisadvantage(item: EquipmentItem): Boolean =
+        item.type == "Armor" &&
+            item.category != "Special" &&
+            (item.stealthDisadvantage || (!item.customText && hasStealthDisadvantageInText(item.description)))
+
+    fun effectiveArmorMinStrength(item: EquipmentItem): Int {
+        if (item.type != "Armor" || item.category == "Special") return 0
+        if (item.minStrength > 0) return item.minStrength
+        return if (!item.customText) parseMinStrengthFromText(item.description) else 0
+    }
+
+    fun stealthDisadvantageEquippedArmor(sheet: CharacterSheet): List<EquipmentItem> =
+        sheet.equipment.filter { it.equipped && effectiveArmorStealthDisadvantage(it) }
+
+    fun hasArmorStealthDisadvantage(sheet: CharacterSheet): Boolean =
+        stealthDisadvantageEquippedArmor(sheet).isNotEmpty()
+
+    fun isDwarfHeavyArmorSpeedExempt(sheet: CharacterSheet): Boolean {
+        if (DWARF_RACE_REGEX.containsMatchIn(sheet.race)) return true
+        return sheet.features.any { feat ->
+            feat.category == "Racial Trait" && (
+                feat.description.contains("not reduced by wearing heavy armor", ignoreCase = true) ||
+                    feat.description.contains("non viene ridotta se indossi un'armatura pesante", ignoreCase = true)
+                )
+        }
+    }
+
+    fun underStrengthEquippedArmor(sheet: CharacterSheet): List<EquipmentItem> {
+        val strScore = effectiveAbilityScore(sheet, "str")
+        return sheet.equipment.filter { item ->
+            if (!item.equipped) return@filter false
+            val req = effectiveArmorMinStrength(item)
+            req > 0 && strScore < req
+        }
+    }
+
+    fun armorStrengthSpeedPenaltyCells(sheet: CharacterSheet): Int =
+        if (underStrengthEquippedArmor(sheet).isNotEmpty() && !isDwarfHeavyArmorSpeedExempt(sheet)) 2 else 0
+
     fun isWeaponPenalizedByArmor(sheet: CharacterSheet, item: EquipmentItem): Boolean =
         hasArmorProficiencyPenalty(sheet) &&
             item.type == "Weapon" &&
@@ -403,24 +461,9 @@ object CharacterRules {
             } else f
         }
 
-        val warlockPactSlots = SpellcastingProgression.pactMagicSlotsByLevel(sheet.effectiveHitDice)
-        val updatedSlots = if (warlockPactSlots.isEmpty()) {
-            sheet.slots
-        } else {
-            sheet.slots.mapValues { (levelKey, slot) ->
-                val pactCount = levelKey.toIntOrNull()?.let { warlockPactSlots[it] } ?: 0
-                if (pactCount > 0 && slot.used > 0) {
-                    slot.copy(used = (slot.used - pactCount).coerceIn(0, slot.max))
-                } else {
-                    slot
-                }
-            }
-        }
-
         val afterRest = sheet.copy(
             hitDiceUsedBySize = nextUsedBySize,
             hitDiceUsed = nextUsedBySize.values.sum(),
-            slots = updatedSlots,
             pactSlotUsed = 0,
             features = updatedFeatures
         )

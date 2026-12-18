@@ -764,6 +764,43 @@ private fun EquipmentCardMetadata(
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
+            if (item.type == "Armor" && item.category != "Special") {
+                if (CharacterRules.effectiveArmorStealthDisadvantage(item)) {
+                    Text(
+                        text = if (item.equipped) "⚠ ${strings.armorStealthDisadvShort}" else strings.armorStealthDisadvShort,
+                        color = if (item.equipped) AppColors.Gold else AppColors.Muted,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (item.equipped) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+                val minStr = CharacterRules.effectiveArmorMinStrength(item)
+                if (minStr > 0) {
+                    val strScore = CharacterRules.effectiveAbilityScore(sheet, "str")
+                    if (item.equipped && strScore < minStr) {
+                        val dwarfExempt = CharacterRules.isDwarfHeavyArmorSpeedExempt(sheet)
+                        val speedDelta = distanceUnit.format(2, strings = strings)
+                        Text(
+                            text = if (dwarfExempt) {
+                                strings.armorMinStrengthDwarfExempt(minStr)
+                            } else {
+                                "⚠ ${strings.armorMinStrengthPenalty(minStr, speedDelta)}"
+                            },
+                            color = if (dwarfExempt) AppColors.Muted else AppColors.RedAccent,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (dwarfExempt) FontWeight.Normal else FontWeight.Bold,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    } else {
+                        Text(
+                            text = strings.armorMinStrengthMeta(minStr),
+                            color = AppColors.Muted,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    }
+                }
+            }
             Text(
                 text = strings.weightUpperLabel(formattedWeight),
                 color = AppColors.Muted,
@@ -834,6 +871,15 @@ private fun EquipmentTabDialogs(
                 add(strings.attunementMetaLabel to if (item.attuned) strings.attunedCheckLabel else strings.requiresAttunementCheckLabel)
             }
             if (item.weight > 0) add(strings.detailWeight to weightUnit.format(item.weight, strings = strings))
+            if (item.type == "Armor" && item.category != "Special") {
+                val minStr = CharacterRules.effectiveArmorMinStrength(item)
+                if (minStr > 0) {
+                    add(strings.armorMinStrengthMeta(minStr).substringBefore(":").trim() to minStr.toString())
+                }
+                if (CharacterRules.effectiveArmorStealthDisadvantage(item)) {
+                    add(strings.skillName(4) to strings.disadvantageShortBadge)
+                }
+            }
             if (item.type == "Consumable") {
                 add(strings.detailInstances to maxOf(0, item.quantity).toString())
                 add(strings.detailUsesPerInstance to maxOf(1, item.usesPerUnit).toString())

@@ -119,37 +119,6 @@ object SpellcastingProgression {
         return ClassSpellLimits(cantrips = cantrips, knownSpells = known)
     }
 
-    /**
-     * Returns Warlock Pact Magic slots as a map of `spellLevel -> slotCount`
-     * (used both for total slot calculation and for restoring Warlock slots on a Short Rest).
-     */
-    fun pactMagicSlotsByLevel(
-        classEntries: List<HitDieEntry>,
-        catalog: MergedCharacterCatalog? = null
-    ): Map<Int, Int> {
-        val result = mutableMapOf<Int, Int>()
-        classEntries.forEach { entry ->
-            if (!entry.isSpellcaster) return@forEach
-            if (canonicalClassId(entry.className, catalog) != "warlock") return@forEach
-            val lvl = entry.count.coerceIn(1, 20)
-            val pactCount = when {
-                lvl == 1 -> 1
-                lvl <= 10 -> 2
-                lvl <= 16 -> 3
-                else -> 4
-            }
-            val pactSlotLevel = when {
-                lvl <= 2 -> 1
-                lvl <= 4 -> 2
-                lvl <= 6 -> 3
-                lvl <= 8 -> 4
-                else -> 5
-            }
-            result[pactSlotLevel] = (result[pactSlotLevel] ?: 0) + pactCount
-        }
-        return result
-    }
-
     fun pactMagicInfo(
         classEntries: List<HitDieEntry>,
         catalog: MergedCharacterCatalog? = null

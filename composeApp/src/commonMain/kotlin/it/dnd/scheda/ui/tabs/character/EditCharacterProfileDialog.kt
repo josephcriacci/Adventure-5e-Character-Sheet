@@ -1322,7 +1322,7 @@ private fun SpeedBreakdownRow(
             }
         }
         detailText = parts.joinToString(", ")
-        textColor = AppColors.Muted
+        textColor = if (item.walkDeltaCells < 0) AppColors.RedAccent else AppColors.Muted
     }
     if (detailText.isNotBlank()) {
         Text(

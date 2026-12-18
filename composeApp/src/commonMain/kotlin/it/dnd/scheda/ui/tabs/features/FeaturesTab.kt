@@ -425,10 +425,11 @@ fun FeaturesTabContent(
                     }
                 }
 
-                if (canChooseVariant && matchedSub != null) {
+                if (canChooseVariant) {
                     val hasVariant = activeClass.subclassVariant.isNotBlank()
                     val varAccent = if (hasVariant) AppColors.Teal else AppColors.Gold
-                    val varLabel = matchedSub.variantLabel.ifBlank { strings.subclassVariantDefaultLabel }
+                    val varLabel = matchedSub?.variantLabel?.ifBlank { strings.subclassVariantDefaultLabel }
+                        ?: strings.subclassVariantDefaultLabel
                     Surface(
                         onClick = { showVariantPicker = true },
                         shape = RoundedCornerShape(11.dp),

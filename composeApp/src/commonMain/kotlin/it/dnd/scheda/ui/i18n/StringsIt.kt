@@ -1038,6 +1038,15 @@ object StringsIt : AppStrings {
     override fun armorPenaltySpellsBanner(items: String) =
         "Impossibile lanciare incantesimi indossando armature/scudi senza competenza ($items)."
     override val disadvantageShortBadge = "SVANT."
+    override val armorMinStrengthLabel = "Forza minima richiesta (0 = nessuna)"
+    override val armorStealthDisadvCheckLabel = "Svantaggio a Furtività"
+    override val armorStealthDisadvShort = "Furtività: Svantaggio"
+    override fun armorMinStrengthMeta(req: Int) = "Forza richiesta: $req"
+    override fun armorMinStrengthPenalty(req: Int, speedDelta: String) =
+        "FOR $req richiesta (−$speedDelta velocità)"
+    override fun armorMinStrengthDwarfExempt(req: Int) = "FOR $req (nessun malus velocità · Nano)"
+    override fun armorStealthSkillsHint(items: String) = "Svantaggio a Furtività ($items)."
+    override fun armorStrSpeedPenaltyShort(speedDelta: String) = "−$speedDelta (FOR)"
 
     // Starting equipment & innate spells
     override val applyStartingEquipmentCheckLabel = "Aggiungi equipaggiamento iniziale (prima classe e background)"

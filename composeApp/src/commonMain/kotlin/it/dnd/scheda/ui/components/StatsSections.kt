@@ -437,6 +437,17 @@ fun SkillsSection(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
+        } else {
+            val stealthArmors = CharacterRules.stealthDisadvantageEquippedArmor(sheet)
+            if (stealthArmors.isNotEmpty()) {
+                Text(
+                    text = "⚠ ${strings.armorStealthSkillsHint(stealthArmors.joinToString(", ") { it.name })}",
+                    color = AppColors.Gold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
         }
         if (isEditing) {
             Text(
@@ -585,6 +596,27 @@ private fun SkillAbilityGroup(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+
+            val hasNonProfPenalty = CharacterRules.hasArmorProficiencyPenalty(sheet) &&
+                (abilityKey == "str" || abilityKey == "dex")
+            val hasStealthPenalty = skillIdx == 4 && CharacterRules.hasArmorStealthDisadvantage(sheet)
+            if (hasNonProfPenalty || hasStealthPenalty) {
+                val badgeAccent = if (hasNonProfPenalty) AppColors.RedAccent else AppColors.Gold
+                Surface(
+                    shape = RoundedCornerShape(5.dp),
+                    color = badgeAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, badgeAccent.copy(alpha = 0.55f)),
+                    modifier = Modifier.padding(end = 4.dp)
+                ) {
+                    Text(
+                        text = strings.disadvantageShortBadge,
+                        color = badgeAccent,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
 
             if (!isEditing) {
                 Text(
