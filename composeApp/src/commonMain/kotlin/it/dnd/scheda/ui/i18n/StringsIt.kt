@@ -1043,4 +1043,25 @@ object StringsIt : AppStrings {
     override val applyStartingEquipmentCheckLabel = "Aggiungi equipaggiamento iniziale (prima classe e background)"
     override val autoProficienciesHint = "TS della prima classe e abilità/strumenti del background si aggiornano al salvataggio."
     override val addInnateSpellUpper = "+ INCANTESIMO INNATO"
+
+    // Cast spell dialog
+    override val castSpellUpper = "LANCIA"
+    override val castRitualUpper = "RITUALE"
+    override fun castSpellDialogTitle(spellName: String) = "Lancia $spellName"
+    override val castSpellSelectSlotHint = "Scegli quale slot consumare:"
+    override val castSpellRitualOnlyHint = "Non preparato: può essere lanciato solo come Rituale."
+    override fun castSpellStandardSlotOption(slotLevel: Int, remaining: Int, max: Int, isUpcast: Boolean) =
+        if (isUpcast) {
+            "Slot ${slotLevel}° liv. · Potenziato ($remaining/$max)"
+        } else {
+            "Slot ${slotLevel}° liv. ($remaining/$max)"
+        }
+    override fun castSpellPactSlotOption(slotLevel: Int, remaining: Int, max: Int) =
+        "Magia del Patto · ${slotLevel}° liv. ($remaining/$max)"
+    override fun castSpellArcanumOption(level: Int) =
+        "Arcanum Mistico · ${level}° liv. (1/Riposo Lungo)"
+    override val castSpellRitualOption = "Lancia come Rituale (senza slot)"
+    override val castSpellNoSlotsAvailable = "Nessuno slot disponibile di questo livello o superiore."
+    override fun castSpellWillReplaceConcentration(oldSpell: String) =
+        "Sostituirà la concentrazione attiva su \"$oldSpell\"."
 }

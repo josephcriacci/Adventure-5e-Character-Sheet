@@ -664,6 +664,19 @@ interface AppStrings {
     val applyStartingEquipmentCheckLabel: String
     val autoProficienciesHint: String
     val addInnateSpellUpper: String
+
+    // Cast spell dialog
+    val castSpellUpper: String
+    val castRitualUpper: String
+    fun castSpellDialogTitle(spellName: String): String
+    val castSpellSelectSlotHint: String
+    val castSpellRitualOnlyHint: String
+    fun castSpellStandardSlotOption(slotLevel: Int, remaining: Int, max: Int, isUpcast: Boolean): String
+    fun castSpellPactSlotOption(slotLevel: Int, remaining: Int, max: Int): String
+    fun castSpellArcanumOption(level: Int): String
+    val castSpellRitualOption: String
+    val castSpellNoSlotsAvailable: String
+    fun castSpellWillReplaceConcentration(oldSpell: String): String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

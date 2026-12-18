@@ -3,10 +3,18 @@ package it.dnd.scheda.domain.rules
 import it.dnd.scheda.domain.model.ActiveSpellEffect
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.SpellItem
+import it.dnd.scheda.domain.model.SpellSlot
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
 import java.util.Locale
 import java.util.UUID
+
+sealed interface SpellCastMethod {
+    data class StandardSlot(val slotLevel: Int) : SpellCastMethod
+    data object PactSlot : SpellCastMethod
+    data class MysticArcanum(val level: Int) : SpellCastMethod
+    data object Ritual : SpellCastMethod
+}
 
 data class ParsedSpellDuration(
     val label: String,
@@ -182,4 +190,44 @@ object SpellDurationRules {
     }
 
     fun concentrationSaveDc(damage: Int): Int = maxOf(10, maxOf(0, damage) / 2)
+
+    fun castSpell(
+        sheet: CharacterSheet,
+        spell: SpellItem,
+        method: SpellCastMethod,
+        catalog: MergedCharacterCatalog? = null
+    ): CharacterSheet {
+        val afterSlot = when (method) {
+            is SpellCastMethod.StandardSlot -> {
+                val lvlKey = method.slotLevel.coerceIn(1, 9).toString()
+                val slot = sheet.slots[lvlKey] ?: SpellSlot()
+                val max = maxOf(0, slot.max)
+                val nextUsed = (slot.used + 1).coerceIn(0, max)
+                val nextSlots = sheet.slots.toMutableMap().apply {
+                    put(lvlKey, slot.copy(used = nextUsed))
+                }
+                sheet.copy(slots = nextSlots)
+            }
+            SpellCastMethod.PactSlot -> {
+                val pactInfo = SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice, catalog)
+                if (pactInfo != null) {
+                    sheet.copy(pactSlotUsed = (sheet.pactSlotUsed + 1).coerceIn(0, pactInfo.maxSlots))
+                } else {
+                    sheet
+                }
+            }
+            is SpellCastMethod.MysticArcanum -> {
+                val nextArc = sheet.mysticArcanumUsed.toMutableMap().apply {
+                    put(method.level, true)
+                }
+                sheet.copy(mysticArcanumUsed = nextArc)
+            }
+            SpellCastMethod.Ritual -> sheet
+        }
+        return if (isTrackableSpell(spell)) {
+            startTrackingSpell(afterSlot, spell, asConcentration = spell.concentration)
+        } else {
+            afterSlot
+        }
+    }
 }

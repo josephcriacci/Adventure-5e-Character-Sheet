@@ -188,6 +188,7 @@ fun SpellsTabContent(
             activeCaster = activeCaster,
             casterDisplayName = activeCasterName,
             hasMultipleCasters = hasMultipleCasters,
+            characterCatalog = characterCatalog,
             showCompendiumButton = spellCompendiums.isNotEmpty(),
             sortedIndicesByLevel = sortedIndicesByLevel,
             onUpdateSheet = { currentOnUpdateSheet(it) },

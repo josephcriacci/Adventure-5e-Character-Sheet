@@ -1037,4 +1037,25 @@ object StringsEn : AppStrings {
     override val applyStartingEquipmentCheckLabel = "Auto-add starting equipment (first class & background)"
     override val autoProficienciesHint = "First class saves and background skills/tools sync automatically on save."
     override val addInnateSpellUpper = "+ INNATE SPELL"
+
+    // Cast spell dialog
+    override val castSpellUpper = "CAST"
+    override val castRitualUpper = "RITUAL"
+    override fun castSpellDialogTitle(spellName: String) = "Cast $spellName"
+    override val castSpellSelectSlotHint = "Choose which spell slot to expend:"
+    override val castSpellRitualOnlyHint = "Not prepared: can only be cast as a Ritual."
+    override fun castSpellStandardSlotOption(slotLevel: Int, remaining: Int, max: Int, isUpcast: Boolean) =
+        if (isUpcast) {
+            "Level $slotLevel slot · Upcast ($remaining/$max)"
+        } else {
+            "Level $slotLevel slot ($remaining/$max)"
+        }
+    override fun castSpellPactSlotOption(slotLevel: Int, remaining: Int, max: Int) =
+        "Pact Magic · Level $slotLevel ($remaining/$max)"
+    override fun castSpellArcanumOption(level: Int) =
+        "Mystic Arcanum · Level $level (1/Long Rest)"
+    override val castSpellRitualOption = "Cast as Ritual (no slot)"
+    override val castSpellNoSlotsAvailable = "No available spell slots of this level or higher."
+    override fun castSpellWillReplaceConcentration(oldSpell: String) =
+        "Will replace active concentration on \"$oldSpell\"."
 }

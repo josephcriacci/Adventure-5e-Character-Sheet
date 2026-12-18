@@ -1,17 +1,39 @@
 package it.dnd.scheda.ui.tabs.spells
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.SpellItem
+import it.dnd.scheda.domain.model.SpellSlot
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
+import it.dnd.scheda.domain.rules.SpellCastMethod
+import it.dnd.scheda.domain.rules.SpellDurationRules
+import it.dnd.scheda.domain.rules.SpellcastingProgression
+import it.dnd.scheda.platform.touchVerticalScroll
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.i18n.LocalStrings
+import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
 @Composable
@@ -165,4 +187,221 @@ internal fun SpellDetailsDialog(
         description = distanceUnit.formatTextDistances(spell.description, strings),
         onDismiss = onDismiss
     )
+}
+
+@Composable
+internal fun CastSpellDialog(
+    sheet: CharacterSheet,
+    spell: SpellItem,
+    characterCatalog: MergedCharacterCatalog,
+    ritualOnly: Boolean = false,
+    onCast: (SpellCastMethod) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val pactInfo = remember(sheet.effectiveHitDice, characterCatalog) {
+        SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice, characterCatalog)
+    }
+    val arcanumLevels = remember(sheet.effectiveHitDice, characterCatalog) {
+        SpellcastingProgression.mysticArcanumLevels(sheet.effectiveHitDice, characterCatalog)
+    }
+    val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
+    val existingConc = sheet.activeConcentration
+    val willReplaceConc = spell.concentration && existingConc != null &&
+        !existingConc.spellName.equals(spell.name.trim(), ignoreCase = true)
+    val parsedDuration = remember(spell.duration, spell.description) {
+        SpellDurationRules.parseDuration(spell.duration, spell.description)
+    }
+
+    val standardSlotLevels = (spell.level.coerceIn(1, 9)..9).filter { lvl ->
+        (sheet.slots[lvl.toString()]?.max ?: 0) > 0
+    }
+    val hasEligiblePact = pactInfo != null && pactInfo.slotLevel >= spell.level
+    val hasEligibleArcanum = spell.level in arcanumLevels
+    val anySlotAvailable = (hasEligiblePact && (pactInfo!!.maxSlots - sheet.pactSlotUsed.coerceIn(0, pactInfo.maxSlots)) > 0) ||
+        (hasEligibleArcanum && sheet.mysticArcanumUsed[spell.level] != true) ||
+        standardSlotLevels.any { lvl ->
+            val slot = sheet.slots[lvl.toString()] ?: SpellSlot()
+            (slot.max - slot.used.coerceIn(0, maxOf(0, slot.max))) > 0
+        }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AppColors.Card,
+        title = {
+            Column {
+                Text(
+                    text = strings.castSpellDialogTitle(spell.name),
+                    color = AppColors.Text,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                val sub = buildString {
+                    append(strings.spellLevelLabel(spell.level))
+                    if (spell.school.isNotBlank()) append(" · ").append(strings.spellSchoolName(spell.school))
+                    if (parsedDuration.label.isNotBlank() && !parsedDuration.isInstantaneous) {
+                        append(" · ").append(parsedDuration.label)
+                    }
+                }
+                Text(
+                    text = sub,
+                    color = AppColors.Teal,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        },
+        text = {
+            val scrollState = rememberScrollState()
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .touchVerticalScroll(scrollState)
+            ) {
+                if (nonProficientArmor.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = AppColors.RedAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, AppColors.RedAccent.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "⚠ ${strings.armorPenaltySpellsBanner(nonProficientArmor.joinToString(", ") { it.name })}",
+                            color = AppColors.RedAccent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+
+                if (willReplaceConc) {
+                    val concName = existingConc!!.spellName
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = AppColors.Gold.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "⚠ ${strings.castSpellWillReplaceConcentration(concName)}",
+                            color = AppColors.Gold,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+
+                if (ritualOnly) {
+                    Text(
+                        text = strings.castSpellRitualOnlyHint,
+                        color = AppColors.Muted,
+                        fontSize = 12.sp
+                    )
+                    CastOptionRow(
+                        label = strings.castSpellRitualOption,
+                        accent = AppColors.Teal,
+                        enabled = true,
+                        onClick = { onCast(SpellCastMethod.Ritual) }
+                    )
+                } else {
+                    Text(
+                        text = strings.castSpellSelectSlotHint,
+                        color = AppColors.Muted,
+                        fontSize = 12.sp
+                    )
+
+                    if (pactInfo != null && pactInfo.slotLevel >= spell.level) {
+                        val pactUsed = sheet.pactSlotUsed.coerceIn(0, pactInfo.maxSlots)
+                        val pactRem = (pactInfo.maxSlots - pactUsed).coerceAtLeast(0)
+                        CastOptionRow(
+                            label = strings.castSpellPactSlotOption(pactInfo.slotLevel, pactRem, pactInfo.maxSlots),
+                            accent = AppColors.Gold,
+                            enabled = pactRem > 0,
+                            onClick = { onCast(SpellCastMethod.PactSlot) }
+                        )
+                    }
+
+                    if (hasEligibleArcanum) {
+                        val isUsed = sheet.mysticArcanumUsed[spell.level] == true
+                        CastOptionRow(
+                            label = strings.castSpellArcanumOption(spell.level),
+                            accent = AppColors.Teal,
+                            enabled = !isUsed,
+                            onClick = { onCast(SpellCastMethod.MysticArcanum(spell.level)) }
+                        )
+                    }
+
+                    standardSlotLevels.forEach { lvl ->
+                        val slot = sheet.slots[lvl.toString()] ?: SpellSlot()
+                        val max = maxOf(0, slot.max)
+                        val rem = (max - slot.used.coerceIn(0, max)).coerceAtLeast(0)
+                        val isUpcast = lvl > spell.level
+                        CastOptionRow(
+                            label = strings.castSpellStandardSlotOption(lvl, rem, max, isUpcast),
+                            accent = if (isUpcast) AppColors.Gold else AppColors.Teal,
+                            enabled = rem > 0,
+                            onClick = { onCast(SpellCastMethod.StandardSlot(lvl)) }
+                        )
+                    }
+
+                    if (!anySlotAvailable) {
+                        Text(
+                            text = strings.castSpellNoSlotsAvailable,
+                            color = AppColors.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    if (spell.ritual) {
+                        CastOptionRow(
+                            label = strings.castSpellRitualOption,
+                            accent = AppColors.Teal,
+                            enabled = true,
+                            onClick = { onCast(SpellCastMethod.Ritual) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.cancelUpper, color = AppColors.Muted)
+            }
+        }
+    )
+}
+
+@Composable
+private fun CastOptionRow(
+    label: String,
+    accent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val effectiveColor = if (enabled) accent else AppColors.Muted.copy(alpha = 0.55f)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        color = if (enabled) AppColors.CardLight else AppColors.Card,
+        border = BorderStroke(1.dp, effectiveColor.copy(alpha = if (enabled) 0.55f else 0.25f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                color = if (enabled) (if (accent == AppColors.Muted) AppColors.Text else accent) else effectiveColor,
+                fontSize = 13.sp,
+                fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Normal
+            )
+        }
+    }
 }

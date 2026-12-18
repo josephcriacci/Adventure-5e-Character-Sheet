@@ -26,6 +26,7 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
@@ -41,6 +42,7 @@ internal fun SpellbookCard(
     activeCaster: HitDieEntry,
     casterDisplayName: String,
     hasMultipleCasters: Boolean,
+    characterCatalog: MergedCharacterCatalog = MergedCharacterCatalog(),
     showCompendiumButton: Boolean = true,
     sortedIndicesByLevel: Map<Int, List<Int>>,
     onUpdateSheet: (CharacterSheet) -> Unit,
@@ -57,6 +59,7 @@ internal fun SpellbookCard(
         }
     }
     var pendingConcentrationSpell by remember { mutableStateOf<SpellItem?>(null) }
+    var castingSpell by remember { mutableStateOf<Pair<SpellItem, Boolean>?>(null) }
 
     val availableLevels = remember(sortedIndicesByLevel) {
         sortedIndicesByLevel.keys.sorted()
@@ -465,6 +468,7 @@ internal fun SpellbookCard(
                                                                 }
                                                             }
                                                         },
+                                                        onCastSpell = { ritualOnly -> castingSpell = spell to ritualOnly },
                                                         onEdit = { onEditSpell(idx, spell) },
                                                         onDelete = { onDeleteSpell(idx, spell) },
                                                         onInspect = { onInspectSpell(spell) }
@@ -551,6 +555,20 @@ internal fun SpellbookCard(
                     Text(strings.cancelUpper, color = AppColors.Muted)
                 }
             }
+        )
+    }
+
+    castingSpell?.let { (sp, ritualOnly) ->
+        CastSpellDialog(
+            sheet = sheet,
+            spell = sp,
+            characterCatalog = characterCatalog,
+            ritualOnly = ritualOnly,
+            onCast = { method ->
+                onUpdateSheet(SpellDurationRules.castSpell(sheet, sp, method, characterCatalog))
+                castingSpell = null
+            },
+            onDismiss = { castingSpell = null }
         )
     }
 }
@@ -734,6 +752,7 @@ private fun SpellCardItem(
     modifier: Modifier = Modifier,
     onToggleChecked: (Boolean) -> Unit,
     onToggleActive: () -> Unit,
+    onCastSpell: (ritualOnly: Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
@@ -824,7 +843,13 @@ private fun SpellCardItem(
                 )
             }
 
-            if ((canTrack && !isEditingPrepared) || spell.description.isNotBlank()) {
+            val canCastNormal = !isPreparedCaster || isSelected || isAlwaysPrepared
+            val ritualOnlyCast = !canCastNormal && spell.ritual
+            val showCastButton = !isEditingPrepared && !isCantrip && (canCastNormal || ritualOnlyCast)
+            val showCantripTrackButton = !isEditingPrepared && isCantrip && canTrack
+            val showStopActiveForLeveled = !isEditingPrepared && !isCantrip && isTrackedActive
+
+            if (showCastButton || showCantripTrackButton || showStopActiveForLeveled || spell.description.isNotBlank()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -832,7 +857,30 @@ private fun SpellCardItem(
                         .fillMaxWidth()
                         .padding(top = 6.dp)
                 ) {
-                    if (canTrack && !isEditingPrepared) {
+                    if (showCastButton) {
+                        val castAccent = if (ritualOnlyCast) AppColors.Teal else if (spell.concentration) AppColors.Gold else AppColors.Teal
+                        Surface(
+                            onClick = { onCastSpell(ritualOnlyCast) },
+                            shape = RoundedCornerShape(7.dp),
+                            color = castAccent.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, castAccent.copy(alpha = 0.70f)),
+                            modifier = Modifier.height(26.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxHeight().padding(horizontal = 9.dp)
+                            ) {
+                                Text(
+                                    text = if (ritualOnlyCast) strings.castRitualUpper else strings.castSpellUpper,
+                                    color = castAccent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = CenteredTagTextStyle
+                                )
+                            }
+                        }
+                    }
+                    if (showStopActiveForLeveled || showCantripTrackButton) {
                         val activeAccent = if (spell.concentration) AppColors.Gold else AppColors.Teal
                         val pillColor = if (isTrackedActive) activeAccent else AppColors.Muted
                         Surface(
