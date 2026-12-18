@@ -1066,4 +1066,18 @@ object StringsIt : AppStrings {
     override val castSpellNoSlotsAvailable = "Nessuno slot disponibile di questo livello o superiore."
     override fun castSpellWillReplaceConcentration(oldSpell: String) =
         "Sostituirà la concentrazione attiva su \"$oldSpell\"."
+
+    // Search & quick filters
+    override val searchSpellsPlaceholder = "Cerca incantesimo per nome, scuola o testo..."
+    override val searchEquipmentPlaceholder = "Cerca oggetto per nome, proprietà o testo..."
+    override val searchFeaturesPlaceholder = "Cerca capacità per nome o descrizione..."
+    override val searchNotesPlaceholder = "Cerca tra tutte le categorie di note..."
+    override val filterPreparedUpper = "PREPARATI"
+    override val filterConcentrationUpper = "CONCENTRAZIONE"
+    override val filterRitualUpper = "RITUALE"
+    override val filterEquippedUpper = "EQUIPAGGIATI"
+    override val filterAttunementUpper = "SINTONIA"
+    override val filterWithUsesUpper = "CON USI"
+    override val noSearchMatches = "Nessun elemento corrisponde alla ricerca o ai filtri."
+    override val clearFiltersUpper = "AZZERA FILTRI"
 }

@@ -24,6 +24,7 @@ import it.dnd.scheda.domain.rules.sortedIndicesWhere
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AppTextField
+import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
@@ -44,6 +45,7 @@ fun NotesTabContent(
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
     var selectedCategory by remember(sheet.id) { mutableStateOf("") }
+    var searchQuery by remember(sheet.id) { mutableStateOf("") }
     var editingNote by remember { mutableStateOf<Pair<Int, NoteItem>?>(null) }
     var inspectNote by remember { mutableStateOf<NoteItem?>(null) }
 
@@ -70,10 +72,18 @@ fun NotesTabContent(
         AppColors.Teal
     }
 
-    val sortedIndices = remember(sheet.notes, activeCategory, strings.language) {
+    val trimmedQuery = searchQuery.trim().lowercase(strings.locale)
+
+    val sortedIndices = remember(sheet.notes, activeCategory, trimmedQuery, strings.language) {
         sheet.notes.sortedIndicesWhere({ it.title }, strings.locale) { note ->
-            val cat = note.category.trim().ifBlank { "General" }
-            cat == activeCategory
+            val catKey = note.category.trim().ifBlank { "General" }
+            if (trimmedQuery.isNotEmpty()) {
+                note.title.lowercase(strings.locale).contains(trimmedQuery) ||
+                    note.description.lowercase(strings.locale).contains(trimmedQuery) ||
+                    strings.noteCategoryName(catKey).lowercase(strings.locale).contains(trimmedQuery)
+            } else {
+                catKey == activeCategory
+            }
         }
     }
 
@@ -181,9 +191,23 @@ fun NotesTabContent(
 
         val activeCategoryLabel = strings.noteCategoryName(activeCategory)
 
+        if (sheet.notes.isNotEmpty()) {
+            CompactSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = strings.searchNotesPlaceholder,
+                accent = activeAccent,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        }
+
         if (sortedIndices.isEmpty()) {
             Text(
-                text = strings.emptyNotesCategory(activeCategoryLabel.lowercase(strings.locale)),
+                text = if (trimmedQuery.isNotEmpty()) {
+                    strings.noSearchMatches
+                } else {
+                    strings.emptyNotesCategory(activeCategoryLabel.lowercase(strings.locale))
+                },
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 10.dp)
@@ -222,6 +246,11 @@ fun NotesTabContent(
                                     key(note.id.ifBlank { "note_$idx" }) {
                                         NoteCardItem(
                                             note = note,
+                                            categoryBadge = if (trimmedQuery.isNotEmpty()) {
+                                                strings.noteCategoryName(note.category.ifBlank { "General" })
+                                            } else {
+                                                null
+                                            },
                                             modifier = Modifier.fillMaxHeight(),
                                             onEdit = { editingNote = idx to note },
                                             onDelete = { deleteNote(idx, note) },
@@ -314,6 +343,7 @@ private fun NoteCategoryTabButton(
 @Composable
 private fun NoteCardItem(
     note: NoteItem,
+    categoryBadge: String? = null,
     modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -336,6 +366,17 @@ private fun NoteCardItem(
                 )
 
                 ItemOptionsMenu(onEdit = onEdit, onDelete = onDelete)
+            }
+
+            if (!categoryBadge.isNullOrBlank()) {
+                Text(
+                    text = categoryBadge.uppercase(strings.locale),
+                    color = AppColors.Gold,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                )
             }
 
             if (note.description.isNotBlank()) {

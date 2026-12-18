@@ -685,6 +685,20 @@ interface AppStrings {
     fun castSlotsRemainingLabel(remaining: Int): String
     val castSpellNoSlotsAvailable: String
     fun castSpellWillReplaceConcentration(oldSpell: String): String
+
+    // Search & quick filters
+    val searchSpellsPlaceholder: String
+    val searchEquipmentPlaceholder: String
+    val searchFeaturesPlaceholder: String
+    val searchNotesPlaceholder: String
+    val filterPreparedUpper: String
+    val filterConcentrationUpper: String
+    val filterRitualUpper: String
+    val filterEquippedUpper: String
+    val filterAttunementUpper: String
+    val filterWithUsesUpper: String
+    val noSearchMatches: String
+    val clearFiltersUpper: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

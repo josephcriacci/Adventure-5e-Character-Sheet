@@ -409,3 +409,27 @@ fun SkullIconCanvas(
         )
     }
 }
+
+@Composable
+fun SearchIconCanvas(color: Color, modifier: Modifier = Modifier.size(14.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.7.dp.toPx()
+        val radius = size.minDimension * 0.28f
+        val center = Offset(w * 0.41f, h * 0.41f)
+        drawCircle(
+            color = color,
+            radius = radius,
+            center = center,
+            style = Stroke(width = strokeWidth)
+        )
+        drawLine(
+            color = color,
+            start = Offset(center.x + radius * 0.7071f, center.y + radius * 0.7071f),
+            end = Offset(w * 0.88f, h * 0.88f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}

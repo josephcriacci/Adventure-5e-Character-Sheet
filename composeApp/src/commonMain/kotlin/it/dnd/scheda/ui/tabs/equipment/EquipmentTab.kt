@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,8 +26,11 @@ import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.domain.rules.sortedEquipmentIndicesWhere
+import it.dnd.scheda.platform.touchHorizontalScroll
+import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
+import it.dnd.scheda.ui.components.QuickFilterChip
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
@@ -47,6 +51,9 @@ fun EquipmentTabContent(
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
     var selectedTabIdx by remember { mutableIntStateOf(0) }
+    var searchQuery by remember(sheet.id) { mutableStateOf("") }
+    var filterEquippedOnly by remember(sheet.id) { mutableStateOf(false) }
+    var filterAttunementOnly by remember(sheet.id) { mutableStateOf(false) }
     var editingEquipment by remember { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
     var inspectEquipment by remember { mutableStateOf<EquipmentItem?>(null) }
     var editingCoinKey by remember { mutableStateOf<String?>(null) }
@@ -61,16 +68,40 @@ fun EquipmentTabContent(
     val tabAccents = listOf(AppColors.Teal, AppColors.Gold, AppColors.Teal, AppColors.Muted)
     val activeAccent = tabAccents[selectedTabIdx]
 
-    val filteredIndices = remember(sheet.equipment, selectedTabIdx, strings.language) {
+    val trimmedQuery = searchQuery.trim().lowercase(strings.locale)
+    val effectiveFilterEquipped = filterEquippedOnly && (trimmedQuery.isNotEmpty() || selectedTabIdx == 0 || selectedTabIdx == 1)
+    val hasActiveFilters = trimmedQuery.isNotEmpty() || effectiveFilterEquipped || filterAttunementOnly
+
+    val filteredIndices = remember(
+        sheet.equipment,
+        selectedTabIdx,
+        trimmedQuery,
+        effectiveFilterEquipped,
+        filterAttunementOnly,
+        strings.language
+    ) {
         sheet.equipment.sortedEquipmentIndicesWhere(strings.locale) { item ->
-            when (selectedTabIdx) {
-                0 -> item.type == "Weapon"
-                1 -> CharacterRules.isDefensiveType(item.type)
-                2 -> item.type == "Consumable"
-                else -> item.type != "Weapon" &&
-                    !CharacterRules.isDefensiveType(item.type) &&
-                    item.type != "Consumable"
+            val matchesCategory = if (trimmedQuery.isNotEmpty()) {
+                true
+            } else {
+                when (selectedTabIdx) {
+                    0 -> item.type == "Weapon"
+                    1 -> CharacterRules.isDefensiveType(item.type)
+                    2 -> item.type == "Consumable"
+                    else -> item.type != "Weapon" &&
+                        !CharacterRules.isDefensiveType(item.type) &&
+                        item.type != "Consumable"
+                }
             }
+            val matchesEquipped = !effectiveFilterEquipped || item.equipped
+            val matchesAttune = !filterAttunementOnly || item.requiresAttunement || item.attuned
+            val matchesQuery = trimmedQuery.isEmpty() ||
+                item.name.lowercase(strings.locale).contains(trimmedQuery) ||
+                item.description.lowercase(strings.locale).contains(trimmedQuery) ||
+                item.properties.lowercase(strings.locale).contains(trimmedQuery) ||
+                item.category.lowercase(strings.locale).contains(trimmedQuery) ||
+                strings.equipmentTypeName(item.type).lowercase(strings.locale).contains(trimmedQuery)
+            matchesCategory && matchesEquipped && matchesAttune && matchesQuery
         }
     }
 
@@ -204,6 +235,51 @@ fun EquipmentTabContent(
                 modifier = Modifier.padding(bottom = 10.dp)
             )
 
+            if (sheet.equipment.isNotEmpty()) {
+                CompactSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = strings.searchEquipmentPlaceholder,
+                    accent = activeAccent,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                val filterScrollState = rememberScrollState()
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .touchHorizontalScroll(filterScrollState)
+                        .padding(bottom = 10.dp)
+                ) {
+                    if (selectedTabIdx <= 1 || trimmedQuery.isNotEmpty()) {
+                        QuickFilterChip(
+                            label = strings.filterEquippedUpper,
+                            selected = filterEquippedOnly,
+                            accent = AppColors.Teal,
+                            onClick = { filterEquippedOnly = !filterEquippedOnly }
+                        )
+                    }
+                    QuickFilterChip(
+                        label = strings.filterAttunementUpper,
+                        selected = filterAttunementOnly,
+                        accent = AppColors.Gold,
+                        onClick = { filterAttunementOnly = !filterAttunementOnly }
+                    )
+                    if (hasActiveFilters) {
+                        QuickFilterChip(
+                            label = strings.clearFiltersUpper,
+                            selected = true,
+                            accent = AppColors.RedAccent,
+                            onClick = {
+                                searchQuery = ""
+                                filterEquippedOnly = false
+                                filterAttunementOnly = false
+                            }
+                        )
+                    }
+                }
+            }
+
             val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
             if (nonProficientArmor.isNotEmpty()) {
                 Surface(
@@ -226,11 +302,15 @@ fun EquipmentTabContent(
             }
 
             if (filteredIndices.isEmpty()) {
-                val emptyLabel = when (selectedTabIdx) {
-                    0 -> strings.emptyWeapons
-                    1 -> strings.emptyDefense
-                    2 -> strings.emptyConsumables
-                    else -> strings.emptyMisc
+                val emptyLabel = if (hasActiveFilters) {
+                    strings.noSearchMatches
+                } else {
+                    when (selectedTabIdx) {
+                        0 -> strings.emptyWeapons
+                        1 -> strings.emptyDefense
+                        2 -> strings.emptyConsumables
+                        else -> strings.emptyMisc
+                    }
                 }
                 Text(
                     text = emptyLabel,

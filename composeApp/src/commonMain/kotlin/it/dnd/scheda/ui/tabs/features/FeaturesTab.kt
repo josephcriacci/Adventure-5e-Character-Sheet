@@ -35,10 +35,12 @@ import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
 import it.dnd.scheda.ui.components.AppTextField
+import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
+import it.dnd.scheda.ui.components.QuickFilterChip
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
@@ -274,20 +276,42 @@ fun FeaturesTabContent(
         currentOnUpdateSheet(currentSheet.copy(features = list))
     }
 
-    val sortedIndices = remember(sheet.features, activeCategory, characterClasses, activeClass.id, strings.language) {
+    var searchQuery by remember(sheet.id) { mutableStateOf("") }
+    var filterWithUsesOnly by remember(sheet.id) { mutableStateOf(false) }
+    val trimmedQuery = searchQuery.trim().lowercase(strings.locale)
+    val hasActiveFilters = trimmedQuery.isNotEmpty() || filterWithUsesOnly
+
+    val sortedIndices = remember(
+        sheet.features,
+        activeCategory,
+        characterClasses,
+        activeClass.id,
+        trimmedQuery,
+        filterWithUsesOnly,
+        strings.language
+    ) {
         sheet.features.sortedIndicesWhere({ it.name }, strings.locale) { feature ->
-            val matchesCategory = if (feature.category in categories) {
-                feature.category == activeCategory
-            } else {
-                activeCategory == "Misc"
-            }
-            if (!matchesCategory) {
-                false
-            } else if (isClassFeatureTab) {
-                CharacterRules.effectiveFeatureClassId(sheet, feature) == activeClass.id
-            } else {
+            val matchesCategory = if (trimmedQuery.isNotEmpty()) {
                 true
+            } else {
+                val inCat = if (feature.category in categories) {
+                    feature.category == activeCategory
+                } else {
+                    activeCategory == "Misc"
+                }
+                if (!inCat) {
+                    false
+                } else if (isClassFeatureTab) {
+                    CharacterRules.effectiveFeatureClassId(sheet, feature) == activeClass.id
+                } else {
+                    true
+                }
             }
+            val matchesUses = !filterWithUsesOnly || CharacterRules.featureMaxUses(sheet, feature) > 0
+            val matchesQuery = trimmedQuery.isEmpty() ||
+                feature.name.lowercase(strings.locale).contains(trimmedQuery) ||
+                feature.description.lowercase(strings.locale).contains(trimmedQuery)
+            matchesCategory && matchesUses && matchesQuery
         }
     }
 
@@ -565,8 +589,46 @@ fun FeaturesTabContent(
             }
         }
 
+        if (sheet.features.isNotEmpty()) {
+            CompactSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = strings.searchFeaturesPlaceholder,
+                accent = activeAccent,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            val filterScrollState = rememberScrollState()
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .touchHorizontalScroll(filterScrollState)
+                    .padding(bottom = 10.dp)
+            ) {
+                QuickFilterChip(
+                    label = strings.filterWithUsesUpper,
+                    selected = filterWithUsesOnly,
+                    accent = AppColors.Gold,
+                    onClick = { filterWithUsesOnly = !filterWithUsesOnly }
+                )
+                if (hasActiveFilters) {
+                    QuickFilterChip(
+                        label = strings.clearFiltersUpper,
+                        selected = true,
+                        accent = AppColors.RedAccent,
+                        onClick = {
+                            searchQuery = ""
+                            filterWithUsesOnly = false
+                        }
+                    )
+                }
+            }
+        }
+
         if (sortedIndices.isEmpty()) {
-            val emptyMessage = if (isClassFeatureTab && hasMultipleClasses) {
+            val emptyMessage = if (hasActiveFilters) {
+                strings.noSearchMatches
+            } else if (isClassFeatureTab && hasMultipleClasses) {
                 strings.emptyFeaturesForClass(activeClassName)
             } else {
                 strings.emptyFeatureCategory(strings.featureCategoryName(activeCategory).lowercase(strings.locale))

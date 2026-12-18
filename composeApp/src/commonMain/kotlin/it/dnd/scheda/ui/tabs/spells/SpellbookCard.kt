@@ -27,7 +27,9 @@ import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
+import it.dnd.scheda.ui.components.CompactSearchBar
 import it.dnd.scheda.ui.components.ItemOptionsMenu
+import it.dnd.scheda.ui.components.QuickFilterChip
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
@@ -70,6 +72,10 @@ internal fun SpellbookCard(
     }
 
     var isEditingPrepared by remember(sheet.id, activeCaster.id) { mutableStateOf(false) }
+    var searchQuery by remember(sheet.id, activeCaster.id) { mutableStateOf("") }
+    var filterPreparedOnly by remember(sheet.id, activeCaster.id) { mutableStateOf(false) }
+    var filterConcentrationOnly by remember(sheet.id, activeCaster.id) { mutableStateOf(false) }
+    var filterRitualOnly by remember(sheet.id, activeCaster.id) { mutableStateOf(false) }
     var tempCantripLimit by remember(sheet.id, activeCaster.id) {
         mutableIntStateOf(activeCaster.cantripLimit.coerceIn(0, 99))
     }
@@ -161,6 +167,50 @@ internal fun SpellbookCard(
 
     val visibleLevels = remember(availableLevels, selectedLevels) {
         availableLevels.filter { it in selectedLevels }
+    }
+    val trimmedQuery = searchQuery.trim().lowercase(strings.locale)
+    val effectivePreparedFilter = filterPreparedOnly && isPreparedCaster && !isEditingPrepared
+    val hasActiveFilters = trimmedQuery.isNotEmpty() || effectivePreparedFilter || filterConcentrationOnly || filterRitualOnly
+
+    val filteredIndicesByLevel = remember(
+        sortedIndicesByLevel,
+        sheet.spells,
+        trimmedQuery,
+        effectivePreparedFilter,
+        filterConcentrationOnly,
+        filterRitualOnly,
+        strings.language
+    ) {
+        if (!hasActiveFilters) {
+            sortedIndicesByLevel
+        } else {
+            sortedIndicesByLevel.mapValues { (_, indices) ->
+                indices.filter { idx ->
+                    val sp = sheet.spells[idx]
+                    val matchesPrepared = !effectivePreparedFilter ||
+                        sp.alwaysPrepared ||
+                        (if (sp.level == 0) sp.cantripKnown else sp.prepared)
+                    val matchesConc = !filterConcentrationOnly || sp.concentration
+                    val matchesRitual = !filterRitualOnly || sp.ritual
+                    val matchesQuery = trimmedQuery.isEmpty() ||
+                        sp.name.lowercase(strings.locale).contains(trimmedQuery) ||
+                        strings.spellSchoolName(sp.school).lowercase(strings.locale).contains(trimmedQuery) ||
+                        sp.school.lowercase(strings.locale).contains(trimmedQuery) ||
+                        sp.description.lowercase(strings.locale).contains(trimmedQuery)
+                    matchesPrepared && matchesConc && matchesRitual && matchesQuery
+                }
+            }
+        }
+    }
+
+    val displayedLevels = remember(
+        availableLevels,
+        visibleLevels,
+        trimmedQuery,
+        filteredIndicesByLevel
+    ) {
+        val base = if (trimmedQuery.isNotEmpty()) availableLevels else visibleLevels
+        base.filter { filteredIndicesByLevel[it]?.isNotEmpty() == true }
     }
 
     val cardTitle = if (hasMultipleCasters) {
@@ -292,6 +342,56 @@ internal fun SpellbookCard(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         } else {
+            CompactSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = strings.searchSpellsPlaceholder,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            val filterScrollState = rememberScrollState()
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .touchHorizontalScroll(filterScrollState)
+                    .padding(bottom = 10.dp)
+            ) {
+                if (isPreparedCaster && !isEditingPrepared) {
+                    QuickFilterChip(
+                        label = strings.filterPreparedUpper,
+                        selected = filterPreparedOnly,
+                        accent = AppColors.Teal,
+                        onClick = { filterPreparedOnly = !filterPreparedOnly }
+                    )
+                }
+                QuickFilterChip(
+                    label = strings.filterConcentrationUpper,
+                    selected = filterConcentrationOnly,
+                    accent = AppColors.Gold,
+                    onClick = { filterConcentrationOnly = !filterConcentrationOnly }
+                )
+                QuickFilterChip(
+                    label = strings.filterRitualUpper,
+                    selected = filterRitualOnly,
+                    accent = AppColors.Teal,
+                    onClick = { filterRitualOnly = !filterRitualOnly }
+                )
+                if (hasActiveFilters) {
+                    QuickFilterChip(
+                        label = strings.clearFiltersUpper,
+                        selected = true,
+                        accent = AppColors.RedAccent,
+                        onClick = {
+                            searchQuery = ""
+                            filterPreparedOnly = false
+                            filterConcentrationOnly = false
+                            filterRitualOnly = false
+                        }
+                    )
+                }
+            }
+
             val levelScrollState = rememberScrollState()
             Column(
                 modifier = Modifier
@@ -306,7 +406,7 @@ internal fun SpellbookCard(
                 ) {
                 availableLevels.forEach { lvl ->
                     val isSelected = lvl in selectedLevels
-                    val count = sortedIndicesByLevel[lvl]?.size ?: 0
+                    val count = filteredIndicesByLevel[lvl]?.size ?: 0
                     val btnAccent = if (lvl == 0) AppColors.Gold else AppColors.Teal
                     val shortLabel = strings.spellLevelLabel(lvl).uppercase(strings.locale)
 
@@ -354,16 +454,20 @@ internal fun SpellbookCard(
                 )
             }
 
-            if (visibleLevels.isEmpty()) {
+            if (displayedLevels.isEmpty()) {
                 Text(
-                    text = strings.noLevelSelectedMessage,
+                    text = if (visibleLevels.isEmpty() && !hasActiveFilters) {
+                        strings.noLevelSelectedMessage
+                    } else {
+                        strings.noSearchMatches
+                    },
                     color = AppColors.Muted,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
             } else {
-                val showLevelHeaders = visibleLevels.size > 1
+                val showLevelHeaders = displayedLevels.size > 1
 
                 BoxWithConstraints(
                     modifier = Modifier
@@ -380,8 +484,8 @@ internal fun SpellbookCard(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        visibleLevels.forEach { lvl ->
-                            val indices = sortedIndicesByLevel[lvl].orEmpty()
+                        displayedLevels.forEach { lvl ->
+                            val indices = filteredIndicesByLevel[lvl].orEmpty()
                             val rows = indices.chunked(columns)
 
                             Column(
