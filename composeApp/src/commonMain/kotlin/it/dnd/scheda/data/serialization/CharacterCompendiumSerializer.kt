@@ -3,6 +3,7 @@ package it.dnd.scheda.data.serialization
 import it.dnd.scheda.domain.model.AppLanguage
 import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterCompendiumLocale
+import it.dnd.scheda.domain.model.CompendiumArmorFormula
 import it.dnd.scheda.domain.model.CompendiumBackground
 import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumFeatureOption
@@ -161,6 +162,26 @@ object CharacterCompendiumSerializer {
             }
         }
 
+    private fun normalizeArmorFormulas(formulas: List<CompendiumArmorFormula>): List<CompendiumArmorFormula> =
+        formulas.mapNotNull { f ->
+            val cleanBase = f.baseAc.coerceIn(0, 30)
+            val cleanFlat = f.flatBonus.coerceIn(-10, 10)
+            if (cleanBase <= 0 && cleanFlat == 0) {
+                null
+            } else {
+                f.copy(
+                    minLevel = f.minLevel.coerceIn(1, 20),
+                    label = f.label.trim(),
+                    baseAc = cleanBase,
+                    abilityKeys = f.abilityKeys
+                        .map { it.trim().lowercase(Locale.ROOT) }
+                        .filter { it in DnDConstants.ABILITY_KEYS }
+                        .distinct(),
+                    flatBonus = cleanFlat
+                )
+            }
+        }
+
     private fun normalizeSaveModifiers(mods: List<CompendiumSaveModifier>): List<CompendiumSaveModifier> =
         mods.mapNotNull { m ->
             val abil = m.bonusAbilityKey.trim().lowercase(Locale.ROOT).takeIf { it in DnDConstants.ABILITY_KEYS }.orEmpty()
@@ -208,7 +229,8 @@ object CharacterCompendiumSerializer {
                         .map { it.trim() }
                         .filter { it.isNotEmpty() }
                         .distinctBy { it.lowercase(Locale.ROOT) },
-                    speedModifiers = normalizeSpeedModifiers(v.speedModifiers)
+                    speedModifiers = normalizeSpeedModifiers(v.speedModifiers),
+                    armorFormulas = normalizeArmorFormulas(v.armorFormulas)
                 )
             }
         }
@@ -227,7 +249,8 @@ object CharacterCompendiumSerializer {
                 climbArmorRestriction = normalizeArmorRestriction(r.climbArmorRestriction),
                 flyArmorRestriction = normalizeArmorRestriction(r.flyArmorRestriction),
                 traits = normalizeFeatureTemplates(r.traits),
-                initiativeBonuses = normalizeInitiativeBonuses(r.initiativeBonuses)
+                initiativeBonuses = normalizeInitiativeBonuses(r.initiativeBonuses),
+                armorFormulas = normalizeArmorFormulas(r.armorFormulas)
             )
         }
 
@@ -263,6 +286,7 @@ object CharacterCompendiumSerializer {
                 speedModifiers = normalizeSpeedModifiers(cls.speedModifiers),
                 initiativeBonuses = normalizeInitiativeBonuses(cls.initiativeBonuses),
                 saveModifiers = normalizeSaveModifiers(cls.saveModifiers),
+                armorFormulas = normalizeArmorFormulas(cls.armorFormulas),
                 subclasses = cls.subclasses.mapNotNull { sub ->
                     val subName = sub.name.trim()
                     if (subName.isEmpty()) null else sub.copy(
@@ -284,7 +308,8 @@ object CharacterCompendiumSerializer {
                         variantLevel = sub.variantLevel.coerceIn(1, 20),
                         variants = normalizeSubclassVariants(sub.variants),
                         initiativeBonuses = normalizeInitiativeBonuses(sub.initiativeBonuses),
-                        saveModifiers = normalizeSaveModifiers(sub.saveModifiers)
+                        saveModifiers = normalizeSaveModifiers(sub.saveModifiers),
+                        armorFormulas = normalizeArmorFormulas(sub.armorFormulas)
                     )
                 }
             )

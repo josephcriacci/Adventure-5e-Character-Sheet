@@ -1145,4 +1145,23 @@ object StringsEn : AppStrings {
         "Class features scaling on $fromAbility now use $toAbility."
     override fun spellSlotBaseDelta(base: Int, bonusFormatted: String) = "Base $base ($bonusFormatted)"
     override val resetSlotsBaseUpper = "RESET BASE"
+
+    // Automatic AC formulas & enriched PDF export
+    override val acBreakdownSectionTitle = "AC BREAKDOWN"
+    override fun acBlockedByArmor(label: String) = "$label: inactive (armor equipped)"
+    override fun acBlockedByShield(label: String) = "$label: inactive (shield equipped)"
+    override val acShieldBonusLabel = "Shield"
+    override val pdfSensesPrefix = "Senses"
+    override val pdfResistancesPrefix = "Resistances"
+    override val pdfImmunitiesPrefix = "Immunities"
+    override val pdfVulnerabilitiesPrefix = "Vulnerabilities"
+    override val pdfConditionImmunitiesPrefix = "Condition immunities"
+    override val pdfConditionsPrefix = "Active conditions"
+    override val pdfPassiveInsightShort = "Passive Insight"
+    override val pdfPassiveInvestigationShort = "Passive Investigation"
+    override val pdfAttunementPrefix = "Attunement"
+    override val pdfArmorPenaltyPrefix = "Armor penalty"
+    override val pdfStealthDisadvShort = "Stealth disadvantage"
+    override val pdfAcFormulaPrefix = "AC"
+    override val pdfNotesPrefix = "Notes"
 }

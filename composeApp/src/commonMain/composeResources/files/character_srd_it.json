@@ -930,6 +930,19 @@
       "savingThrows": [
         "str",
         "con"
+      ],
+      "armorFormulas": [
+        {
+          "minLevel": 1,
+          "label": "Difesa Senza Armatura",
+          "baseAc": 10,
+          "abilityKeys": [
+            "dex",
+            "con"
+          ],
+          "allowShield": true,
+          "flatBonus": 0
+        }
       ]
     },
     {
@@ -2320,6 +2333,19 @@
           "value": "Disease",
           "label": "Purezza del Corpo"
         }
+      ],
+      "armorFormulas": [
+        {
+          "minLevel": 1,
+          "label": "Difesa Senza Armatura",
+          "baseAc": 10,
+          "abilityKeys": [
+            "dex",
+            "wis"
+          ],
+          "allowShield": false,
+          "flatBonus": 0
+        }
       ]
     },
     {
@@ -3178,6 +3204,18 @@
               "id": "white",
               "name": "Drago Bianco (Freddo)",
               "description": "Tipo di danno associato: Freddo. Al 6° livello aggiungi il modificatore di Carisma ai danni di un incantesimo che infligge danni da freddo e puoi ottenere resistenza spendendo 1 punto stregoneria."
+            }
+          ],
+          "armorFormulas": [
+            {
+              "minLevel": 1,
+              "label": "Resilienza Draconica",
+              "baseAc": 13,
+              "abilityKeys": [
+                "dex"
+              ],
+              "allowShield": true,
+              "flatBonus": 0
             }
           ]
         }

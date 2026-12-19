@@ -175,6 +175,16 @@ data class CompendiumDefenseGrant(
 )
 
 @Serializable
+data class CompendiumArmorFormula(
+    val minLevel: Int = 1,
+    val label: String = "",
+    val baseAc: Int = 10,
+    val abilityKeys: List<String> = emptyList(),
+    val allowShield: Boolean = true,
+    val flatBonus: Int = 0
+)
+
+@Serializable
 data class CompendiumRace(
     val id: String = "",
     val name: String = "",
@@ -188,7 +198,8 @@ data class CompendiumRace(
     val traits: List<CompendiumFeatureTemplate> = emptyList(),
     val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
     val senses: List<CompendiumSenseGrant> = emptyList(),
-    val defenses: List<CompendiumDefenseGrant> = emptyList()
+    val defenses: List<CompendiumDefenseGrant> = emptyList(),
+    val armorFormulas: List<CompendiumArmorFormula> = emptyList()
 )
 
 @Serializable
@@ -279,7 +290,8 @@ data class CompendiumSubclassVariant(
     val expandedSpellList: List<String> = emptyList(),
     val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
     val senses: List<CompendiumSenseGrant> = emptyList(),
-    val defenses: List<CompendiumDefenseGrant> = emptyList()
+    val defenses: List<CompendiumDefenseGrant> = emptyList(),
+    val armorFormulas: List<CompendiumArmorFormula> = emptyList()
 )
 
 @Serializable
@@ -298,7 +310,8 @@ data class CompendiumSubclass(
     val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
     val saveModifiers: List<CompendiumSaveModifier> = emptyList(),
     val senses: List<CompendiumSenseGrant> = emptyList(),
-    val defenses: List<CompendiumDefenseGrant> = emptyList()
+    val defenses: List<CompendiumDefenseGrant> = emptyList(),
+    val armorFormulas: List<CompendiumArmorFormula> = emptyList()
 )
 
 @Serializable
@@ -321,7 +334,8 @@ data class CompendiumClass(
     val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
     val saveModifiers: List<CompendiumSaveModifier> = emptyList(),
     val senses: List<CompendiumSenseGrant> = emptyList(),
-    val defenses: List<CompendiumDefenseGrant> = emptyList()
+    val defenses: List<CompendiumDefenseGrant> = emptyList(),
+    val armorFormulas: List<CompendiumArmorFormula> = emptyList()
 )
 
 @Serializable

@@ -25,6 +25,7 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.ConditionInfo
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.EffectiveArmorClass
 import it.dnd.scheda.domain.rules.EffectiveCharacterStatus
 import it.dnd.scheda.domain.rules.EffectiveDefenseEntry
 import it.dnd.scheda.domain.rules.SpellDurationRules
@@ -160,6 +161,7 @@ fun TempAcDialog(
     baseAc: Int,
     currentBonus: Int,
     currentNote: String,
+    effectiveAc: EffectiveArmorClass? = null,
     showFullQuickEffects: Boolean = true,
     onDismiss: () -> Unit,
     onSave: (Int, String) -> Unit
@@ -180,6 +182,48 @@ fun TempAcDialog(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 8.dp)
         )
+
+        if (effectiveAc != null && effectiveAc.breakdown.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = AppColors.Bg.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = strings.acBreakdownSectionTitle,
+                        color = AppColors.Teal,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                    effectiveAc.breakdown.forEach { entry ->
+                        val label = if (entry.source == "Shield") strings.acShieldBonusLabel else entry.source
+                        val (lineText, lineColor) = when (entry.blockedReason) {
+                            "armor" -> strings.acBlockedByArmor(label) to AppColors.RedAccent
+                            "shield" -> strings.acBlockedByShield(label) to AppColors.RedAccent
+                            else -> if (entry.formulaText.isNotBlank()) {
+                                "$label: ${entry.formulaText} = ${entry.value}" to AppColors.Teal
+                            } else {
+                                "$label: ${CharacterRules.formatModifier(entry.flatBonus)}" to AppColors.Gold
+                            }
+                        }
+                        Text(
+                            text = "• $lineText",
+                            color = lineColor,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,

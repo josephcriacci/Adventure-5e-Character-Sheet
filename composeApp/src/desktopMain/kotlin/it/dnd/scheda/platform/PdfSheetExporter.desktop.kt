@@ -2,6 +2,8 @@ package it.dnd.scheda.platform
 
 import it.dnd.scheda.data.pdf.PdfSheetFieldMapper
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
 import org.apache.pdfbox.pdmodel.PDDocument
@@ -12,12 +14,14 @@ import java.io.ByteArrayOutputStream
 object PdfSheetExporter {
     fun generateCharacterPdf(
         sheet: CharacterSheet,
-        strings: AppStrings = StringsEn
+        strings: AppStrings = StringsEn,
+        characterCatalog: MergedCharacterCatalog = MergedCharacterCatalog(),
+        distanceUnit: DistanceUnit = DistanceUnit.FEET
     ): ByteArray {
         val stream = PdfSheetExporter::class.java.getResourceAsStream("/5E_CharacterSheet_Fillable.pdf")
             ?: error(strings.pdfTemplateNotFoundError)
 
-        val formValues = PdfSheetFieldMapper.map(sheet, strings)
+        val formValues = PdfSheetFieldMapper.map(sheet, strings, characterCatalog, distanceUnit)
 
         stream.use { inputStream ->
             PDDocument.load(inputStream).use { document ->

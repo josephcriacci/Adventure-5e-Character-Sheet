@@ -746,6 +746,25 @@ interface AppStrings {
     fun castingAbilityRemapHint(fromAbility: String, toAbility: String): String
     fun spellSlotBaseDelta(base: Int, bonusFormatted: String): String
     val resetSlotsBaseUpper: String
+
+    // Automatic AC formulas & enriched PDF export
+    val acBreakdownSectionTitle: String
+    fun acBlockedByArmor(label: String): String
+    fun acBlockedByShield(label: String): String
+    val acShieldBonusLabel: String
+    val pdfSensesPrefix: String
+    val pdfResistancesPrefix: String
+    val pdfImmunitiesPrefix: String
+    val pdfVulnerabilitiesPrefix: String
+    val pdfConditionImmunitiesPrefix: String
+    val pdfConditionsPrefix: String
+    val pdfPassiveInsightShort: String
+    val pdfPassiveInvestigationShort: String
+    val pdfAttunementPrefix: String
+    val pdfArmorPenaltyPrefix: String
+    val pdfStealthDisadvShort: String
+    val pdfAcFormulaPrefix: String
+    val pdfNotesPrefix: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

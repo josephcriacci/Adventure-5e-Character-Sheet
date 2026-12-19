@@ -16,7 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.data.serialization.SheetSerializer
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.platform.DesktopVerticalScrollbar
 import it.dnd.scheda.platform.PlatformBridge
 import it.dnd.scheda.platform.touchVerticalScroll
@@ -32,6 +34,8 @@ import java.util.UUID
 fun CharacterListScreen(
     characters: List<CharacterSheet>,
     bridge: PlatformBridge,
+    characterCatalog: MergedCharacterCatalog = MergedCharacterCatalog(),
+    distanceUnit: DistanceUnit = DistanceUnit.FEET,
     onCreateCharacter: () -> Unit,
     onOpenCharacter: (CharacterSheet) -> Unit,
     onOpenOptions: () -> Unit,
@@ -277,6 +281,8 @@ fun CharacterListScreen(
                                                 bridge.exportPdfFile(
                                                     suggestedFileName = "$safeName.pdf",
                                                     sheet = character,
+                                                    characterCatalog = characterCatalog,
+                                                    distanceUnit = distanceUnit,
                                                     onResult = onShowMessage
                                                 )
                                             },

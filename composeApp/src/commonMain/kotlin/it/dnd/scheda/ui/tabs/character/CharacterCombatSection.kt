@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.EffectiveArmorClass
 import it.dnd.scheda.domain.rules.EffectiveInitiative
 import it.dnd.scheda.domain.rules.EffectiveSpeeds
 import it.dnd.scheda.ui.i18n.LocalStrings
@@ -37,6 +38,7 @@ import it.dnd.scheda.ui.theme.drawShieldTile
 internal fun CombatStatsSection(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
+    effectiveAc: EffectiveArmorClass? = null,
     effectiveSpeeds: EffectiveSpeeds? = null,
     effectiveInitiative: EffectiveInitiative? = null,
     isCompact: Boolean,
@@ -67,9 +69,9 @@ internal fun CombatStatsSection(
     val deathSavesHeight = if (isCompact) 98.dp else 104.dp
     val circleRowHeight = if (isCompact) 124.dp else 138.dp
 
-    val baseAc = CharacterRules.armorClassBase(sheet)
+    val baseAc = effectiveAc?.baseAc ?: CharacterRules.armorClassBase(sheet)
     val tempAcBonus = sheet.tempAcBonus
-    val totalAc = CharacterRules.armorClassTotal(sheet)
+    val totalAc = effectiveAc?.totalAc ?: CharacterRules.armorClassTotal(sheet)
     val hasTempMod = tempAcBonus != 0
 
     val acColor = when {

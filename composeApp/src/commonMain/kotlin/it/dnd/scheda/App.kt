@@ -448,6 +448,8 @@ fun DnDSchedaApp() {
                         CharacterListScreen(
                             characters = characters,
                             bridge = bridge,
+                            characterCatalog = allCharacterCatalog,
+                            distanceUnit = settings.distanceUnit,
                             onCreateCharacter = {
                                 val created = CharacterSheet(name = activeStrings.defaultNewCharacterName)
                                 persist(characters + created)

@@ -5,8 +5,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.EquipmentCompendium
 import it.dnd.scheda.domain.model.SpellCompendium
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
 
@@ -28,7 +30,13 @@ interface PlatformBridge {
     fun saveCustomCharacterCompendiums(compendiums: List<CharacterCompendium>) {}
     fun loadCustomEquipmentCompendiums(): List<EquipmentCompendium> = emptyList()
     fun saveCustomEquipmentCompendiums(compendiums: List<EquipmentCompendium>) {}
-    fun exportPdfFile(suggestedFileName: String, sheet: CharacterSheet, onResult: (String) -> Unit)
+    fun exportPdfFile(
+        suggestedFileName: String,
+        sheet: CharacterSheet,
+        characterCatalog: MergedCharacterCatalog = MergedCharacterCatalog(),
+        distanceUnit: DistanceUnit = DistanceUnit.FEET,
+        onResult: (String) -> Unit
+    )
 }
 
 @Composable

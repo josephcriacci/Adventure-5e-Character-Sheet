@@ -930,6 +930,19 @@
       "savingThrows": [
         "str",
         "con"
+      ],
+      "armorFormulas": [
+        {
+          "minLevel": 1,
+          "label": "Unarmored Defense",
+          "baseAc": 10,
+          "abilityKeys": [
+            "dex",
+            "con"
+          ],
+          "allowShield": true,
+          "flatBonus": 0
+        }
       ]
     },
     {
@@ -2320,6 +2333,19 @@
           "value": "Disease",
           "label": "Purity of Body"
         }
+      ],
+      "armorFormulas": [
+        {
+          "minLevel": 1,
+          "label": "Unarmored Defense",
+          "baseAc": 10,
+          "abilityKeys": [
+            "dex",
+            "wis"
+          ],
+          "allowShield": false,
+          "flatBonus": 0
+        }
       ]
     },
     {
@@ -3178,6 +3204,18 @@
               "id": "white",
               "name": "White Dragon (Cold)",
               "description": "Associated damage type: Cold. At 6th level you add your Charisma modifier to one damage roll of spells dealing cold damage and can spend 1 sorcery point for resistance."
+            }
+          ],
+          "armorFormulas": [
+            {
+              "minLevel": 1,
+              "label": "Draconic Resilience",
+              "baseAc": 13,
+              "abilityKeys": [
+                "dex"
+              ],
+              "allowShield": true,
+              "flatBonus": 0
             }
           ]
         }

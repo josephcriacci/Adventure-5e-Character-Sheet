@@ -274,11 +274,13 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
             override fun exportPdfFile(
                 suggestedFileName: String,
                 sheet: CharacterSheet,
+                characterCatalog: it.dnd.scheda.domain.rules.MergedCharacterCatalog,
+                distanceUnit: it.dnd.scheda.domain.model.DistanceUnit,
                 onResult: (String) -> Unit
             ) {
                 try {
                     val activeStrings = currentStringsProvider()
-                    pendingPdfBytes = PdfSheetExporter.generateCharacterPdf(context, sheet, activeStrings)
+                    pendingPdfBytes = PdfSheetExporter.generateCharacterPdf(context, sheet, activeStrings, characterCatalog, distanceUnit)
                     pendingPdfCallback = onResult
                     exportPdfLauncher.launch(suggestedFileName)
                 } catch (e: Exception) {

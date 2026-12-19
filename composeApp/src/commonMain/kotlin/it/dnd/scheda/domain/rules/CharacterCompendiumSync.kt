@@ -3,6 +3,7 @@ package it.dnd.scheda.domain.rules
 import it.dnd.scheda.domain.model.AppLanguage
 import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.CompendiumArmorFormula
 import it.dnd.scheda.domain.model.CompendiumBackground
 import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumDefenseGrant
@@ -84,6 +85,22 @@ data class EffectiveCharacterStatus(
     val totalDefenseCount: Int
         get() = resistances.size + immunities.size + vulnerabilities.size + conditionImmunities.size
 }
+
+data class ArmorClassSourceEntry(
+    val source: String,
+    val formulaText: String = "",
+    val value: Int = 0,
+    val flatBonus: Int = 0,
+    val blockedReason: String = "" // "" if active, "armor" or "shield"
+)
+
+data class EffectiveArmorClass(
+    val baseAc: Int,
+    val totalAc: Int,
+    val activeFormulaLabel: String = "",
+    val usesNaturalOrUnarmored: Boolean = false,
+    val breakdown: List<ArmorClassSourceEntry> = emptyList()
+)
 
 data class EffectiveSaveModifiers(
     val grantAllProficiencies: Boolean = false,
@@ -228,7 +245,8 @@ object CharacterCompendiumSync {
                 } else {
                     race.copy(
                         senses = if (race.senses.isNotEmpty()) race.senses else prev.senses,
-                        defenses = if (race.defenses.isNotEmpty()) race.defenses else prev.defenses
+                        defenses = if (race.defenses.isNotEmpty()) race.defenses else prev.defenses,
+                        armorFormulas = if (race.armorFormulas.isNotEmpty()) race.armorFormulas else prev.armorFormulas
                     )
                 }
             }
@@ -309,7 +327,8 @@ object CharacterCompendiumSync {
                                     prevSub.saveModifiers
                                 },
                                 senses = if (s.senses.isNotEmpty()) s.senses else prevSub.senses,
-                                defenses = if (s.defenses.isNotEmpty()) s.defenses else prevSub.defenses
+                                defenses = if (s.defenses.isNotEmpty()) s.defenses else prevSub.defenses,
+                                armorFormulas = if (s.armorFormulas.isNotEmpty()) s.armorFormulas else prevSub.armorFormulas
                             )
                         }
                     }
@@ -351,7 +370,8 @@ object CharacterCompendiumSync {
                             existing.saveModifiers
                         },
                         senses = if (cls.senses.isNotEmpty()) cls.senses else existing.senses,
-                        defenses = if (cls.defenses.isNotEmpty()) cls.defenses else existing.defenses
+                        defenses = if (cls.defenses.isNotEmpty()) cls.defenses else existing.defenses,
+                        armorFormulas = if (cls.armorFormulas.isNotEmpty()) cls.armorFormulas else existing.armorFormulas
                     )
                 }
             }
@@ -1579,6 +1599,140 @@ object CharacterCompendiumSync {
         )
     }
 
+    fun computeEffectiveArmorClass(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): EffectiveArmorClass {
+        val manualBaseAc = CharacterRules.armorClassBase(sheet)
+        if (!sheet.autoSyncCompendium || (catalog.races.isEmpty() && catalog.classes.isEmpty())) {
+            return EffectiveArmorClass(baseAc = manualBaseAc, totalAc = manualBaseAc + sheet.tempAcBonus)
+        }
+
+        val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
+        val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
+        val shieldBonus = sheet.equipment
+            .filter { it.equipped && it.type == "Shield" }
+            .sumOf { it.armorClass }
+
+        val collected = mutableListOf<Pair<String, CompendiumArmorFormula>>()
+        catalog.findRaceByName(sheet.race)?.let { race ->
+            race.armorFormulas
+                .filter { it.minLevel <= sheet.totalLevel }
+                .forEach { f -> collected.add((f.label.ifBlank { race.name }) to f) }
+        }
+        sheet.effectiveHitDice.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
+            val lvl = entry.count.coerceIn(1, 20)
+            val compClass = catalog.findClassByName(entry.className) ?: return@forEach
+            val compSub = catalog.findSubclass(compClass, entry.subclassName)
+            val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
+            compClass.armorFormulas
+                .filter { it.minLevel <= lvl }
+                .forEach { f -> collected.add((f.label.ifBlank { compClass.name }) to f) }
+            compSub?.armorFormulas
+                ?.filter { it.minLevel <= lvl }
+                ?.forEach { f -> collected.add((f.label.ifBlank { compSub.name }) to f) }
+            if (compSub != null && compVariant != null && lvl >= compSub.variantLevel) {
+                compVariant.armorFormulas
+                    .filter { it.minLevel <= lvl }
+                    .forEach { f -> collected.add((f.label.ifBlank { compVariant.name }) to f) }
+            }
+        }
+
+        if (collected.isEmpty()) {
+            return EffectiveArmorClass(baseAc = manualBaseAc, totalAc = manualBaseAc + sheet.tempAcBonus)
+        }
+
+        val breakdown = mutableListOf<ArmorClassSourceEntry>()
+        var totalFlatBonus = 0
+        val defaultUnarmored = 10 + CharacterRules.abilityModifier(sheet, "dex")
+        var bestLabel = ""
+        var bestFormulaText = ""
+        var bestValue = defaultUnarmored
+        var foundBetterFormula = false
+
+        fun formatFormulaText(f: CompendiumArmorFormula): String = buildString {
+            append(f.baseAc)
+            f.abilityKeys.forEach { key ->
+                append(" + ").append(key.uppercase(Locale.ROOT))
+            }
+        }
+
+        collected.forEach { (sourceLabel, f) ->
+            if (f.baseAc == 0 && f.flatBonus != 0) {
+                totalFlatBonus += f.flatBonus
+                breakdown.add(
+                    ArmorClassSourceEntry(
+                        source = sourceLabel,
+                        flatBonus = f.flatBonus
+                    )
+                )
+            } else if (f.baseAc > 0) {
+                val fText = formatFormulaText(f)
+                when {
+                    wearingArmor -> {
+                        breakdown.add(
+                            ArmorClassSourceEntry(
+                                source = sourceLabel,
+                                formulaText = fText,
+                                blockedReason = "armor"
+                            )
+                        )
+                    }
+                    wieldingShield && !f.allowShield -> {
+                        breakdown.add(
+                            ArmorClassSourceEntry(
+                                source = sourceLabel,
+                                formulaText = fText,
+                                blockedReason = "shield"
+                            )
+                        )
+                    }
+                    else -> {
+                        val candidate = f.baseAc + f.abilityKeys.sumOf { CharacterRules.abilityModifier(sheet, it) }
+                        if (candidate > bestValue) {
+                            bestValue = candidate
+                            bestLabel = sourceLabel
+                            bestFormulaText = fText
+                            foundBetterFormula = true
+                        }
+                    }
+                }
+            }
+        }
+
+        val effectiveBase = if (!wearingArmor && foundBetterFormula) {
+            breakdown.add(
+                0,
+                ArmorClassSourceEntry(
+                    source = bestLabel,
+                    formulaText = bestFormulaText,
+                    value = bestValue
+                )
+            )
+            if (shieldBonus != 0) {
+                breakdown.add(
+                    1,
+                    ArmorClassSourceEntry(
+                        source = "Shield",
+                        flatBonus = shieldBonus
+                    )
+                )
+            }
+            bestValue + shieldBonus + totalFlatBonus
+        } else {
+            manualBaseAc + totalFlatBonus
+        }
+
+        return EffectiveArmorClass(
+            baseAc = effectiveBase,
+            totalAc = effectiveBase + sheet.tempAcBonus,
+            activeFormulaLabel = if (!wearingArmor && foundBetterFormula) "$bestLabel ($bestFormulaText)" else "",
+            usesNaturalOrUnarmored = !wearingArmor && foundBetterFormula,
+            breakdown = breakdown
+        )
+    }
+
     fun computeEffectiveSaveModifiers(
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog
@@ -1822,7 +1976,8 @@ object CharacterCompendiumSync {
                     expandedSpellList = (prev.expandedSpellList + v.expandedSpellList).distinctBy { it.trim().lowercase(Locale.ROOT) },
                     speedModifiers = if (v.speedModifiers.isNotEmpty()) v.speedModifiers else prev.speedModifiers,
                     senses = if (v.senses.isNotEmpty()) v.senses else prev.senses,
-                    defenses = if (v.defenses.isNotEmpty()) v.defenses else prev.defenses
+                    defenses = if (v.defenses.isNotEmpty()) v.defenses else prev.defenses,
+                    armorFormulas = if (v.armorFormulas.isNotEmpty()) v.armorFormulas else prev.armorFormulas
                 )
             }
         }

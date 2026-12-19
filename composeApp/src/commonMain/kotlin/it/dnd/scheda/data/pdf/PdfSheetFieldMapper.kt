@@ -1,9 +1,12 @@
 package it.dnd.scheda.data.pdf
 
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
@@ -184,7 +187,12 @@ object PdfSheetFieldMapper {
         )
     )
 
-    fun map(sheet: CharacterSheet, strings: AppStrings = StringsEn): PdfFormValues {
+    fun map(
+        sheet: CharacterSheet,
+        strings: AppStrings = StringsEn,
+        characterCatalog: MergedCharacterCatalog = MergedCharacterCatalog(),
+        distanceUnit: DistanceUnit = DistanceUnit.FEET
+    ): PdfFormValues {
         val textFields = linkedMapOf<String, String>()
         val checkBoxes = linkedMapOf<String, Boolean>()
 
@@ -196,13 +204,21 @@ object PdfSheetFieldMapper {
             checkBoxes[fieldName] = checked
         }
 
+        val effectiveAc = CharacterCompendiumSync.computeEffectiveArmorClass(sheet, characterCatalog)
+        val effectiveSpeeds = CharacterCompendiumSync.computeEffectiveSpeeds(sheet, characterCatalog)
+        val effectiveInit = CharacterCompendiumSync.computeEffectiveInitiative(sheet, characterCatalog)
+        val saveModifiers = CharacterCompendiumSync.computeEffectiveSaveModifiers(sheet, characterCatalog)
+        val effectiveStatus = CharacterCompendiumSync.computeEffectiveStatus(sheet, characterCatalog)
+
         val abilityMod: (Int) -> Int = CharacterRules::modifier
         val formatMod: (Int) -> String = CharacterRules::formatModifier
 
         // 1. Header
         val classLevelStr = if (sheet.effectiveHitDice.isNotEmpty()) {
-            sheet.effectiveHitDice.joinToString(" / ") {
-                "${it.className.ifBlank { strings.classFieldLabel }} ${it.count}"
+            sheet.effectiveHitDice.joinToString(" / ") { entry ->
+                val baseName = entry.className.ifBlank { strings.classFieldLabel }
+                val sub = entry.subclassName.trim()
+                if (sub.isNotEmpty()) "$baseName ($sub) ${entry.count}" else "$baseName ${entry.count}"
             }
         } else {
             "${sheet.className} ${sheet.level}".trim()
@@ -244,8 +260,9 @@ object PdfSheetFieldMapper {
             Triple("cha", "ST Charisma",     "Check Box 22")
         )
         saveFields.forEach { (key, textField, checkField) ->
-            val isProf = sheet.saves[key] == true
-            val total = CharacterRules.savingThrowBonus(sheet, key)
+            val isProf = saveModifiers.grantAllProficiencies || sheet.saves[key] == true
+            val baseTotal = CharacterRules.abilityModifier(sheet, key) + (if (isProf) sheet.proficiency else 0)
+            val total = baseTotal + saveModifiers.allSavesBonus
             setCheck(checkField, isProf)
             setText(textField, formatMod(total))
         }
@@ -259,21 +276,44 @@ object PdfSheetFieldMapper {
         }
         setText("Passive", CharacterRules.passivePerception(sheet).toString())
 
-        // 5. AC, Initiative, Speed, HP, Hit Dice
-        val effectiveSpeedCells = when {
-            sheet.exhaustionLevel >= 5 -> 0
-            sheet.exhaustionLevel >= 2 -> sheet.speed / 2
-            else -> sheet.speed
-        }
-        setText("AC", CharacterRules.armorClassTotal(sheet).toString())
-        setText("Initiative", formatMod(CharacterRules.initiativeTotal(sheet)))
-        setText("Speed", "${effectiveSpeedCells * 5} ft.")
+        // 5. AC, Initiative, Speed, HP, Hit Dice, Death Saves
+        val speedSummary = buildList {
+            add(distanceUnit.format(effectiveSpeeds.walkCells, includeUnit = true, strings = strings))
+            if (effectiveSpeeds.swimCells > 0) {
+                add("${strings.pdfSwimShort} ${distanceUnit.format(effectiveSpeeds.swimCells, includeUnit = true, strings = strings)}")
+            }
+            if (effectiveSpeeds.climbCells > 0) {
+                val climbLabel = strings.speedLabel(2).substringAfter("· ").trim()
+                add("$climbLabel ${distanceUnit.format(effectiveSpeeds.climbCells, includeUnit = true, strings = strings)}")
+            }
+            if (effectiveSpeeds.flyCells > 0) {
+                add("${strings.pdfFlyShort} ${distanceUnit.format(effectiveSpeeds.flyCells, includeUnit = true, strings = strings)}")
+            }
+        }.joinToString(" · ")
+        setText("AC", effectiveAc.totalAc.toString())
+        setText("Initiative", formatMod(effectiveInit.total))
+        setText("Speed", speedSummary)
 
         setText("HPMax", CharacterRules.effectiveHpMax(sheet).toString())
         setText("HPCurrent", sheet.hpCurrent.toString())
         setText("HPTemp", sheet.tempHp.takeIf { it > 0 }?.toString().orEmpty())
-        setText("HDTotal", "${sheet.totalLevel}d${sheet.hitDie}")
+        val hitDiceBySize = CharacterRules.hitDiceTotalsBySize(sheet)
+        val hdTotalStr = if (hitDiceBySize.isNotEmpty()) {
+            hitDiceBySize.entries.joinToString(" + ") { (size, count) -> "${count}d$size" }
+        } else {
+            "${sheet.totalLevel}d${sheet.hitDie}"
+        }
+        setText("HDTotal", hdTotalStr)
         setText("HD", CharacterRules.hitDiceAvailable(sheet).toString())
+
+        val deathSuccesses = sheet.deathSaveSuccesses.coerceIn(0, 3)
+        val deathFailures = sheet.deathSaveFailures.coerceIn(0, 3)
+        setCheck("Check Box 12", deathSuccesses >= 1)
+        setCheck("Check Box 13", deathSuccesses >= 2)
+        setCheck("Check Box 14", deathSuccesses >= 3)
+        setCheck("Check Box 15", deathFailures >= 1)
+        setCheck("Check Box 16", deathFailures >= 2)
+        setCheck("Check Box 17", deathFailures >= 3)
 
         // 6. Weapons (first 3)
         val weapons = sheet.equipment.filter { it.type == "Weapon" }
@@ -359,8 +399,98 @@ object PdfSheetFieldMapper {
                 }
             }
             if (tools.isNotEmpty()) add("${strings.pdfToolsPrefix}: ${tools.joinToString(", ")}")
+
+            add(
+                "${strings.pdfPassiveInsightShort} ${CharacterRules.passiveInsight(sheet)} · " +
+                    "${strings.pdfPassiveInvestigationShort} ${CharacterRules.passiveInvestigation(sheet)}"
+            )
+
+            if (effectiveStatus.senses.isNotEmpty()) {
+                val sensesStr = effectiveStatus.senses.joinToString(", ") { sense ->
+                    "${strings.senseName(sense.senseKey)} ${distanceUnit.format(sense.rangeCells, includeUnit = true, strings = strings)}"
+                }
+                add("${strings.pdfSensesPrefix}: $sensesStr")
+            }
+            if (effectiveStatus.resistances.isNotEmpty()) {
+                val resStr = effectiveStatus.resistances.joinToString(", ") { strings.damageTypeName(it.value) }
+                add("${strings.pdfResistancesPrefix}: $resStr")
+            }
+            if (effectiveStatus.immunities.isNotEmpty()) {
+                val immStr = effectiveStatus.immunities.joinToString(", ") { strings.damageTypeName(it.value) }
+                add("${strings.pdfImmunitiesPrefix}: $immStr")
+            }
+            if (effectiveStatus.vulnerabilities.isNotEmpty()) {
+                val vulStr = effectiveStatus.vulnerabilities.joinToString(", ") { strings.damageTypeName(it.value) }
+                add("${strings.pdfVulnerabilitiesPrefix}: $vulStr")
+            }
+            if (effectiveStatus.conditionImmunities.isNotEmpty()) {
+                val ciStr = effectiveStatus.conditionImmunities.joinToString(", ") { strings.conditionImmunityName(it.value) }
+                add("${strings.pdfConditionImmunitiesPrefix}: $ciStr")
+            }
+            val activeConds = buildList {
+                sheet.conditions.filter { it != "Exhaustion" }.forEach { key ->
+                    val condName = strings.conditions.firstOrNull { it.key == key }?.name ?: key
+                    add(condName)
+                }
+                if (sheet.exhaustionLevel > 0) {
+                    add(strings.exhaustionShortBadge(sheet.exhaustionLevel))
+                }
+            }
+            if (activeConds.isNotEmpty()) {
+                add("${strings.pdfConditionsPrefix}: ${activeConds.joinToString(", ")}")
+            }
         }.joinToString("\n")
         setText("ProficienciesLang", profLines)
+
+        val pactInfo = SpellcastingProgression.effectivePactMagicInfo(sheet, characterCatalog)
+        val arcanumLevels = SpellcastingProgression.mysticArcanumLevels(sheet.effectiveHitDice, characterCatalog)
+
+        val attacksNotes = buildList {
+            if (effectiveAc.breakdown.isNotEmpty()) {
+                val activeAcParts = effectiveAc.breakdown
+                    .filter { it.blockedReason.isEmpty() }
+                    .map { entry ->
+                        val label = if (entry.source == "Shield") strings.acShieldBonusLabel else entry.source
+                        if (entry.formulaText.isNotBlank()) "$label (${entry.formulaText})" else "$label ${formatMod(entry.flatBonus)}"
+                    }
+                if (activeAcParts.isNotEmpty()) {
+                    add("${strings.pdfAcFormulaPrefix}: ${activeAcParts.joinToString(" + ")}")
+                }
+            }
+            if (sheet.tempAcBonus != 0) {
+                val notePart = if (sheet.tempAcNote.isNotBlank()) " (${sheet.tempAcNote})" else ""
+                add("${strings.tempAcModifierLabel}: ${formatMod(sheet.tempAcBonus)}$notePart")
+            }
+            val nonProfArmors = CharacterRules.nonProficientEquippedArmor(sheet)
+            if (nonProfArmors.isNotEmpty()) {
+                add("${strings.pdfArmorPenaltyPrefix}: ${nonProfArmors.joinToString(", ") { it.name }}")
+            }
+            if (CharacterRules.hasArmorStealthDisadvantage(sheet)) {
+                add(strings.pdfStealthDisadvShort)
+            }
+            val attuned = CharacterRules.attunedItems(sheet)
+            if (attuned.isNotEmpty()) {
+                val maxAtt = CharacterRules.maxAttunementSlots(sheet)
+                add("${strings.pdfAttunementPrefix} (${attuned.size}/$maxAtt): ${attuned.joinToString(", ") { it.name }}")
+            }
+            if (pactInfo != null) {
+                add("${strings.pactMagicTitle}: ${pactInfo.maxSlots} (${strings.spellLevelLabel(pactInfo.slotLevel)})")
+            }
+            if (arcanumLevels.isNotEmpty()) {
+                add("${strings.mysticArcanumTitle}: ${arcanumLevels.joinToString(", ") { "${it}°" }}")
+            }
+        }
+        if (attacksNotes.isNotEmpty()) {
+            setText("AttacksSpellcasting", attacksNotes.joinToString("\n"))
+        }
+
+        if (sheet.notes.isNotEmpty()) {
+            val notesText = sheet.notes.joinToString("\n\n") { note ->
+                val header = if (note.category.isNotBlank()) "[${note.category}] ${note.title}" else note.title
+                if (note.description.isNotBlank()) "• $header\n${note.description}" else "• $header"
+            }
+            setText("Backstory", notesText)
+        }
 
         // 9. Features & Traits (names only)
         val featuresList = sheet.features.map { "• ${it.name}" }
@@ -470,7 +600,6 @@ object PdfSheetFieldMapper {
                 }
             )
 
-            val pactInfo = SpellcastingProgression.effectivePactMagicInfo(sheet)
             val casterById = casters.associateBy { it.id }
             val spellsByLevel = sheet.spells
                 .filter { CharacterRules.effectiveSpellCasterClassId(sheet, it) in casterById }

@@ -1151,4 +1151,23 @@ object StringsIt : AppStrings {
         "Le capacità di classe basate su $fromAbility ora usano $toAbility."
     override fun spellSlotBaseDelta(base: Int, bonusFormatted: String) = "Base $base ($bonusFormatted)"
     override val resetSlotsBaseUpper = "RIPRISTINA BASE"
+
+    // Automatic AC formulas & enriched PDF export
+    override val acBreakdownSectionTitle = "CALCOLO CA"
+    override fun acBlockedByArmor(label: String) = "$label: disattivata (armatura equipaggiata)"
+    override fun acBlockedByShield(label: String) = "$label: disattivata (scudo equipaggiato)"
+    override val acShieldBonusLabel = "Scudo"
+    override val pdfSensesPrefix = "Sensi"
+    override val pdfResistancesPrefix = "Resistenze"
+    override val pdfImmunitiesPrefix = "Immunità"
+    override val pdfVulnerabilitiesPrefix = "Vulnerabilità"
+    override val pdfConditionImmunitiesPrefix = "Immunità condizioni"
+    override val pdfConditionsPrefix = "Condizioni attive"
+    override val pdfPassiveInsightShort = "Intuizione passiva"
+    override val pdfPassiveInvestigationShort = "Indagare passivo"
+    override val pdfAttunementPrefix = "Sintonia"
+    override val pdfArmorPenaltyPrefix = "Penalità armatura"
+    override val pdfStealthDisadvShort = "Svantaggio Furtività"
+    override val pdfAcFormulaPrefix = "CA"
+    override val pdfNotesPrefix = "Note"
 }

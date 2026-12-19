@@ -40,6 +40,9 @@ fun CharacterTabContent(
     val characterCatalog = remember(characterCompendiums) {
         CharacterCompendiumSync.mergeCatalog(characterCompendiums)
     }
+    val effectiveAc = remember(sheet, characterCatalog) {
+        CharacterCompendiumSync.computeEffectiveArmorClass(sheet, characterCatalog)
+    }
     val effectiveSpeeds = remember(sheet, characterCatalog) {
         CharacterCompendiumSync.computeEffectiveSpeeds(sheet, characterCatalog)
     }
@@ -88,6 +91,7 @@ fun CharacterTabContent(
         CombatStatsSection(
             sheet = sheet,
             distanceUnit = distanceUnit,
+            effectiveAc = effectiveAc,
             effectiveSpeeds = effectiveSpeeds,
             effectiveInitiative = effectiveInitiative,
             isCompact = compact,
@@ -376,11 +380,11 @@ fun CharacterTabContent(
     }
 
     if (showTempAcDialog) {
-        val baseAc = CharacterRules.armorClassBase(sheet)
         TempAcDialog(
-            baseAc = baseAc,
+            baseAc = effectiveAc.baseAc,
             currentBonus = sheet.tempAcBonus,
             currentNote = sheet.tempAcNote,
+            effectiveAc = effectiveAc,
             onDismiss = { showTempAcDialog = false },
             onSave = { bonus, note ->
                 onUpdateSheet(
