@@ -325,9 +325,11 @@ object PdfSheetFieldMapper {
         weapons.take(3).forEachIndexed { idx, wpn ->
             val (nameF, atkF, dmgF) = wpnSlots[idx]
             val isProf = CharacterRules.isWeaponProficient(sheet, wpn)
+            val magicActive = CharacterRules.isItemAttunementSatisfied(wpn)
             val atkTotal = CharacterRules.abilityModifierByName(sheet, wpn.attackAbility) +
-                wpn.attackBonus + (if (isProf) sheet.proficiency else 0)
-            val dmgTotal = CharacterRules.abilityModifierByName(sheet, wpn.damageAbility) + wpn.damageBonus
+                (if (magicActive) wpn.attackBonus else 0) + (if (isProf) sheet.proficiency else 0)
+            val dmgTotal = CharacterRules.abilityModifierByName(sheet, wpn.damageAbility) +
+                (if (magicActive) wpn.damageBonus else 0)
 
             setText(nameF, wpn.name)
             setText(atkF, formatMod(atkTotal))
@@ -500,8 +502,15 @@ object PdfSheetFieldMapper {
 
         // 10. Companions / Familiars
         if (sheet.effectiveHasCompanions && sheet.companions.isNotEmpty()) {
+            val emptyCatalog = MergedCharacterCatalog()
             val alliesText = sheet.companions.joinToString("\n\n") { comp ->
                 val compSheet = comp.toCharacterSheet()
+                val compStatus = CharacterCompendiumSync.computeEffectiveStatus(compSheet, emptyCatalog)
+                val compSpeeds = CharacterCompendiumSync.computeEffectiveSpeeds(compSheet, emptyCatalog)
+                val compSaveMods = CharacterCompendiumSync.computeEffectiveSaveModifiers(compSheet, emptyCatalog)
+                val compHpMax = CharacterRules.effectiveHpMax(compSheet)
+                val compHpCur = minOf(comp.hpCurrent, compHpMax)
+
                 val header = if (comp.roleOrType.isNotBlank()) {
                     "${strings.pdfCompanionPrefix}: ${comp.name} (${comp.roleOrType})"
                 } else {
@@ -509,16 +518,16 @@ object PdfSheetFieldMapper {
                 }
 
                 val speedParts = buildList {
-                    add("${comp.speed * 5} ft.")
-                    if (comp.swimSpeed > 0) add("${strings.pdfSwimShort} ${comp.swimSpeed * 5} ft.")
-                    if (comp.climbSpeed > 0) add("${strings.speedLabel(2).substringAfter("· ").trim()} ${comp.climbSpeed * 5} ft.")
-                    if (comp.flySpeed > 0) add("${strings.pdfFlyShort} ${comp.flySpeed * 5} ft.")
+                    add(distanceUnit.format(compSpeeds.walkCells, includeUnit = true, strings = strings))
+                    if (compSpeeds.swimCells > 0) add("${strings.pdfSwimShort} ${distanceUnit.format(compSpeeds.swimCells, includeUnit = true, strings = strings)}")
+                    if (compSpeeds.climbCells > 0) add("${strings.speedLabel(2).substringAfter("· ").trim()} ${distanceUnit.format(compSpeeds.climbCells, includeUnit = true, strings = strings)}")
+                    if (compSpeeds.flyCells > 0) add("${strings.pdfFlyShort} ${distanceUnit.format(compSpeeds.flyCells, includeUnit = true, strings = strings)}")
                 }.joinToString(", ")
 
                 val hpText = if (comp.tempHp > 0) {
-                    "${comp.hpCurrent}/${comp.hpMax} (+${comp.tempHp} ${strings.tempSuffix.lowercase(strings.locale)})"
+                    "$compHpCur/$compHpMax (+${comp.tempHp} ${strings.tempSuffix.lowercase(strings.locale)})"
                 } else {
-                    "${comp.hpCurrent}/${comp.hpMax}"
+                    "$compHpCur/$compHpMax"
                 }
 
                 val statEntries = DnDConstants.ABILITY_KEYS.map { key ->
@@ -529,9 +538,11 @@ object PdfSheetFieldMapper {
                 val statsLine2 = statEntries.drop(3).joinToString(" | ")
 
                 val proficientSaves = DnDConstants.ABILITY_KEYS
-                    .filter { comp.saves[it] == true }
+                    .filter { comp.saves[it] == true || compSaveMods.grantAllProficiencies }
                     .map { key ->
-                        val total = CharacterRules.savingThrowBonus(compSheet, key)
+                        val isProf = comp.saves[key] == true || compSaveMods.grantAllProficiencies
+                        val total = CharacterRules.abilityModifier(compSheet, key) +
+                            (if (isProf) comp.proficiency else 0) + compSaveMods.allSavesBonus
                         "${strings.abilityShort(key)} ${formatMod(total)}"
                     }
 
@@ -541,6 +552,16 @@ object PdfSheetFieldMapper {
                         val total = CharacterRules.skillBonus(compSheet, idx)
                         "${strings.skillName(idx)} ${formatMod(total)}"
                     }
+
+                val compActiveConds = buildList {
+                    comp.conditions.filter { it != "Exhaustion" }.forEach { key ->
+                        val condName = strings.conditions.firstOrNull { it.key == key }?.name ?: key
+                        add(condName)
+                    }
+                    if (comp.exhaustionLevel > 0) {
+                        add(strings.exhaustionShortBadge(comp.exhaustionLevel))
+                    }
+                }
 
                 buildList {
                     add(header)
@@ -552,6 +573,31 @@ object PdfSheetFieldMapper {
                     }
                     if (proficientSkills.isNotEmpty()) {
                         add("${strings.pdfSkillsPrefix}: ${proficientSkills.joinToString(", ")}")
+                    }
+                    if (compStatus.senses.isNotEmpty()) {
+                        val sensesStr = compStatus.senses.joinToString(", ") { sense ->
+                            "${strings.senseName(sense.senseKey)} ${distanceUnit.format(sense.rangeCells, includeUnit = true, strings = strings)}"
+                        }
+                        add("${strings.pdfSensesPrefix}: $sensesStr")
+                    }
+                    if (compStatus.resistances.isNotEmpty()) {
+                        val resStr = compStatus.resistances.joinToString(", ") { strings.damageTypeName(it.value) }
+                        add("${strings.pdfResistancesPrefix}: $resStr")
+                    }
+                    if (compStatus.immunities.isNotEmpty()) {
+                        val immStr = compStatus.immunities.joinToString(", ") { strings.damageTypeName(it.value) }
+                        add("${strings.pdfImmunitiesPrefix}: $immStr")
+                    }
+                    if (compStatus.vulnerabilities.isNotEmpty()) {
+                        val vulStr = compStatus.vulnerabilities.joinToString(", ") { strings.damageTypeName(it.value) }
+                        add("${strings.pdfVulnerabilitiesPrefix}: $vulStr")
+                    }
+                    if (compStatus.conditionImmunities.isNotEmpty()) {
+                        val ciStr = compStatus.conditionImmunities.joinToString(", ") { strings.conditionImmunityName(it.value) }
+                        add("${strings.pdfConditionImmunitiesPrefix}: $ciStr")
+                    }
+                    if (compActiveConds.isNotEmpty()) {
+                        add("${strings.pdfConditionsPrefix}: ${compActiveConds.joinToString(", ")}")
                     }
                     if (comp.features.isNotEmpty()) {
                         add("${strings.pdfFeaturesPrefix}:")

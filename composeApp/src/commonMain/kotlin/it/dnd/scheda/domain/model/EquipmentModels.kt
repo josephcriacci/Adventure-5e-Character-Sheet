@@ -45,6 +45,18 @@ data class EquipmentItem(
     val currentUnitUsed: Int = 0,
     val requiresAttunement: Boolean = false,
     val attuned: Boolean = false,
+    // Passive bonuses granted automatically while equipped
+    val acBonus: Int = 0,
+    val acBonusRequiresUnarmored: Boolean = false,
+    val unarmoredAcBase: Int = 0,
+    val allSavesBonus: Int = 0,
+    val allChecksBonus: Int = 0,
+    val skillBonuses: Map<Int, Int> = emptyMap(),
+    val abilityScoreMinimums: Map<String, Int> = emptyMap(),
+    val abilityScoreBonuses: Map<String, Int> = emptyMap(),
+    val senseGrants: List<CompendiumSenseGrant> = emptyList(),
+    val defenseGrants: List<CompendiumDefenseGrant> = emptyList(),
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
     val description: String = "",
     val sourceTag: String = "",
     val customText: Boolean = false

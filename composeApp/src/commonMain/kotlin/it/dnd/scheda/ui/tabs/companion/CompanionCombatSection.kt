@@ -1,15 +1,20 @@
 package it.dnd.scheda.ui.tabs.companion
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -18,12 +23,15 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
+import it.dnd.scheda.ui.theme.CloseIconCanvas
+import it.dnd.scheda.ui.theme.SkullIconCanvas
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
-import it.dnd.scheda.ui.theme.drawCircleTile
 import it.dnd.scheda.ui.theme.drawHeartTile
 import it.dnd.scheda.ui.theme.drawShieldTile
 
@@ -38,11 +46,18 @@ internal fun CompanionCombatSection(
     onAcClick: () -> Unit,
     onInitClick: () -> Unit,
     onSpeedClick: () -> Unit,
+    passiveMode: Int = 0,
+    onPassiveClick: () -> Unit = {},
     onConditionsClick: () -> Unit,
     onProfClick: () -> Unit,
+    onUpdateDeathSaves: (successes: Int, failures: Int) -> Unit = { _, _ -> },
     fillHeight: Boolean = false
 ) {
     val strings = LocalStrings.current
+    val emptyCatalog = remember { MergedCharacterCatalog() }
+    val effectiveSpeeds = remember(companionAsSheet) {
+        CharacterCompendiumSync.computeEffectiveSpeeds(companionAsSheet, emptyCatalog)
+    }
     val containerModifier = if (isCompact) {
         Modifier.widthIn(max = 360.dp).fillMaxWidth()
     } else {
@@ -50,7 +65,8 @@ internal fun CompanionCombatSection(
     }
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
-    val middleBarHeight = if (isCompact) 76.dp else 92.dp
+    val middleBarHeight = if (isCompact) 76.dp else 84.dp
+    val deathSavesHeight = if (isCompact) 98.dp else 104.dp
 
     val baseAc = CompanionRules.armorClassBase(companion)
     val tempAcBonus = companion.tempAcBonus
@@ -63,9 +79,13 @@ internal fun CompanionCombatSection(
         else -> AppColors.Text
     }
 
+    val effectiveHpMax = CharacterRules.effectiveHpMax(companionAsSheet)
+    val displayedHpCurrent = minOf(companion.hpCurrent, effectiveHpMax)
+    val hpHalvedByExh = companion.exhaustionLevel >= 4
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),
+        verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(10.dp),
         modifier = if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     ) {
         // RIGA 1: Punti Ferita + Classe Armatura
@@ -84,12 +104,12 @@ internal fun CompanionCombatSection(
                     .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = "${companion.hpCurrent} / ${companion.hpMax}",
-                    color = AppColors.Text,
-                    fontSize = if (companion.tempHp > 0) {
-                        if (isCompact) 18.sp else 21.sp
+                    text = "$displayedHpCurrent / $effectiveHpMax",
+                    color = if (hpHalvedByExh) AppColors.RedAccent else AppColors.Text,
+                    fontSize = if (companion.tempHp > 0 || hpHalvedByExh) {
+                        if (isCompact) 17.sp else 19.sp
                     } else {
-                        if (isCompact) 20.sp else 23.sp
+                        if (isCompact) 19.sp else 21.sp
                     },
                     fontWeight = FontWeight.Bold
                 )
@@ -100,6 +120,15 @@ internal fun CompanionCombatSection(
                         fontSize = if (isCompact) 10.sp else 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.4.sp
+                    )
+                } else if (hpHalvedByExh) {
+                    Text(
+                        text = strings.exhaustionHalfHpShort(companion.exhaustionLevel),
+                        color = AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.height(3.dp))
@@ -126,9 +155,9 @@ internal fun CompanionCombatSection(
                     text = totalAc.toString(),
                     color = acColor,
                     fontSize = if (hasTempMod) {
-                        if (isCompact) 23.sp else 27.sp
+                        if (isCompact) 21.sp else 24.sp
                     } else {
-                        if (isCompact) 26.sp else 30.sp
+                        if (isCompact) 24.sp else 27.sp
                     },
                     fontWeight = FontWeight.Bold
                 )
@@ -160,6 +189,7 @@ internal fun CompanionCombatSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = containerModifier
         ) {
+            val armorDisadv = CharacterRules.hasArmorProficiencyPenalty(companionAsSheet)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -173,10 +203,20 @@ internal fun CompanionCombatSection(
                 Text(
                     text = CharacterRules.formatModifier(CharacterRules.initiativeTotal(companionAsSheet)),
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 25.sp else 28.sp,
+                    fontSize = if (isCompact) 23.sp else 26.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(6.dp))
+                if (armorDisadv) {
+                    Text(
+                        text = strings.disadvantageShortBadge,
+                        color = AppColors.RedAccent,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(
                     text = strings.initiativeUpper,
                     color = AppColors.Teal,
@@ -187,11 +227,18 @@ internal fun CompanionCombatSection(
             }
 
             val speedCells = when (movementMode) {
-                0 -> companion.speed
-                1 -> companion.swimSpeed
-                2 -> companion.climbSpeed
-                else -> companion.flySpeed
+                0 -> effectiveSpeeds.walkCells
+                1 -> effectiveSpeeds.swimCells
+                2 -> effectiveSpeeds.climbCells
+                else -> effectiveSpeeds.flyCells
             }
+            val armorStrPenalty = if (movementMode == 0) {
+                effectiveSpeeds.armorStrengthPenaltyCells
+            } else {
+                0
+            }
+            val speedPenalizedByExh = effectiveSpeeds.exhaustionHalved || effectiveSpeeds.exhaustionZeroed
+            val speedValueColor = if (speedPenalizedByExh || armorStrPenalty > 0) AppColors.RedAccent else AppColors.Text
             val speedAccent = if (movementMode == 0) AppColors.Teal else AppColors.Gold
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -205,16 +252,46 @@ internal fun CompanionCombatSection(
             ) {
                 Text(
                     text = distanceUnit.format(speedCells, strings = strings),
-                    color = AppColors.Text,
+                    color = speedValueColor,
                     fontSize = if (distanceUnit != DistanceUnit.CELLS) {
-                        if (isCompact) 18.sp else 21.sp
+                        if (isCompact) 17.sp else 19.sp
                     } else {
-                        if (isCompact) 20.sp else 23.sp
+                        if (isCompact) 19.sp else 21.sp
                     },
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
-                if (distanceUnit != DistanceUnit.CELLS) {
+                if (effectiveSpeeds.exhaustionZeroed) {
+                    Text(
+                        text = strings.exhaustionZeroSpeedShort,
+                        color = AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (effectiveSpeeds.exhaustionHalved) {
+                    Text(
+                        text = strings.exhaustionHalfSpeedShort,
+                        color = AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (armorStrPenalty > 0) {
+                    Text(
+                        text = strings.armorStrSpeedPenaltyShort(distanceUnit.format(armorStrPenalty, strings = strings)),
+                        color = AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (distanceUnit != DistanceUnit.CELLS) {
                     Text(
                         text = DistanceUnit.CELLS.format(speedCells, strings = strings),
                         color = AppColors.Muted,
@@ -223,7 +300,7 @@ internal fun CompanionCombatSection(
                         textAlign = TextAlign.Center
                     )
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = strings.speedLabel(movementMode),
                     color = speedAccent,
@@ -234,196 +311,261 @@ internal fun CompanionCombatSection(
             }
         }
 
-        if (isCompact) {
-            // RIGA 3 compatta (mobile): Percezione Passiva + Condizioni + Bonus Competenza
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = containerModifier
+        // RIGA 3: Senso Passivo (ciclabile) + INFO
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = containerModifier
+        ) {
+            val passiveAccent = if (passiveMode == 0) AppColors.Teal else AppColors.Gold
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(middleBarHeight)
+                    .clickable(onClick = onPassiveClick)
+                    .drawBehind { drawChamferedBoxTile(AppColors.Card, passiveAccent) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(middleBarHeight)
-                        .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = CharacterRules.passivePerception(companionAsSheet).toString(),
-                        color = AppColors.Text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = strings.passivePerceptionShortTwoLines,
-                        color = AppColors.Teal,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 11.sp
-                    )
-                }
+                Text(
+                    text = CharacterRules.passiveSenseScore(companionAsSheet, passiveMode).toString(),
+                    color = AppColors.Text,
+                    fontSize = if (isCompact) 20.sp else 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = strings.passiveSenseTwoLines(passiveMode),
+                    color = passiveAccent,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = labelLineHeight,
+                    letterSpacing = 0.5.sp
+                )
+            }
 
-                val activeCount = companion.conditions.size
-                val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(middleBarHeight)
-                        .clickable(onClick = onConditionsClick)
-                        .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
-                        .padding(horizontal = 6.dp, vertical = 6.dp)
-                ) {
+            val nonExhConditions = companion.conditions.count { it != "Exhaustion" }
+            val activeCount = nonExhConditions + if (companion.exhaustionLevel > 0 || "Exhaustion" in companion.conditions) 1 else 0
+            val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(middleBarHeight)
+                    .clickable(onClick = onConditionsClick)
+                    .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = strings.statusUpper,
+                    color = condAccent,
+                    fontSize = if (isCompact) 15.sp else 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.8.sp
+                )
+                if (activeCount > 0) {
+                    Spacer(Modifier.height(3.dp))
                     Text(
-                        text = activeCount.toString(),
-                        color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = strings.conditionsUpper,
-                        color = condAccent,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = strings.activeConditionsCountShort(activeCount),
+                        color = AppColors.Muted,
+                        fontSize = if (isCompact) 10.sp else 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
                 }
+            }
+        }
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .size(middleBarHeight)
-                        .clip(CircleShape)
-                        .clickable(onClick = onProfClick)
-                        .drawBehind {
-                            val radius = size.minDimension / 2f
-                            drawCircle(color = AppColors.Card, radius = radius)
-                            drawCircle(
-                                color = AppColors.Gold,
-                                radius = radius - 1.dp.toPx(),
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                        }
-                        .padding(6.dp)
+        // RIGA 4: Tiri Salvezza contro Morte
+        CompanionDeathSavesCard(
+            successes = companion.deathSaveSuccesses,
+            failures = companion.deathSaveFailures,
+            isCompact = isCompact,
+            onUpdateDeathSaves = onUpdateDeathSaves,
+            modifier = containerModifier.height(deathSavesHeight)
+        )
+
+        // RIGA 5: Bonus Competenza (Rettangolo smussato a tutta larghezza)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = containerModifier
+                .height(middleBarHeight)
+                .clickable(onClick = onProfClick)
+                .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Gold) }
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = CharacterRules.formatModifier(companion.proficiency),
+                color = AppColors.Text,
+                fontSize = if (isCompact) 20.sp else 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = strings.proficiencyBonusDialogTitle.uppercase(strings.locale),
+                color = AppColors.Gold,
+                fontSize = labelFontSize,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                letterSpacing = 0.5.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompanionDeathSavesCard(
+    successes: Int,
+    failures: Int,
+    isCompact: Boolean,
+    onUpdateDeathSaves: (successes: Int, failures: Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    val deathSuccesses = successes.coerceIn(0, 3)
+    val deathFailures = failures.coerceIn(0, 3)
+    val isStabilized = deathSuccesses >= 3 && deathFailures < 3
+    val isDead = deathFailures >= 3
+    val deathAccent = if (isDead) AppColors.RedAccent else AppColors.Gold
+
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .drawBehind { drawChamferedBoxTile(AppColors.Card, deathAccent) }
+            .padding(horizontal = 14.dp, vertical = if (isCompact) 8.dp else 9.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+        ) {
+            SkullIconCanvas(
+                color = deathAccent,
+                cutoutColor = AppColors.Card,
+                modifier = Modifier.size(if (isCompact) 16.dp else 17.dp)
+            )
+            Text(
+                text = strings.deathSavesTitle.uppercase(strings.locale),
+                color = deathAccent,
+                fontSize = if (isCompact) 9.5.sp else 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.4.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (isStabilized || isDead) {
+                val badgeColor = if (isDead) AppColors.RedAccent else AppColors.Teal
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = badgeColor.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.65f))
                 ) {
                     Text(
-                        text = CharacterRules.formatModifier(companion.proficiency),
-                        color = AppColors.Text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = strings.proficiencyShortUpper,
-                        color = AppColors.Gold,
+                        text = if (isDead) strings.deathSaveDeadBadge else strings.deathSaveStabilizedBadge,
+                        color = badgeColor,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }
-        } else {
-            // RIGA 3 (desktop/tablet): Percezione Passiva + Condizioni (come scheda personaggio)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = containerModifier
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(middleBarHeight)
-                        .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+            if (deathSuccesses > 0 || deathFailures > 0) {
+                Surface(
+                    onClick = { onUpdateDeathSaves(0, 0) },
+                    shape = RoundedCornerShape(6.dp),
+                    color = AppColors.CardLight,
+                    border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.55f)),
+                    modifier = Modifier.size(22.dp)
                 ) {
-                    Text(
-                        text = CharacterRules.passivePerception(companionAsSheet).toString(),
-                        color = AppColors.Text,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = strings.passivePerceptionTwoLines,
-                        color = AppColors.Teal,
-                        fontSize = labelFontSize,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        lineHeight = labelLineHeight,
-                        letterSpacing = 0.5.sp
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        CloseIconCanvas(
+                            color = AppColors.Text,
+                            modifier = Modifier.size(10.dp)
+                        )
+                    }
                 }
+            }
+        }
 
-                val activeCount = companion.conditions.size
-                val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(middleBarHeight)
-                        .clickable(onClick = onConditionsClick)
-                        .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = activeCount.toString(),
-                        color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = strings.conditionsUpper,
-                        color = condAccent,
-                        fontSize = labelFontSize,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        letterSpacing = 0.5.sp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isCompact) 24.dp else 26.dp)
+        ) {
+            Text(
+                text = strings.deathSaveSuccessesLabel,
+                color = AppColors.Teal,
+                fontSize = if (isCompact) 12.sp else 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..3).forEach { pip ->
+                    val filled = deathSuccesses >= pip
+                    Box(
+                        modifier = Modifier
+                            .size(if (isCompact) 21.dp else 22.dp)
+                            .clip(CircleShape)
+                            .background(if (filled) AppColors.Teal else AppColors.CardLight)
+                            .border(1.5.dp, AppColors.Teal, CircleShape)
+                            .clickable {
+                                val next = if (deathSuccesses == pip) pip - 1 else pip
+                                onUpdateDeathSaves(next.coerceIn(0, 3), deathFailures)
+                            }
                     )
                 }
             }
+        }
 
-            // RIGA 4 (desktop/tablet): Bonus Competenza (Cerchio centrato della stessa dimensione degli altri riquadri)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                modifier = containerModifier
-            ) {
-                Spacer(Modifier.weight(0.5f))
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .clickable(onClick = onProfClick)
-                        .drawBehind { drawCircleTile(AppColors.Card, AppColors.Gold) }
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = CharacterRules.formatModifier(companion.proficiency),
-                        color = AppColors.Text,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = strings.proficiencyBonusTwoLines,
-                        color = AppColors.Gold,
-                        fontSize = labelFontSize,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        lineHeight = labelLineHeight,
-                        letterSpacing = 0.5.sp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isCompact) 24.dp else 26.dp)
+        ) {
+            Text(
+                text = strings.deathSaveFailuresLabel,
+                color = AppColors.RedAccent,
+                fontSize = if (isCompact) 12.sp else 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..3).forEach { pip ->
+                    val filled = deathFailures >= pip
+                    Box(
+                        modifier = Modifier
+                            .size(if (isCompact) 21.dp else 22.dp)
+                            .clip(CircleShape)
+                            .background(if (filled) AppColors.RedAccent else AppColors.CardLight)
+                            .border(1.5.dp, AppColors.RedAccent, CircleShape)
+                            .clickable {
+                                val next = if (deathFailures == pip) pip - 1 else pip
+                                onUpdateDeathSaves(deathSuccesses, next.coerceIn(0, 3))
+                            }
                     )
                 }
-                Spacer(Modifier.weight(0.5f))
             }
         }
     }

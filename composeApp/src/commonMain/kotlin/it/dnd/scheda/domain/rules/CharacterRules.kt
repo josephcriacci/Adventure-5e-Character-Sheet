@@ -1,6 +1,10 @@
 package it.dnd.scheda.domain.rules
 
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.CompendiumDefenseGrant
+import it.dnd.scheda.domain.model.CompendiumEquipment
+import it.dnd.scheda.domain.model.CompendiumSenseGrant
+import it.dnd.scheda.domain.model.CompendiumSpeedModifier
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.FeatureItem
@@ -27,8 +31,55 @@ object CharacterRules {
     fun tempAbilityBonus(sheet: CharacterSheet, key: String): Int =
         sheet.tempStatBonuses[key] ?: 0
 
-    fun effectiveAbilityScore(sheet: CharacterSheet, key: String): Int =
-        (baseAbilityScore(sheet, key) + tempAbilityBonus(sheet, key)).coerceAtLeast(1)
+    fun isItemAttunementSatisfied(item: EquipmentItem): Boolean =
+        !item.requiresAttunement || item.attuned
+
+    fun areItemMagicBonusesActive(item: EquipmentItem): Boolean =
+        item.equipped && isItemAttunementSatisfied(item)
+
+    fun effectiveArmorExtraAcBonus(item: EquipmentItem): Int =
+        if (item.type == "Armor" && isItemAttunementSatisfied(item)) item.armorClass else 0
+
+    fun effectiveShieldAcBonus(item: EquipmentItem): Int = when {
+        item.type != "Shield" -> 0
+        isItemAttunementSatisfied(item) -> item.armorClass
+        else -> minOf(2, item.armorClass)
+    }
+
+    fun equipmentAbilityBonus(sheet: CharacterSheet, key: String): Int =
+        sheet.equipment.filter { areItemMagicBonusesActive(it) }.sumOf { it.abilityScoreBonuses[key] ?: 0 }
+
+    fun equipmentAbilityMinimum(sheet: CharacterSheet, key: String): Int =
+        sheet.equipment.filter { areItemMagicBonusesActive(it) }.maxOfOrNull { it.abilityScoreMinimums[key] ?: 0 } ?: 0
+
+    fun equipmentAllSavesBonus(sheet: CharacterSheet): Int =
+        sheet.equipment.filter { areItemMagicBonusesActive(it) }.sumOf { it.allSavesBonus }
+
+    fun equipmentAllChecksBonus(sheet: CharacterSheet): Int =
+        sheet.equipment.filter { areItemMagicBonusesActive(it) }.sumOf { it.allChecksBonus }
+
+    fun equipmentSkillBonus(sheet: CharacterSheet, skillIndex: Int): Int =
+        sheet.equipment.filter { areItemMagicBonusesActive(it) }.sumOf { it.skillBonuses[skillIndex] ?: 0 }
+
+    fun equipmentPassiveAcBonus(sheet: CharacterSheet): Int {
+        val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
+        val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
+        return sheet.equipment
+            .filter { areItemMagicBonusesActive(it) && it.acBonus != 0 }
+            .filterNot { it.acBonusRequiresUnarmored && (wearingArmor || wieldingShield) }
+            .sumOf { it.acBonus }
+    }
+
+    fun equipmentBestUnarmoredAcBase(sheet: CharacterSheet): Int =
+        sheet.equipment
+            .filter { areItemMagicBonusesActive(it) && it.unarmoredAcBase > 0 }
+            .maxOfOrNull { it.unarmoredAcBase } ?: 0
+
+    fun effectiveAbilityScore(sheet: CharacterSheet, key: String): Int {
+        val raw = (baseAbilityScore(sheet, key) + tempAbilityBonus(sheet, key) + equipmentAbilityBonus(sheet, key)).coerceAtLeast(1)
+        val minFloor = equipmentAbilityMinimum(sheet, key)
+        return maxOf(raw, minFloor)
+    }
 
     fun abilityModifier(sheet: CharacterSheet, key: String): Int =
         modifier(effectiveAbilityScore(sheet, key))
@@ -69,7 +120,8 @@ object CharacterRules {
         val abilityKey = DnDConstants.SKILL_ABILITIES[index]
         val baseMod = abilityModifier(sheet, abilityKey)
         val level = skillProficiencyLevel(sheet, index)
-        return baseMod + skillProficiencyBonus(level, sheet.proficiency)
+        return baseMod + skillProficiencyBonus(level, sheet.proficiency) +
+            equipmentAllChecksBonus(sheet) + equipmentSkillBonus(sheet, index)
     }
 
     fun toolProficiencyBonus(sheet: CharacterSheet, tool: ToolProficiency): Int {
@@ -80,7 +132,7 @@ object CharacterRules {
         } else {
             0
         }
-        return abilMod + profBonus
+        return abilMod + profBonus + equipmentAllChecksBonus(sheet)
     }
 
     fun skillsForAbilitySorted(abilityKey: String, strings: AppStrings = StringsEn): List<Int> {
@@ -93,7 +145,7 @@ object CharacterRules {
     fun savingThrowBonus(sheet: CharacterSheet, abilityKey: String): Int {
         val baseMod = abilityModifier(sheet, abilityKey)
         val prof = if (sheet.saves[abilityKey] == true) sheet.proficiency else 0
-        return baseMod + prof
+        return baseMod + prof + equipmentAllSavesBonus(sheet)
     }
 
     fun passivePerception(sheet: CharacterSheet): Int {
@@ -112,7 +164,7 @@ object CharacterRules {
     }
 
     fun initiativeTotal(sheet: CharacterSheet): Int {
-        return abilityModifier(sheet, "dex") + sheet.initiativeBonus
+        return abilityModifier(sheet, "dex") + sheet.initiativeBonus + equipmentAllChecksBonus(sheet)
     }
 
     fun defaultDexterityCap(category: String): Int = when (category) {
@@ -130,6 +182,146 @@ object CharacterRules {
     }
 
     fun isDefensiveType(type: String): Boolean = type == "Armor" || type == "Shield"
+
+    fun isWearableTabType(type: String): Boolean = isDefensiveType(type) || type == "Wearable"
+
+    fun wearableSlotKey(type: String, category: String): String = when (type) {
+        "Armor" -> "Armor"
+        "Shield" -> "Shield"
+        else -> category.takeIf { it in DnDConstants.WEARABLE_CATEGORIES } ?: "OtherWearable"
+    }
+
+    fun wearableSlotKey(item: EquipmentItem): String = wearableSlotKey(item.type, item.category)
+
+    fun wearableSlotKey(item: CompendiumEquipment): String = wearableSlotKey(item.type, item.category)
+
+    fun hasAnyPassiveBonuses(
+        acBonus: Int,
+        unarmoredAcBase: Int,
+        allSavesBonus: Int,
+        allChecksBonus: Int,
+        skillBonuses: Map<Int, Int>,
+        abilityScoreMinimums: Map<String, Int>,
+        abilityScoreBonuses: Map<String, Int>,
+        senseGrants: List<CompendiumSenseGrant>,
+        defenseGrants: List<CompendiumDefenseGrant>,
+        speedModifiers: List<CompendiumSpeedModifier>
+    ): Boolean = acBonus != 0 ||
+        unarmoredAcBase > 0 ||
+        allSavesBonus != 0 ||
+        allChecksBonus != 0 ||
+        skillBonuses.isNotEmpty() ||
+        abilityScoreMinimums.isNotEmpty() ||
+        abilityScoreBonuses.isNotEmpty() ||
+        senseGrants.isNotEmpty() ||
+        defenseGrants.isNotEmpty() ||
+        speedModifiers.isNotEmpty()
+
+    fun hasAnyPassiveBonuses(item: EquipmentItem): Boolean = hasAnyPassiveBonuses(
+        item.acBonus, item.unarmoredAcBase, item.allSavesBonus, item.allChecksBonus,
+        item.skillBonuses, item.abilityScoreMinimums, item.abilityScoreBonuses,
+        item.senseGrants, item.defenseGrants, item.speedModifiers
+    )
+
+    fun passiveBonusTags(
+        acBonus: Int,
+        acBonusRequiresUnarmored: Boolean,
+        unarmoredAcBase: Int,
+        allSavesBonus: Int,
+        allChecksBonus: Int,
+        skillBonuses: Map<Int, Int>,
+        abilityScoreMinimums: Map<String, Int>,
+        abilityScoreBonuses: Map<String, Int>,
+        senseGrants: List<CompendiumSenseGrant>,
+        defenseGrants: List<CompendiumDefenseGrant>,
+        speedModifiers: List<CompendiumSpeedModifier>,
+        distanceUnit: DistanceUnit,
+        strings: AppStrings
+    ): List<String> = buildList {
+        if (unarmoredAcBase > 0) {
+            add("${strings.summaryAcShort} $unarmoredAcBase+${strings.abilityShort("dex")}")
+        }
+        if (acBonus != 0) {
+            val base = "${formatModifier(acBonus)} ${strings.summaryAcShort}"
+            add(if (acBonusRequiresUnarmored) "$base*" else base)
+        }
+        if (allSavesBonus != 0) {
+            add("${formatModifier(allSavesBonus)} ${strings.passiveAllSavesShort}")
+        }
+        if (allChecksBonus != 0) {
+            add("${formatModifier(allChecksBonus)} ${strings.passiveAllChecksShort}")
+        }
+        skillBonuses.toSortedMap().forEach { (idx, bonus) ->
+            if (idx in DnDConstants.SKILL_NAMES.indices && bonus != 0) {
+                add("${strings.skillName(idx)} ${formatModifier(bonus)}")
+            }
+        }
+        abilityScoreMinimums.forEach { (key, minVal) ->
+            if (key in DnDConstants.ABILITY_KEYS && minVal > 0) {
+                add("${strings.abilityShort(key)} ${strings.passiveMinScoreShort} $minVal")
+            }
+        }
+        abilityScoreBonuses.forEach { (key, delta) ->
+            if (key in DnDConstants.ABILITY_KEYS && delta != 0) {
+                add("${strings.abilityShort(key)} ${formatModifier(delta)}")
+            }
+        }
+        senseGrants.forEach { sg ->
+            val rangeVal = if (sg.bonusCells > 0) "+${distanceUnit.format(sg.bonusCells, includeUnit = true, strings = strings)}"
+            else distanceUnit.format(sg.rangeCells, includeUnit = true, strings = strings)
+            add("${strings.senseName(sg.sense)} $rangeVal")
+        }
+        defenseGrants.forEach { dg ->
+            val valName = if (dg.kind == "condition_immunity") {
+                strings.conditionImmunityName(dg.value)
+            } else {
+                strings.damageTypeName(dg.value)
+            }
+            val prefix = when (dg.kind) {
+                "resistance" -> strings.pdfResistancesPrefix
+                "immunity" -> strings.pdfImmunitiesPrefix
+                "vulnerability" -> strings.pdfVulnerabilitiesPrefix
+                "condition_immunity" -> strings.pdfConditionImmunitiesPrefix
+                else -> dg.kind
+            }
+            add("$prefix: $valName")
+        }
+        speedModifiers.forEach { sm ->
+            if (sm.walkBonusCells != 0) {
+                add("${strings.speedLabel(0)} ${distanceUnit.formatSigned(sm.walkBonusCells, includeUnit = true, strings = strings)}")
+            }
+            if (sm.swimSpeedCells != 0) {
+                val v = if (sm.swimSpeedCells < 0) strings.speedEqualWalkShort else distanceUnit.format(sm.swimSpeedCells, includeUnit = true, strings = strings)
+                add("${strings.pdfSwimShort} $v")
+            }
+            if (sm.climbSpeedCells != 0) {
+                val v = if (sm.climbSpeedCells < 0) strings.speedEqualWalkShort else distanceUnit.format(sm.climbSpeedCells, includeUnit = true, strings = strings)
+                add("${strings.speedLabel(2).substringAfter("· ").trim()} $v")
+            }
+            if (sm.flySpeedCells != 0) {
+                val v = if (sm.flySpeedCells < 0) strings.speedEqualWalkShort else distanceUnit.format(sm.flySpeedCells, includeUnit = true, strings = strings)
+                add("${strings.pdfFlyShort} $v")
+            }
+        }
+    }
+
+    fun passiveBonusTags(item: EquipmentItem, distanceUnit: DistanceUnit, strings: AppStrings): List<String> =
+        passiveBonusTags(
+            item.acBonus, item.acBonusRequiresUnarmored, item.unarmoredAcBase,
+            item.allSavesBonus, item.allChecksBonus, item.skillBonuses,
+            item.abilityScoreMinimums, item.abilityScoreBonuses,
+            item.senseGrants, item.defenseGrants, item.speedModifiers,
+            distanceUnit, strings
+        )
+
+    fun passiveBonusTags(item: CompendiumEquipment, distanceUnit: DistanceUnit, strings: AppStrings): List<String> =
+        passiveBonusTags(
+            item.acBonus, item.acBonusRequiresUnarmored, item.unarmoredAcBase,
+            item.allSavesBonus, item.allChecksBonus, item.skillBonuses,
+            item.abilityScoreMinimums, item.abilityScoreBonuses,
+            item.senseGrants, item.defenseGrants, item.speedModifiers,
+            distanceUnit, strings
+        )
 
     fun isWeaponProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
         val matchesSpecific = sheet.otherWeaponProficiencies.any {
@@ -245,7 +437,7 @@ object CharacterRules {
         }
     }
 
-    fun armorClassBase(sheet: CharacterSheet): Int {
+    fun armorClassBaseWithoutPassiveItems(sheet: CharacterSheet): Int {
         var armorBase = 10
         val dexMod = abilityModifier(sheet, "dex")
         var dexCap = -1
@@ -265,13 +457,25 @@ object CharacterRules {
                     dexCap = itemDexCap
                     hasArmor = true
                 }
-                armorExtraBonus += item.armorClass
+                armorExtraBonus += effectiveArmorExtraAcBonus(item)
             } else if (item.type == "Shield") {
-                shieldBonus += item.armorClass
+                shieldBonus += effectiveShieldAcBonus(item)
             }
         }
         val effectiveDex = if (dexCap < 0) dexMod else minOf(dexMod, dexCap)
         return armorBase + effectiveDex + shieldBonus + armorExtraBonus
+    }
+
+    fun armorClassBase(sheet: CharacterSheet): Int {
+        val rawBase = armorClassBaseWithoutPassiveItems(sheet)
+        val hasArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
+        val itemUnarmored = if (!hasArmor) equipmentBestUnarmoredAcBase(sheet) else 0
+        val bestBase = if (!hasArmor && itemUnarmored > 10) {
+            rawBase + (itemUnarmored - 10)
+        } else {
+            rawBase
+        }
+        return bestBase + equipmentPassiveAcBonus(sheet)
     }
 
     fun armorClassTotal(sheet: CharacterSheet): Int {
@@ -543,9 +747,10 @@ object CharacterRules {
         strings: AppStrings = StringsEn
     ): String {
         if (item.type == "Weapon") {
+            val magicActive = isItemAttunementSatisfied(item)
             val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
-                abilityModifierByName(sheet, item.attackAbility) + item.attackBonus
-            val dmgBonus = abilityModifierByName(sheet, item.damageAbility) + item.damageBonus
+                abilityModifierByName(sheet, item.attackAbility) + (if (magicActive) item.attackBonus else 0)
+            val dmgBonus = abilityModifierByName(sheet, item.damageAbility) + (if (magicActive) item.damageBonus else 0)
             val damageStr = if (item.dice.isBlank()) "—"
             else item.dice.trim() + (if (dmgBonus == 0) "" else formatModifier(dmgBonus))
 
@@ -567,24 +772,31 @@ object CharacterRules {
                 append('\n').append(strings.summaryType).append(": ").append(strings.damageTypeName(item.damageType))
                 append('\n').append(strings.summaryProperties).append(": ").append(props)
                 append('\n').append(rangeLabel).append(": ").append(rangeStr)
-                for (extra in item.extraDamage) {
-                    if (extra.dice.isNotBlank()) {
-                        append('\n').append(strings.summaryExtraDamage).append(": ").append(extra.dice.trim())
-                        if (extra.damageType != DnDConstants.DAMAGE_TYPE_NONE) {
-                            append(" · ").append(strings.damageTypeName(extra.damageType))
+                if (magicActive) {
+                    for (extra in item.extraDamage) {
+                        if (extra.dice.isNotBlank()) {
+                            append('\n').append(strings.summaryExtraDamage).append(": ").append(extra.dice.trim())
+                            if (extra.damageType != DnDConstants.DAMAGE_TYPE_NONE) {
+                                append(" · ").append(strings.damageTypeName(extra.damageType))
+                            }
                         }
                     }
                 }
             }
         }
         if (isDefensiveType(item.type)) {
+            val displayedAcBonus = if (item.type == "Armor") {
+                effectiveArmorExtraAcBonus(item)
+            } else {
+                effectiveShieldAcBonus(item)
+            }
             return buildString {
                 append(strings.armorCategoryName(item.category))
                 if (item.type == "Armor") {
                     if (item.category == "Special") {
                         val abilMod = abilityModifierByName(sheet, item.armorAbility)
                         val dexMod = abilityModifier(sheet, "dex")
-                        val totalSpecialAc = 10 + abilMod + dexMod + item.armorClass
+                        val totalSpecialAc = 10 + abilMod + dexMod + displayedAcBonus
                         append(" · 10 + ").append(strings.abilityName(item.armorAbility))
                             .append(" + ").append(strings.abilityShort("dex"))
                         append(" (").append(strings.summaryAcShort).append(' ').append(totalSpecialAc).append(")")
@@ -595,10 +807,13 @@ object CharacterRules {
                         )
                     }
                 }
-                if (item.armorClass != 0) {
-                    append(" · ").append(strings.summaryAcBonus).append(' ').append(formatModifier(item.armorClass))
+                if (displayedAcBonus != 0) {
+                    append(" · ").append(strings.summaryAcBonus).append(' ').append(formatModifier(displayedAcBonus))
                 }
             }
+        }
+        if (item.type == "Wearable") {
+            return strings.wearableSlotName(wearableSlotKey(item))
         }
         return strings.equipmentTypeName(item.type)
     }
@@ -690,7 +905,7 @@ fun List<EquipmentItem>.sortedEquipmentIndicesWhere(
     val baseSorted = sortedIndicesWhere({ it.name }, locale, predicate)
     val (equipped, unequipped) = baseSorted.partition { idx ->
         val item = this[idx]
-        (item.type == "Weapon" || CharacterRules.isDefensiveType(item.type)) && item.equipped
+        (item.type == "Weapon" || CharacterRules.isWearableTabType(item.type)) && item.equipped
     }
     return equipped + unequipped
 }

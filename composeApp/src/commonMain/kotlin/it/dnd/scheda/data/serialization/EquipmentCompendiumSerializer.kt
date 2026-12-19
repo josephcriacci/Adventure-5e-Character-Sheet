@@ -106,7 +106,43 @@ object EquipmentCompendiumSerializer {
                 "Weapon" -> item.category.takeIf { it in DnDConstants.WEAPON_CATEGORIES } ?: "Simple"
                 "Armor" -> item.category.takeIf { it in DnDConstants.ARMOR_CATEGORIES } ?: "Light"
                 "Shield" -> "Shield"
+                "Wearable" -> item.category.takeIf { it in DnDConstants.WEARABLE_CATEGORIES } ?: "OtherWearable"
                 else -> item.category.trim().ifBlank { "Gear" }
+            }
+            val cleanSkills = item.skillBonuses
+                .filter { (k, v) -> k in DnDConstants.SKILL_NAMES.indices && v != 0 }
+            val cleanAbilMins = item.abilityScoreMinimums
+                .mapKeys { (k, _) -> k.trim().lowercase(Locale.ROOT) }
+                .filter { (k, v) -> k in DnDConstants.ABILITY_KEYS && v in 1..30 }
+            val cleanAbilBonuses = item.abilityScoreBonuses
+                .mapKeys { (k, _) -> k.trim().lowercase(Locale.ROOT) }
+                .filter { (k, v) -> k in DnDConstants.ABILITY_KEYS && v != 0 }
+            val cleanSenses = item.senseGrants.mapNotNull { sg ->
+                val sKey = sg.sense.trim().lowercase(Locale.ROOT)
+                if (sKey !in DnDConstants.SENSE_KEYS || (sg.rangeCells <= 0 && sg.bonusCells <= 0)) {
+                    null
+                } else {
+                    sg.copy(sense = sKey, rangeCells = maxOf(0, sg.rangeCells), bonusCells = maxOf(0, sg.bonusCells), label = sg.label.trim())
+                }
+            }
+            val cleanDefenses = item.defenseGrants.mapNotNull { dg ->
+                val kind = dg.kind.trim().lowercase(Locale.ROOT)
+                val value = dg.value.trim()
+                if (kind !in setOf("resistance", "immunity", "vulnerability", "condition_immunity") || value.isEmpty()) {
+                    null
+                } else {
+                    dg.copy(kind = kind, value = value, label = dg.label.trim())
+                }
+            }
+            val cleanSpeeds = item.speedModifiers.mapNotNull { sm ->
+                val swim = sm.swimSpeedCells.coerceIn(-1, 50)
+                val climb = sm.climbSpeedCells.coerceIn(-1, 50)
+                val fly = sm.flySpeedCells.coerceIn(-1, 50)
+                if (sm.walkBonusCells == 0 && sm.walkBonusByLevel.isEmpty() && swim == 0 && climb == 0 && fly == 0) {
+                    null
+                } else {
+                    sm.copy(swimSpeedCells = swim, climbSpeedCells = climb, flySpeedCells = fly, label = sm.label.trim())
+                }
             }
             item.copy(
                 id = item.id.trim().ifBlank { slug(cleanName) },
@@ -130,6 +166,16 @@ object EquipmentCompendiumSerializer {
                 requiresAttunement = item.requiresAttunement ||
                     item.description.contains("requires attunement", ignoreCase = true) ||
                     item.description.contains("richiede sintonia", ignoreCase = true),
+                acBonus = item.acBonus.coerceIn(-10, 10),
+                unarmoredAcBase = item.unarmoredAcBase.coerceIn(0, 30),
+                allSavesBonus = item.allSavesBonus.coerceIn(-10, 10),
+                allChecksBonus = item.allChecksBonus.coerceIn(-10, 10),
+                skillBonuses = cleanSkills,
+                abilityScoreMinimums = cleanAbilMins,
+                abilityScoreBonuses = cleanAbilBonuses,
+                senseGrants = cleanSenses,
+                defenseGrants = cleanDefenses,
+                speedModifiers = cleanSpeeds,
                 description = item.description.trim()
             )
         }

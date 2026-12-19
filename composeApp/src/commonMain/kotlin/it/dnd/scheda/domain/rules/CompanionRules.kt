@@ -29,13 +29,18 @@ object CompanionRules {
                     dexCap = itemDexCap
                     hasArmor = true
                 }
-                armorExtraBonus += item.armorClass
+                armorExtraBonus += CharacterRules.effectiveArmorExtraAcBonus(item)
             } else if (item.type == "Shield") {
-                shieldBonus += item.armorClass
+                shieldBonus += CharacterRules.effectiveShieldAcBonus(item)
             }
         }
         val effectiveDex = if (dexCap < 0) dexMod else minOf(dexMod, dexCap)
-        return armorBase + effectiveDex + shieldBonus + armorExtraBonus
+        val baseAcWithFormula = if (!hasArmor) {
+            maxOf(armorBase, CharacterRules.equipmentBestUnarmoredAcBase(asSheet)) + effectiveDex
+        } else {
+            armorBase + effectiveDex
+        }
+        return baseAcWithFormula + shieldBonus + armorExtraBonus + CharacterRules.equipmentPassiveAcBonus(asSheet)
     }
 
     fun armorClassTotal(companion: CompanionSheet): Int {

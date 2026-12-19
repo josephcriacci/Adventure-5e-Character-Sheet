@@ -959,8 +959,45 @@ object CharacterCompendiumSync {
             val nextName = target.name.trim()
             val nextDesc = target.description.trim()
             val nextProps = if (item.type == "Weapon") target.properties.trim() else item.properties
-            if (item.name != nextName || item.description != nextDesc || item.properties != nextProps || item.sourceTag != nextTag) {
-                item.copy(name = nextName, description = nextDesc, properties = nextProps, sourceTag = nextTag)
+            val nextType = if (target.type == "Wearable" && item.type == "Other") "Wearable" else item.type
+            val nextCat = if (nextType == "Wearable" || target.category != item.category && nextType == target.type) {
+                target.category
+            } else {
+                item.category
+            }
+            val bonusesChanged = item.acBonus != target.acBonus ||
+                item.acBonusRequiresUnarmored != target.acBonusRequiresUnarmored ||
+                item.unarmoredAcBase != target.unarmoredAcBase ||
+                item.allSavesBonus != target.allSavesBonus ||
+                item.allChecksBonus != target.allChecksBonus ||
+                item.skillBonuses != target.skillBonuses ||
+                item.abilityScoreMinimums != target.abilityScoreMinimums ||
+                item.abilityScoreBonuses != target.abilityScoreBonuses ||
+                item.senseGrants != target.senseGrants ||
+                item.defenseGrants != target.defenseGrants ||
+                item.speedModifiers != target.speedModifiers
+            if (item.name != nextName || item.description != nextDesc || item.properties != nextProps ||
+                item.sourceTag != nextTag || item.type != nextType || item.category != nextCat || bonusesChanged
+            ) {
+                item.copy(
+                    name = nextName,
+                    description = nextDesc,
+                    properties = nextProps,
+                    sourceTag = nextTag,
+                    type = nextType,
+                    category = nextCat,
+                    acBonus = target.acBonus,
+                    acBonusRequiresUnarmored = target.acBonusRequiresUnarmored,
+                    unarmoredAcBase = target.unarmoredAcBase,
+                    allSavesBonus = target.allSavesBonus,
+                    allChecksBonus = target.allChecksBonus,
+                    skillBonuses = target.skillBonuses,
+                    abilityScoreMinimums = target.abilityScoreMinimums,
+                    abilityScoreBonuses = target.abilityScoreBonuses,
+                    senseGrants = target.senseGrants,
+                    defenseGrants = target.defenseGrants,
+                    speedModifiers = target.speedModifiers
+                )
             } else {
                 item
             }
@@ -1259,7 +1296,11 @@ object CharacterCompendiumSync {
             }
         }
 
-        if (!sheet.autoSyncCompendium || (catalog.races.isEmpty() && catalog.classes.isEmpty())) {
+        val itemSpeedMods = sheet.equipment
+            .filter { CharacterRules.areItemMagicBonusesActive(it) && it.speedModifiers.isNotEmpty() }
+            .flatMap { eq -> eq.speedModifiers.map { mod -> (mod.label.ifBlank { eq.name }) to mod } }
+
+        if ((!sheet.autoSyncCompendium || (catalog.races.isEmpty() && catalog.classes.isEmpty())) && itemSpeedMods.isEmpty()) {
             val baseWalkPenalized = maxOf(0, sheet.speed - armorStrPenalty)
             val (ew, es, ec, ef) = applyExh(baseWalkPenalized, sheet.swimSpeed, sheet.climbSpeed, sheet.flySpeed)
             return EffectiveSpeeds(
@@ -1451,6 +1492,33 @@ object CharacterCompendiumSync {
             }
         }
 
+        itemSpeedMods.forEach { (sourceLabel, mod) ->
+            val walkDelta = mod.walkBonusCells
+            if (walkDelta == 0 && mod.swimSpeedCells == 0 && mod.climbSpeedCells == 0 && mod.flySpeedCells == 0) {
+                return@forEach
+            }
+            anyModifierApplied = true
+            totalWalkBonus += walkDelta
+            if (mod.applyWalkBonusToAll) {
+                totalAllModesBonus += walkDelta
+            }
+            if (mod.swimSpeedCells > 0) grantedSwimFixed = maxOf(grantedSwimFixed, mod.swimSpeedCells)
+            else if (mod.swimSpeedCells < 0) grantedSwimEqWalk = true
+            if (mod.climbSpeedCells > 0) grantedClimbFixed = maxOf(grantedClimbFixed, mod.climbSpeedCells)
+            else if (mod.climbSpeedCells < 0) grantedClimbEqWalk = true
+            if (mod.flySpeedCells > 0) grantedFlyFixed = maxOf(grantedFlyFixed, mod.flySpeedCells)
+            else if (mod.flySpeedCells < 0) grantedFlyEqWalk = true
+            breakdown.add(
+                SpeedBreakdownEntry(
+                    source = sourceLabel,
+                    walkDeltaCells = walkDelta,
+                    swimCells = mod.swimSpeedCells,
+                    climbCells = mod.climbSpeedCells,
+                    flyCells = mod.flySpeedCells
+                )
+            )
+        }
+
         val autoWalk = maxOf(0, baseWalk + totalWalkBonus)
         val rawSwimFixed = maxOf(baseSwimFixed, grantedSwimFixed)
         val autoSwim = maxOf(
@@ -1603,48 +1671,126 @@ object CharacterCompendiumSync {
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog
     ): EffectiveArmorClass {
-        val manualBaseAc = CharacterRules.armorClassBase(sheet)
-        if (!sheet.autoSyncCompendium || (catalog.races.isEmpty() && catalog.classes.isEmpty())) {
-            return EffectiveArmorClass(baseAc = manualBaseAc, totalAc = manualBaseAc + sheet.tempAcBonus)
-        }
-
+        val armorAndShieldBase = CharacterRules.armorClassBaseWithoutPassiveItems(sheet)
         val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
         val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
         val shieldBonus = sheet.equipment
             .filter { it.equipped && it.type == "Shield" }
-            .sumOf { it.armorClass }
+            .sumOf { CharacterRules.effectiveShieldAcBonus(it) }
 
         val collected = mutableListOf<Pair<String, CompendiumArmorFormula>>()
-        catalog.findRaceByName(sheet.race)?.let { race ->
-            race.armorFormulas
-                .filter { it.minLevel <= sheet.totalLevel }
-                .forEach { f -> collected.add((f.label.ifBlank { race.name }) to f) }
-        }
-        sheet.effectiveHitDice.forEach { entry ->
-            if (entry.isCustomClass) return@forEach
-            val lvl = entry.count.coerceIn(1, 20)
-            val compClass = catalog.findClassByName(entry.className) ?: return@forEach
-            val compSub = catalog.findSubclass(compClass, entry.subclassName)
-            val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
-            compClass.armorFormulas
-                .filter { it.minLevel <= lvl }
-                .forEach { f -> collected.add((f.label.ifBlank { compClass.name }) to f) }
-            compSub?.armorFormulas
-                ?.filter { it.minLevel <= lvl }
-                ?.forEach { f -> collected.add((f.label.ifBlank { compSub.name }) to f) }
-            if (compSub != null && compVariant != null && lvl >= compSub.variantLevel) {
-                compVariant.armorFormulas
-                    .filter { it.minLevel <= lvl }
-                    .forEach { f -> collected.add((f.label.ifBlank { compVariant.name }) to f) }
+        if (sheet.autoSyncCompendium && (catalog.races.isNotEmpty() || catalog.classes.isNotEmpty())) {
+            catalog.findRaceByName(sheet.race)?.let { race ->
+                race.armorFormulas
+                    .filter { it.minLevel <= sheet.totalLevel }
+                    .forEach { f -> collected.add((f.label.ifBlank { race.name }) to f) }
             }
-        }
-
-        if (collected.isEmpty()) {
-            return EffectiveArmorClass(baseAc = manualBaseAc, totalAc = manualBaseAc + sheet.tempAcBonus)
+            sheet.effectiveHitDice.forEach { entry ->
+                if (entry.isCustomClass) return@forEach
+                val lvl = entry.count.coerceIn(1, 20)
+                val compClass = catalog.findClassByName(entry.className) ?: return@forEach
+                val compSub = catalog.findSubclass(compClass, entry.subclassName)
+                val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
+                compClass.armorFormulas
+                    .filter { it.minLevel <= lvl }
+                    .forEach { f -> collected.add((f.label.ifBlank { compClass.name }) to f) }
+                compSub?.armorFormulas
+                    ?.filter { it.minLevel <= lvl }
+                    ?.forEach { f -> collected.add((f.label.ifBlank { compSub.name }) to f) }
+                if (compSub != null && compVariant != null && lvl >= compSub.variantLevel) {
+                    compVariant.armorFormulas
+                        .filter { it.minLevel <= lvl }
+                        .forEach { f -> collected.add((f.label.ifBlank { compVariant.name }) to f) }
+                }
+            }
         }
 
         val breakdown = mutableListOf<ArmorClassSourceEntry>()
         var totalFlatBonus = 0
+
+        // Equipped items granting passive AC bonuses or unarmored AC formulas require attunement when flagged
+        sheet.equipment.filter { it.equipped }.forEach { eq ->
+            val attunementOk = CharacterRules.isItemAttunementSatisfied(eq)
+            if (eq.type == "Armor" && !attunementOk && eq.armorClass != 0) {
+                breakdown.add(
+                    ArmorClassSourceEntry(
+                        source = eq.name,
+                        flatBonus = eq.armorClass,
+                        blockedReason = "attunement"
+                    )
+                )
+            } else if (eq.type == "Shield" && !attunementOk && eq.armorClass > 2) {
+                breakdown.add(
+                    ArmorClassSourceEntry(
+                        source = eq.name,
+                        flatBonus = eq.armorClass - 2,
+                        blockedReason = "attunement"
+                    )
+                )
+            }
+            if (eq.unarmoredAcBase > 0) {
+                if (!attunementOk) {
+                    breakdown.add(
+                        ArmorClassSourceEntry(
+                            source = eq.name,
+                            formulaText = "${eq.unarmoredAcBase} + DEX",
+                            blockedReason = "attunement"
+                        )
+                    )
+                } else {
+                    collected.add(
+                        eq.name to CompendiumArmorFormula(
+                            minLevel = 1,
+                            label = eq.name,
+                            baseAc = eq.unarmoredAcBase,
+                            abilityKeys = listOf("dex"),
+                            allowShield = true,
+                            flatBonus = 0
+                        )
+                    )
+                }
+            }
+            if (eq.acBonus != 0) {
+                if (!attunementOk) {
+                    breakdown.add(
+                        ArmorClassSourceEntry(
+                            source = eq.name,
+                            flatBonus = eq.acBonus,
+                            blockedReason = "attunement"
+                        )
+                    )
+                } else if (eq.acBonusRequiresUnarmored && wearingArmor) {
+                    breakdown.add(
+                        ArmorClassSourceEntry(
+                            source = eq.name,
+                            flatBonus = eq.acBonus,
+                            blockedReason = "armor"
+                        )
+                    )
+                } else if (eq.acBonusRequiresUnarmored && wieldingShield) {
+                    breakdown.add(
+                        ArmorClassSourceEntry(
+                            source = eq.name,
+                            flatBonus = eq.acBonus,
+                            blockedReason = "shield"
+                        )
+                    )
+                } else {
+                    totalFlatBonus += eq.acBonus
+                    breakdown.add(
+                        ArmorClassSourceEntry(
+                            source = eq.name,
+                            flatBonus = eq.acBonus
+                        )
+                    )
+                }
+            }
+        }
+
+        if (collected.isEmpty() && breakdown.isEmpty()) {
+            return EffectiveArmorClass(baseAc = armorAndShieldBase, totalAc = armorAndShieldBase + sheet.tempAcBonus)
+        }
+
         val defaultUnarmored = 10 + CharacterRules.abilityModifier(sheet, "dex")
         var bestLabel = ""
         var bestFormulaText = ""
@@ -1721,7 +1867,7 @@ object CharacterCompendiumSync {
             }
             bestValue + shieldBonus + totalFlatBonus
         } else {
-            manualBaseAc + totalFlatBonus
+            armorAndShieldBase + totalFlatBonus
         }
 
         return EffectiveArmorClass(
@@ -1737,32 +1883,38 @@ object CharacterCompendiumSync {
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog
     ): EffectiveSaveModifiers {
-        if (!sheet.autoSyncCompendium || catalog.classes.isEmpty()) return EffectiveSaveModifiers()
         var grantAll = false
         var allBonus = 0
         val sources = mutableListOf<String>()
 
-        sheet.effectiveHitDice.forEach { entry ->
-            if (entry.isCustomClass) return@forEach
-            val lvl = entry.count.coerceIn(1, 20)
-            val compClass = catalog.findClassByName(entry.className) ?: return@forEach
-            val compSub = catalog.findSubclass(compClass, entry.subclassName)
-            val allMods = compClass.saveModifiers + compSub?.saveModifiers.orEmpty()
-            allMods.filter { it.minLevel <= lvl }.forEach { mod ->
-                val lbl = mod.label.ifBlank { compSub?.name ?: compClass.name }
-                if (mod.grantAllProficiencies) {
-                    grantAll = true
-                    if (lbl !in sources) sources.add(lbl)
-                }
-                val mappedKey = remapClassAbility(mod.bonusAbilityKey, compClass, entry)
-                if (mappedKey in DnDConstants.ABILITY_KEYS) {
-                    val delta = maxOf(mod.minBonus, CharacterRules.abilityModifier(sheet, mappedKey))
-                    if (delta != 0) {
-                        allBonus += delta
-                        sources.add("$lbl (${CharacterRules.formatModifier(delta)})")
+        if (sheet.autoSyncCompendium && catalog.classes.isNotEmpty()) {
+            sheet.effectiveHitDice.forEach { entry ->
+                if (entry.isCustomClass) return@forEach
+                val lvl = entry.count.coerceIn(1, 20)
+                val compClass = catalog.findClassByName(entry.className) ?: return@forEach
+                val compSub = catalog.findSubclass(compClass, entry.subclassName)
+                val allMods = compClass.saveModifiers + compSub?.saveModifiers.orEmpty()
+                allMods.filter { it.minLevel <= lvl }.forEach { mod ->
+                    val lbl = mod.label.ifBlank { compSub?.name ?: compClass.name }
+                    if (mod.grantAllProficiencies) {
+                        grantAll = true
+                        if (lbl !in sources) sources.add(lbl)
+                    }
+                    val mappedKey = remapClassAbility(mod.bonusAbilityKey, compClass, entry)
+                    if (mappedKey in DnDConstants.ABILITY_KEYS) {
+                        val delta = maxOf(mod.minBonus, CharacterRules.abilityModifier(sheet, mappedKey))
+                        if (delta != 0) {
+                            allBonus += delta
+                            sources.add("$lbl (${CharacterRules.formatModifier(delta)})")
+                        }
                     }
                 }
             }
+        }
+
+        sheet.equipment.filter { CharacterRules.areItemMagicBonusesActive(it) && it.allSavesBonus != 0 }.forEach { eq ->
+            allBonus += eq.allSavesBonus
+            sources.add("${eq.name} (${CharacterRules.formatModifier(eq.allSavesBonus)})")
         }
 
         return EffectiveSaveModifiers(
@@ -1861,18 +2013,22 @@ object CharacterCompendiumSync {
                     }
                 }
             }
+        }
 
-            senseBonusGrants.forEach { (sKey, grant, src) ->
-                val current = baseSenseRange[sKey] ?: 0
-                val nextRange = if (current > 0) {
-                    current + grant.bonusCells
-                } else {
-                    maxOf(current, grant.rangeCells)
-                }
-                if (nextRange > current) {
-                    baseSenseRange[sKey] = nextRange
-                    addSource(senseSources, sKey, src)
-                }
+        sheet.equipment.filter { CharacterRules.areItemMagicBonusesActive(it) && (it.senseGrants.isNotEmpty() || it.defenseGrants.isNotEmpty()) }.forEach { eq ->
+            collectGrants(eq.name, sheet.totalLevel, eq.senseGrants, eq.defenseGrants)
+        }
+
+        senseBonusGrants.forEach { (sKey, grant, src) ->
+            val current = baseSenseRange[sKey] ?: 0
+            val nextRange = if (current > 0) {
+                current + grant.bonusCells
+            } else {
+                maxOf(current, grant.rangeCells)
+            }
+            if (nextRange > current) {
+                baseSenseRange[sKey] = nextRange
+                addSource(senseSources, sKey, src)
             }
         }
 

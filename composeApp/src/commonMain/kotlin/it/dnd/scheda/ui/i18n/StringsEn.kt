@@ -42,9 +42,24 @@ object StringsEn : AppStrings {
         "Weapon" -> "Weapon"
         "Armor" -> "Armor"
         "Shield" -> "Shield"
+        "Wearable" -> "Wearable"
         "Consumable" -> "Consumable"
         "Other" -> "Other"
         else -> key
+    }
+
+    override fun wearableSlotName(slotKey: String): String = when (slotKey) {
+        "Armor" -> "Armor"
+        "Shield" -> "Shields"
+        "Ring" -> "Rings"
+        "Head" -> "Head"
+        "Neck" -> "Neck"
+        "Cloak" -> "Cloaks"
+        "Hands" -> "Hands"
+        "Feet" -> "Feet"
+        "Waist" -> "Waist"
+        "Body" -> "Body"
+        else -> "Other"
     }
 
     override fun weaponCategoryName(key: String): String = when (key) {
@@ -573,16 +588,16 @@ object StringsEn : AppStrings {
     // Equipment, coins, carrying capacity
     override val equipmentTitle = "EQUIPMENT"
     override val equipmentTabWeapons = "Weapons"
-    override val equipmentTabDefense = "Defense"
+    override val equipmentTabDefense = "Wearables"
     override val equipmentTabConsumables = "Consum."
     override val equipmentTabMisc = "Misc"
     override fun totalEquipmentWeight(formatted: String) = "Total equipment weight: $formatted"
     override val emptyWeapons = "No weapons"
-    override val emptyDefense = "No armor or shields"
+    override val emptyDefense = "No wearable items"
     override val emptyConsumables = "No consumables"
     override val emptyMisc = "No misc items"
     override val addWeaponUpper = "+ ADD WEAPON"
-    override val addDefenseUpper = "+ ADD ARMOR OR SHIELD"
+    override val addDefenseUpper = "+ ADD WEARABLE"
     override val addConsumableUpper = "+ ADD CONSUMABLE"
     override val addMiscUpper = "+ ADD MISC"
     override fun usesLabel(total: Int) = "Uses: $total"
@@ -1150,6 +1165,8 @@ object StringsEn : AppStrings {
     override val acBreakdownSectionTitle = "AC BREAKDOWN"
     override fun acBlockedByArmor(label: String) = "$label: inactive (armor equipped)"
     override fun acBlockedByShield(label: String) = "$label: inactive (shield equipped)"
+    override fun acBlockedByAttunement(label: String) = "$label: inactive (requires attunement)"
+    override val attunementRequiredForMagicHint = "Requires attunement for magic bonuses"
     override val acShieldBonusLabel = "Shield"
     override val pdfSensesPrefix = "Senses"
     override val pdfResistancesPrefix = "Resistances"
@@ -1164,4 +1181,17 @@ object StringsEn : AppStrings {
     override val pdfStealthDisadvShort = "Stealth disadvantage"
     override val pdfAcFormulaPrefix = "AC"
     override val pdfNotesPrefix = "Notes"
+
+    // Wearable slots & passive item bonuses
+    override val wearableSlotLabel = "Wearable slot"
+    override val wearableEquippedCheckLabel = "Worn / Equipped"
+    override val passiveBonusesSectionTitle = "Passive bonuses (while equipped)"
+    override val passiveAcBonusLabel = "AC bonus"
+    override val passiveAcUnarmoredOnlyLabel = "Only without armor or shield"
+    override val passiveUnarmoredAcBaseLabel = "Unarmored base AC (0 = off)"
+    override val passiveAllSavesBonusLabel = "Bonus to all saving throws"
+    override val passiveAllChecksBonusLabel = "Bonus to all ability checks"
+    override val passiveMinScoreShort = "min"
+    override val passiveAllSavesShort = "Saves"
+    override val passiveAllChecksShort = "Checks"
 }

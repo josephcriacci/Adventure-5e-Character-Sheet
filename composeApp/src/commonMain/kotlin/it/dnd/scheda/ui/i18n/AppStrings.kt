@@ -16,6 +16,7 @@ interface AppStrings {
     fun abilityShort(key: String): String
     fun skillName(index: Int): String
     fun equipmentTypeName(key: String): String
+    fun wearableSlotName(slotKey: String): String
     fun weaponCategoryName(key: String): String
     fun weaponTypeName(key: String): String
     fun armorCategoryName(key: String): String
@@ -751,6 +752,8 @@ interface AppStrings {
     val acBreakdownSectionTitle: String
     fun acBlockedByArmor(label: String): String
     fun acBlockedByShield(label: String): String
+    fun acBlockedByAttunement(label: String): String
+    val attunementRequiredForMagicHint: String
     val acShieldBonusLabel: String
     val pdfSensesPrefix: String
     val pdfResistancesPrefix: String
@@ -765,6 +768,19 @@ interface AppStrings {
     val pdfStealthDisadvShort: String
     val pdfAcFormulaPrefix: String
     val pdfNotesPrefix: String
+
+    // Wearable slots & passive item bonuses
+    val wearableSlotLabel: String
+    val wearableEquippedCheckLabel: String
+    val passiveBonusesSectionTitle: String
+    val passiveAcBonusLabel: String
+    val passiveAcUnarmoredOnlyLabel: String
+    val passiveUnarmoredAcBaseLabel: String
+    val passiveAllSavesBonusLabel: String
+    val passiveAllChecksBonusLabel: String
+    val passiveMinScoreShort: String
+    val passiveAllSavesShort: String
+    val passiveAllChecksShort: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

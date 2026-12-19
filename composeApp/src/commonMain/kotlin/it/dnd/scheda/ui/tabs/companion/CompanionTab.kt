@@ -19,17 +19,20 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.EquipmentCompendium
 import it.dnd.scheda.domain.model.WeightUnit
+import it.dnd.scheda.domain.rules.CharacterCompendiumSync
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.platform.DesktopHorizontalScrollbar
 import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.AbilitiesSection
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
 import it.dnd.scheda.ui.components.AppTextField
-import it.dnd.scheda.ui.components.ConditionsSelectionDialog
+import it.dnd.scheda.ui.components.CharacterStatusDialog
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.HpDamageOrHealDialog
 import it.dnd.scheda.ui.components.NumberInputDialog
@@ -48,6 +51,8 @@ fun CompanionTabContent(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
     weightUnit: WeightUnit,
+    equipmentCompendiums: List<EquipmentCompendium> = emptyList(),
+    onImportEquipmentCompendium: () -> Unit = {},
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val strings = LocalStrings.current
@@ -112,6 +117,8 @@ fun CompanionTabContent(
                 companion = selectedCompanion,
                 distanceUnit = distanceUnit,
                 weightUnit = weightUnit,
+                equipmentCompendiums = equipmentCompendiums,
+                onImportEquipmentCompendium = onImportEquipmentCompendium,
                 onUpdateCompanion = ::updateCompanion,
                 onEditProfile = { editingCompanion = selectedCompanion },
                 onDeleteCompanion = { deletingCompanion = selectedCompanion }
@@ -263,6 +270,8 @@ private fun CompanionDetailBody(
     companion: CompanionSheet,
     distanceUnit: DistanceUnit,
     weightUnit: WeightUnit,
+    equipmentCompendiums: List<EquipmentCompendium> = emptyList(),
+    onImportEquipmentCompendium: () -> Unit = {},
     onUpdateCompanion: (CompanionSheet) -> Unit,
     onEditProfile: () -> Unit,
     onDeleteCompanion: () -> Unit
@@ -275,6 +284,7 @@ private fun CompanionDetailBody(
     var showEditInitDialog by remember(companion.id) { mutableStateOf(false) }
     var showEditProfDialog by remember(companion.id) { mutableStateOf(false) }
     var movementMode by remember(companion.id) { mutableIntStateOf(0) }
+    var passiveMode by remember(companion.id) { mutableIntStateOf(0) }
 
     var isEditingStats by remember(companion.id) { mutableStateOf(false) }
     var tempStats by remember(companion.id) { mutableStateOf(companion.stats) }
@@ -292,6 +302,16 @@ private fun CompanionDetailBody(
     }
 
     val companionAsSheet = remember(companion) { companion.toCharacterSheet() }
+    val emptyCatalog = remember { MergedCharacterCatalog() }
+    val effectiveStatus = remember(companionAsSheet) {
+        CharacterCompendiumSync.computeEffectiveStatus(companionAsSheet, emptyCatalog)
+    }
+    val saveModifiers = remember(companionAsSheet) {
+        CharacterCompendiumSync.computeEffectiveSaveModifiers(companionAsSheet, emptyCatalog)
+    }
+    val effectiveHpMax = remember(companionAsSheet) {
+        CharacterRules.effectiveHpMax(companionAsSheet)
+    }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -364,6 +384,7 @@ private fun CompanionDetailBody(
     val savesBlock: @Composable (Modifier) -> Unit = { modifier ->
         SavingThrowsSection(
             sheet = companionAsSheet,
+            saveModifiers = saveModifiers,
             isEditing = isEditingSaves,
             tempSavingThrows = tempSaves,
             onToggleEdit = {
@@ -406,8 +427,18 @@ private fun CompanionDetailBody(
             onAcClick = { showTempAcDialog = true },
             onInitClick = { showEditInitDialog = true },
             onSpeedClick = { movementMode = (movementMode + 1) % 4 },
+            passiveMode = passiveMode,
+            onPassiveClick = { passiveMode = (passiveMode + 1) % 3 },
             onConditionsClick = { showConditionsDialog = true },
             onProfClick = { showEditProfDialog = true },
+            onUpdateDeathSaves = { s, f ->
+                onUpdateCompanion(
+                    companion.copy(
+                        deathSaveSuccesses = s.coerceIn(0, 3),
+                        deathSaveFailures = f.coerceIn(0, 3)
+                    )
+                )
+            },
             fillHeight = fillHeight
         )
     }
@@ -449,6 +480,8 @@ private fun CompanionDetailBody(
                     companion = companion,
                     distanceUnit = distanceUnit,
                     weightUnit = weightUnit,
+                    equipmentCompendiums = equipmentCompendiums,
+                    onImportEquipmentCompendium = onImportEquipmentCompendium,
                     onUpdateCompanion = onUpdateCompanion
                 )
             }
@@ -510,6 +543,8 @@ private fun CompanionDetailBody(
                             companion = companion,
                             distanceUnit = distanceUnit,
                             weightUnit = weightUnit,
+                            equipmentCompendiums = equipmentCompendiums,
+                            onImportEquipmentCompendium = onImportEquipmentCompendium,
                             onUpdateCompanion = onUpdateCompanion
                         )
                     }
@@ -567,6 +602,8 @@ private fun CompanionDetailBody(
                             companion = companion,
                             distanceUnit = distanceUnit,
                             weightUnit = weightUnit,
+                            equipmentCompendiums = equipmentCompendiums,
+                            onImportEquipmentCompendium = onImportEquipmentCompendium,
                             onUpdateCompanion = onUpdateCompanion
                         )
                     }
@@ -576,9 +613,10 @@ private fun CompanionDetailBody(
     }
 
     if (showHpModal) {
+        val currentHp = minOf(companion.hpCurrent, effectiveHpMax)
         HpDamageOrHealDialog(
-            hpCurrent = companion.hpCurrent,
-            hpMax = companion.hpMax,
+            hpCurrent = currentHp,
+            hpMax = effectiveHpMax,
             tempHp = companion.tempHp,
             title = strings.companionHpDialogTitle,
             setTempHpLabel = strings.setTempHpButton,
@@ -587,12 +625,12 @@ private fun CompanionDetailBody(
                 val absorbed = minOf(companion.tempHp, damage)
                 val leftover = damage - absorbed
                 val nextTemp = companion.tempHp - absorbed
-                val nextHp = (companion.hpCurrent - leftover).coerceIn(0, companion.hpMax)
+                val nextHp = (currentHp - leftover).coerceIn(0, effectiveHpMax)
                 onUpdateCompanion(companion.copy(hpCurrent = nextHp, tempHp = nextTemp))
                 showHpModal = false
             },
             onApplyHeal = { heal ->
-                val nextHp = (companion.hpCurrent + heal).coerceIn(0, companion.hpMax)
+                val nextHp = (currentHp + heal).coerceIn(0, effectiveHpMax)
                 onUpdateCompanion(companion.copy(hpCurrent = nextHp))
                 showHpModal = false
             },
@@ -649,13 +687,23 @@ private fun CompanionDetailBody(
     }
 
     if (showConditionsDialog) {
-        ConditionsSelectionDialog(
-            activeConditions = companion.conditions,
-            title = strings.companionConditionsTitle,
-            headerText = { count -> strings.companionConditionsHeader(count) },
+        CharacterStatusDialog(
+            sheet = companionAsSheet,
+            distanceUnit = distanceUnit,
+            effectiveStatus = effectiveStatus,
             onDismiss = { showConditionsDialog = false },
-            onSave = { selected ->
-                onUpdateCompanion(companion.copy(conditions = selected))
+            onSave = { selected, nextExh, nextSenses, nextRes, nextImm, nextVuln, nextCondImm ->
+                val nextComp = companion.copy(
+                    conditions = selected,
+                    exhaustionLevel = nextExh,
+                    customSenses = nextSenses,
+                    damageResistances = nextRes,
+                    damageImmunities = nextImm,
+                    damageVulnerabilities = nextVuln,
+                    conditionImmunities = nextCondImm
+                )
+                val clampedHp = minOf(nextComp.hpCurrent, CharacterRules.effectiveHpMax(nextComp.toCharacterSheet()))
+                onUpdateCompanion(nextComp.copy(hpCurrent = clampedHp))
                 showConditionsDialog = false
             }
         )

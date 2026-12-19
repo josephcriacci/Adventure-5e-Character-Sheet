@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +26,8 @@ import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.domain.rules.sortedEquipmentIndicesWhere
+import it.dnd.scheda.platform.DesktopHorizontalScrollbar
+import it.dnd.scheda.platform.touchHorizontalScroll
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.QuickFilterOption
@@ -50,6 +53,7 @@ fun EquipmentTabContent(
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
     var selectedTabIdx by remember { mutableIntStateOf(0) }
+    var selectedWearableSlot by remember(sheet.id) { mutableStateOf<String?>(null) }
     var searchQuery by remember(sheet.id) { mutableStateOf("") }
     var filterEquippedOnly by remember(sheet.id) { mutableStateOf(false) }
     var filterAttunementOnly by remember(sheet.id) { mutableStateOf(false) }
@@ -71,9 +75,23 @@ fun EquipmentTabContent(
     val effectiveFilterEquipped = filterEquippedOnly && (trimmedQuery.isNotEmpty() || selectedTabIdx == 0 || selectedTabIdx == 1)
     val hasActiveFilters = trimmedQuery.isNotEmpty() || effectiveFilterEquipped || filterAttunementOnly
 
+    val presentWearableSlots = remember(sheet.equipment) {
+        val slots = sheet.equipment
+            .filter { CharacterRules.isWearableTabType(it.type) }
+            .map { CharacterRules.wearableSlotKey(it) }
+            .toSet()
+        DnDConstants.WEARABLE_FILTER_SLOTS.filter { it in slots }
+    }
+    LaunchedEffect(presentWearableSlots) {
+        if (selectedWearableSlot != null && selectedWearableSlot !in presentWearableSlots) {
+            selectedWearableSlot = null
+        }
+    }
+
     val filteredIndices = remember(
         sheet.equipment,
         selectedTabIdx,
+        selectedWearableSlot,
         trimmedQuery,
         effectiveFilterEquipped,
         filterAttunementOnly,
@@ -85,10 +103,11 @@ fun EquipmentTabContent(
             } else {
                 when (selectedTabIdx) {
                     0 -> item.type == "Weapon"
-                    1 -> CharacterRules.isDefensiveType(item.type)
+                    1 -> CharacterRules.isWearableTabType(item.type) &&
+                        (selectedWearableSlot == null || CharacterRules.wearableSlotKey(item) == selectedWearableSlot)
                     2 -> item.type == "Consumable"
                     else -> item.type != "Weapon" &&
-                        !CharacterRules.isDefensiveType(item.type) &&
+                        !CharacterRules.isWearableTabType(item.type) &&
                         item.type != "Consumable"
                 }
             }
@@ -99,7 +118,9 @@ fun EquipmentTabContent(
                 item.description.lowercase(strings.locale).contains(trimmedQuery) ||
                 item.properties.lowercase(strings.locale).contains(trimmedQuery) ||
                 item.category.lowercase(strings.locale).contains(trimmedQuery) ||
-                strings.equipmentTypeName(item.type).lowercase(strings.locale).contains(trimmedQuery)
+                strings.equipmentTypeName(item.type).lowercase(strings.locale).contains(trimmedQuery) ||
+                (CharacterRules.isWearableTabType(item.type) &&
+                    strings.wearableSlotName(CharacterRules.wearableSlotKey(item)).lowercase(strings.locale).contains(trimmedQuery))
             matchesCategory && matchesEquipped && matchesAttune && matchesQuery
         }
     }
@@ -170,7 +191,7 @@ fun EquipmentTabContent(
         currentOnUpdateSheet(currentSheet.copy(equipment = list))
         selectedTabIdx = when {
             created.type == "Weapon" -> 0
-            CharacterRules.isDefensiveType(created.type) -> 1
+            CharacterRules.isWearableTabType(created.type) -> 1
             created.type == "Consumable" -> 2
             else -> 3
         }
@@ -269,6 +290,77 @@ fun EquipmentTabContent(
                     accent = activeAccent,
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
+            }
+
+            if (selectedTabIdx == 1 && trimmedQuery.isEmpty() && presentWearableSlots.size >= 2) {
+                val slotScroll = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .touchHorizontalScroll(slotScroll)
+                    ) {
+                        val allSelected = selectedWearableSlot == null
+                        Surface(
+                            onClick = { selectedWearableSlot = null },
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (allSelected) AppColors.CardEquipped else AppColors.CardLight,
+                            border = BorderStroke(
+                                width = if (allSelected) 1.5.dp else 1.dp,
+                                color = if (allSelected) AppColors.Gold else Color.Transparent
+                            ),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp)
+                            ) {
+                                Text(
+                                    text = strings.compendiumAllFilter.uppercase(strings.locale),
+                                    color = if (allSelected) AppColors.Gold else AppColors.Muted,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        presentWearableSlots.forEach { slotKey ->
+                            val isSel = selectedWearableSlot == slotKey
+                            Surface(
+                                onClick = { selectedWearableSlot = if (isSel) null else slotKey },
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (isSel) AppColors.CardEquipped else AppColors.CardLight,
+                                border = BorderStroke(
+                                    width = if (isSel) 1.5.dp else 1.dp,
+                                    color = if (isSel) AppColors.Teal else Color.Transparent
+                                ),
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp)
+                                ) {
+                                    Text(
+                                        text = strings.wearableSlotName(slotKey).uppercase(strings.locale),
+                                        color = if (isSel) AppColors.Teal else AppColors.Muted,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    DesktopHorizontalScrollbar(
+                        scrollState = slotScroll,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    )
+                }
             }
 
             val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
@@ -399,13 +491,26 @@ fun EquipmentTabContent(
                     onClick = {
                         editingEquipment = -1 to when (selectedTabIdx) {
                             0 -> EquipmentItem(name = strings.equipmentTypeName("Weapon"), type = "Weapon", category = "Simple")
-                            1 -> EquipmentItem(
-                                name = strings.equipmentTypeName("Armor"),
-                                type = "Armor",
-                                category = "Light",
-                                armorBase = 11,
-                                maxDexBonus = -1
-                            )
+                            1 -> when (selectedWearableSlot) {
+                                "Armor" -> EquipmentItem(
+                                    name = strings.equipmentTypeName("Armor"),
+                                    type = "Armor",
+                                    category = "Light",
+                                    armorBase = 11,
+                                    maxDexBonus = -1
+                                )
+                                "Shield" -> EquipmentItem(
+                                    name = strings.equipmentTypeName("Shield"),
+                                    type = "Shield",
+                                    category = "Shield",
+                                    armorClass = 2
+                                )
+                                else -> EquipmentItem(
+                                    name = strings.equipmentTypeName("Wearable"),
+                                    type = "Wearable",
+                                    category = selectedWearableSlot ?: "Ring"
+                                )
+                            }
                             2 -> EquipmentItem(name = strings.equipmentTypeName("Consumable"), type = "Consumable", quantity = 1, usesPerUnit = 1)
                             else -> EquipmentItem(name = strings.equipmentTypeName("Other"), type = "Other", quantity = 1)
                         }
@@ -500,7 +605,7 @@ fun EquipmentTabContent(
             saveEquipment(index, savedItem)
             selectedTabIdx = when {
                 savedItem.type == "Weapon" -> 0
-                CharacterRules.isDefensiveType(savedItem.type) -> 1
+                CharacterRules.isWearableTabType(savedItem.type) -> 1
                 savedItem.type == "Consumable" -> 2
                 else -> 3
             }
@@ -685,7 +790,8 @@ private fun EquipmentCardRow(
     val strings = LocalStrings.current
     val isWeapon = item.type == "Weapon"
     val isArmorOrShield = CharacterRules.isDefensiveType(item.type)
-    val isEquippable = isWeapon || isArmorOrShield
+    val isWearable = item.type == "Wearable"
+    val isEquippable = isWeapon || isArmorOrShield || isWearable
     val isConsumable = item.type == "Consumable"
     val isNonProficientEquipped = isArmorOrShield && item.equipped && !CharacterRules.isArmorProficient(sheet, item)
     val cardBg = if (isEquippable && item.equipped) AppColors.CardEquipped else AppColors.CardLight
@@ -885,6 +991,15 @@ private fun EquipmentCardMetadata(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
+        item.type == "Wearable" -> {
+            val slotLabel = strings.wearableSlotName(CharacterRules.wearableSlotKey(item))
+            Text(
+                text = "$slotLabel  ·  ${strings.weightUpperLabel(formattedWeight)}",
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
         else -> {
             Text(
                 text = strings.otherMeta(formattedWeight, maxOf(0, item.quantity)),
@@ -893,6 +1008,33 @@ private fun EquipmentCardMetadata(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
+    }
+    val bonusTags = CharacterRules.passiveBonusTags(item, distanceUnit, strings)
+    val magicActive = CharacterRules.areItemMagicBonusesActive(item)
+    if (bonusTags.isNotEmpty()) {
+        Text(
+            text = bonusTags.joinToString(" · "),
+            color = if (magicActive) AppColors.Teal else AppColors.Muted,
+            fontSize = 11.5.sp,
+            lineHeight = 15.sp,
+            fontWeight = if (magicActive) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+    val hasMagicBonusToGate = bonusTags.isNotEmpty() ||
+        item.attackBonus != 0 ||
+        item.damageBonus != 0 ||
+        item.extraDamage.isNotEmpty() ||
+        (item.type == "Armor" && item.armorClass != 0) ||
+        (item.type == "Shield" && item.armorClass > 2)
+    if (item.requiresAttunement && !item.attuned && hasMagicBonusToGate) {
+        Text(
+            text = "⚠ ${strings.attunementRequiredForMagicHint}",
+            color = if (item.equipped) AppColors.Gold else AppColors.Muted,
+            fontSize = 11.sp,
+            fontWeight = if (item.equipped) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(top = 3.dp)
+        )
     }
 }
 
@@ -948,6 +1090,13 @@ private fun EquipmentTabDialogs(
                 if (CharacterRules.effectiveArmorStealthDisadvantage(item)) {
                     add(strings.skillName(4) to strings.disadvantageShortBadge)
                 }
+            }
+            if (item.type == "Wearable") {
+                add(strings.wearableSlotLabel to strings.wearableSlotName(CharacterRules.wearableSlotKey(item)))
+            }
+            val bonusTags = CharacterRules.passiveBonusTags(item, distanceUnit, strings)
+            if (bonusTags.isNotEmpty()) {
+                add(strings.passiveBonusesSectionTitle to bonusTags.joinToString(" · "))
             }
             if (item.type == "Consumable") {
                 add(strings.detailInstances to maxOf(0, item.quantity).toString())

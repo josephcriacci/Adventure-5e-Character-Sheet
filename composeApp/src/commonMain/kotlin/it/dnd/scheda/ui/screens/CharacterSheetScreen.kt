@@ -185,7 +185,14 @@ fun CharacterSheetScreen(
                                         onImportCompendium = onImportCompendium,
                                         onUpdateSheet = onUpdateSheet
                                     )
-                                    SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                                    SheetTab.COMPANIONS -> CompanionTabContent(
+                                sheet = sheet,
+                                distanceUnit = distanceUnit,
+                                weightUnit = weightUnit,
+                                equipmentCompendiums = equipmentCompendiums,
+                                onImportEquipmentCompendium = onImportEquipmentCompendium,
+                                onUpdateSheet = onUpdateSheet
+                            )
                                     SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet)
                                 }
                             }
@@ -278,7 +285,14 @@ fun CharacterSheetScreen(
                                 onImportCompendium = onImportCompendium,
                                 onUpdateSheet = onUpdateSheet
                             )
-                            SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                            SheetTab.COMPANIONS -> CompanionTabContent(
+                                sheet = sheet,
+                                distanceUnit = distanceUnit,
+                                weightUnit = weightUnit,
+                                equipmentCompendiums = equipmentCompendiums,
+                                onImportEquipmentCompendium = onImportEquipmentCompendium,
+                                onUpdateSheet = onUpdateSheet
+                            )
                             SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
                         }
                     }

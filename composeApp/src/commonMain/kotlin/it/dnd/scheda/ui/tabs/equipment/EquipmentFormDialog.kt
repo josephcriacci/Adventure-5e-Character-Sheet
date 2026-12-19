@@ -68,6 +68,16 @@ private class EquipmentFormState(
     var equipped by mutableStateOf(initial.equipped)
     var manualProficient by mutableStateOf(initial.manualProficient)
 
+    // Wearable & Passive bonuses
+    var wearableCatIdx by mutableIntStateOf(
+        DnDConstants.WEARABLE_CATEGORIES.indexOf(initial.category).coerceAtLeast(0)
+    )
+    var acBonus by mutableIntStateOf(initial.acBonus)
+    var acBonusRequiresUnarmored by mutableStateOf(initial.acBonusRequiresUnarmored)
+    var unarmoredAcBase by mutableIntStateOf(initial.unarmoredAcBase)
+    var allSavesBonus by mutableIntStateOf(initial.allSavesBonus)
+    var allChecksBonus by mutableIntStateOf(initial.allChecksBonus)
+
     // Consumable / Other
     var quantity by mutableIntStateOf(maxOf(1, initial.quantity))
     var usesPerUnit by mutableIntStateOf(maxOf(1, initial.usesPerUnit))
@@ -121,6 +131,9 @@ private class EquipmentFormState(
                 weight = cleanWeight,
                 requiresAttunement = finalRequiresAttunement,
                 attuned = finalAttuned,
+                acBonus = acBonus,
+                allSavesBonus = allSavesBonus,
+                allChecksBonus = allChecksBonus,
                 description = cleanDesc,
                 sourceTag = initial.sourceTag,
                 customText = textEditedManually
@@ -144,6 +157,8 @@ private class EquipmentFormState(
                     weight = cleanWeight,
                     requiresAttunement = finalRequiresAttunement,
                     attuned = finalAttuned,
+                    allSavesBonus = allSavesBonus,
+                    allChecksBonus = allChecksBonus,
                     description = cleanDesc,
                     sourceTag = initial.sourceTag,
                     customText = textEditedManually
@@ -160,6 +175,26 @@ private class EquipmentFormState(
                 weight = cleanWeight,
                 requiresAttunement = finalRequiresAttunement,
                 attuned = finalAttuned,
+                allSavesBonus = allSavesBonus,
+                allChecksBonus = allChecksBonus,
+                description = cleanDesc,
+                sourceTag = initial.sourceTag,
+                customText = textEditedManually
+            )
+            "Wearable" -> initial.copy(
+                id = baseId,
+                name = name.trim().ifBlank { strings.equipmentTypeName("Wearable") },
+                type = "Wearable",
+                category = DnDConstants.WEARABLE_CATEGORIES.getOrElse(wearableCatIdx) { "OtherWearable" },
+                equipped = equipped,
+                weight = cleanWeight,
+                requiresAttunement = finalRequiresAttunement,
+                attuned = finalAttuned,
+                acBonus = acBonus,
+                acBonusRequiresUnarmored = acBonusRequiresUnarmored,
+                unarmoredAcBase = maxOf(0, unarmoredAcBase),
+                allSavesBonus = allSavesBonus,
+                allChecksBonus = allChecksBonus,
                 description = cleanDesc,
                 sourceTag = initial.sourceTag,
                 customText = textEditedManually
@@ -223,6 +258,7 @@ fun EquipmentFormDialog(
             "Weapon" -> WeaponFormFields(state, distanceUnit)
             "Armor" -> ArmorFormFields(state)
             "Shield" -> ShieldFormFields(state)
+            "Wearable" -> WearableFormFields(state)
             "Consumable" -> {
                 AppIntField(strings.instancesQuantityLabel, state.quantity, { state.quantity = it })
                 AppIntField(strings.usesPerInstanceLabel, state.usesPerUnit, { state.usesPerUnit = it })
@@ -296,6 +332,7 @@ private fun WeaponFormFields(state: EquipmentFormState, distanceUnit: DistanceUn
         damageTypeLabels = damageTypeLabels,
         onChange = { state.extraDamages = it }
     )
+    PassiveBonusesFormFields(state, showAcFields = true, showUnarmoredFields = false)
 }
 
 @Composable
@@ -387,6 +424,7 @@ private fun ArmorFormFields(state: EquipmentFormState) {
     if (!isSpecialArmor) {
         AppCheckRow(strings.manualProficiencyLabel, state.manualProficient, { state.manualProficient = it })
     }
+    PassiveBonusesFormFields(state, showAcFields = false, showUnarmoredFields = false)
 }
 
 @Composable
@@ -395,4 +433,43 @@ private fun ShieldFormFields(state: EquipmentFormState) {
     AppIntField(strings.shieldAcBonusLabel, state.armorClassBonus, { state.armorClassBonus = it })
     AppCheckRow(strings.equippedShieldLabel, state.equipped, { state.equipped = it })
     AppCheckRow(strings.manualProficiencyLabel, state.manualProficient, { state.manualProficient = it })
+    PassiveBonusesFormFields(state, showAcFields = false, showUnarmoredFields = false)
+}
+
+@Composable
+private fun WearableFormFields(state: EquipmentFormState) {
+    val strings = LocalStrings.current
+    val slotLabels = remember(strings.language) {
+        DnDConstants.WEARABLE_CATEGORIES.map { strings.wearableSlotName(it) }
+    }
+    DropdownSelector(strings.wearableSlotLabel, slotLabels, state.wearableCatIdx, { state.wearableCatIdx = it })
+    AppCheckRow(strings.wearableEquippedCheckLabel, state.equipped, { state.equipped = it })
+    PassiveBonusesFormFields(state, showAcFields = true, showUnarmoredFields = true)
+}
+
+@Composable
+private fun PassiveBonusesFormFields(
+    state: EquipmentFormState,
+    showAcFields: Boolean,
+    showUnarmoredFields: Boolean
+) {
+    val strings = LocalStrings.current
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = strings.passiveBonusesSectionTitle,
+        color = AppColors.Gold,
+        fontSize = 12.5.sp,
+        fontWeight = FontWeight.Bold
+    )
+    if (showAcFields) {
+        AppIntField(strings.passiveAcBonusLabel, state.acBonus, { state.acBonus = it })
+        if (showUnarmoredFields && state.acBonus != 0) {
+            AppCheckRow(strings.passiveAcUnarmoredOnlyLabel, state.acBonusRequiresUnarmored, { state.acBonusRequiresUnarmored = it })
+        }
+    }
+    if (showUnarmoredFields) {
+        AppIntField(strings.passiveUnarmoredAcBaseLabel, state.unarmoredAcBase, { state.unarmoredAcBase = maxOf(0, it) })
+    }
+    AppIntField(strings.passiveAllSavesBonusLabel, state.allSavesBonus, { state.allSavesBonus = it })
+    AppIntField(strings.passiveAllChecksBonusLabel, state.allChecksBonus, { state.allChecksBonus = it })
 }

@@ -49,13 +49,14 @@ private data class CompendiumEquipmentRow(
     val item: CompendiumEquipment
 )
 
-// Tab filter index: null = All, 0 = Weapons, 1 = Defense (Armor+Shield), 2 = Consumables, 3 = Misc
-private fun matchesTabFilter(item: CompendiumEquipment, tabFilter: Int?): Boolean = when (tabFilter) {
+// Tab filter index: null = All, 0 = Weapons, 1 = Wearables (Armor+Shield+Wearable), 2 = Consumables, 3 = Misc
+private fun matchesTabFilter(item: CompendiumEquipment, tabFilter: Int?, wearableSlot: String? = null): Boolean = when (tabFilter) {
     null -> true
     0 -> item.type == "Weapon"
-    1 -> CharacterRules.isDefensiveType(item.type)
+    1 -> CharacterRules.isWearableTabType(item.type) &&
+        (wearableSlot == null || CharacterRules.wearableSlotKey(item) == wearableSlot)
     2 -> item.type == "Consumable"
-    else -> item.type != "Weapon" && !CharacterRules.isDefensiveType(item.type) && item.type != "Consumable"
+    else -> item.type != "Weapon" && !CharacterRules.isWearableTabType(item.type) && item.type != "Consumable"
 }
 
 @Composable
@@ -87,7 +88,16 @@ internal fun EquipmentCompendiumDialog(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCompendiumId by remember { mutableStateOf("") }
     var selectedTabFilter by remember(initialTabFilter) { mutableStateOf(initialTabFilter) }
+    var selectedWearableSlot by remember { mutableStateOf<String?>(null) }
     var inspectEntry by remember { mutableStateOf<CompendiumEquipmentRow?>(null) }
+
+    val availableWearableSlots = remember(allEntries, selectedCompendiumId) {
+        val slots = allEntries
+            .filter { (selectedCompendiumId.isBlank() || it.compendiumId == selectedCompendiumId) && CharacterRules.isWearableTabType(it.item.type) }
+            .map { CharacterRules.wearableSlotKey(it.item) }
+            .toSet()
+        DnDConstants.WEARABLE_FILTER_SLOTS.filter { it in slots }
+    }
 
     LaunchedEffect(compendiums) {
         if (selectedCompendiumId.isNotBlank() && compendiums.none { it.id == selectedCompendiumId }) {
@@ -100,12 +110,13 @@ internal fun EquipmentCompendiumDialog(
         searchQuery,
         selectedCompendiumId,
         selectedTabFilter,
+        selectedWearableSlot,
         strings.language
     ) {
         val q = searchQuery.trim().lowercase(strings.locale)
         val matched = allEntries.filter { entry ->
             if (selectedCompendiumId.isNotBlank() && entry.compendiumId != selectedCompendiumId) return@filter false
-            if (!matchesTabFilter(entry.item, selectedTabFilter)) return@filter false
+            if (!matchesTabFilter(entry.item, selectedTabFilter, if (selectedTabFilter == 1) selectedWearableSlot else null)) return@filter false
             if (q.isNotBlank()) {
                 val inName = entry.item.name.lowercase(strings.locale).contains(q)
                 val inProps = entry.item.properties.lowercase(strings.locale).contains(q)
@@ -119,7 +130,7 @@ internal fun EquipmentCompendiumDialog(
     }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(searchQuery, selectedCompendiumId, selectedTabFilter) {
+    LaunchedEffect(searchQuery, selectedCompendiumId, selectedTabFilter, selectedWearableSlot) {
         if (filteredEntries.isNotEmpty()) {
             listState.scrollToItem(0)
         }
@@ -238,7 +249,10 @@ internal fun EquipmentCompendiumDialog(
                                 label = label.uppercase(strings.locale),
                                 selected = selectedTabFilter == tabIdx,
                                 accent = accent,
-                                onClick = { selectedTabFilter = tabIdx }
+                                onClick = {
+                                    selectedTabFilter = tabIdx
+                                    if (tabIdx != 1) selectedWearableSlot = null
+                                }
                             )
                         }
                     }
@@ -248,6 +262,43 @@ internal fun EquipmentCompendiumDialog(
                             .fillMaxWidth()
                             .padding(top = 4.dp)
                     )
+                }
+
+                if (selectedTabFilter == 1 && availableWearableSlots.size >= 2) {
+                    val slotScrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .touchHorizontalScroll(slotScrollState)
+                        ) {
+                            EquipmentFilterChip(
+                                label = strings.compendiumAllFilter.uppercase(strings.locale),
+                                selected = selectedWearableSlot == null,
+                                accent = AppColors.Gold,
+                                onClick = { selectedWearableSlot = null }
+                            )
+                            availableWearableSlots.forEach { slotKey ->
+                                EquipmentFilterChip(
+                                    label = strings.wearableSlotName(slotKey).uppercase(strings.locale),
+                                    selected = selectedWearableSlot == slotKey,
+                                    accent = AppColors.Teal,
+                                    onClick = { selectedWearableSlot = if (selectedWearableSlot == slotKey) null else slotKey }
+                                )
+                            }
+                        }
+                        DesktopHorizontalScrollbar(
+                            scrollState = slotScrollState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        )
+                    }
                 }
 
                 HorizontalDivider(
@@ -288,6 +339,7 @@ internal fun EquipmentCompendiumDialog(
                                 EquipmentCompendiumEntryRow(
                                     entry = entry,
                                     ownedCount = ownedCount,
+                                    distanceUnit = distanceUnit,
                                     weightUnit = weightUnit,
                                     onInspect = { inspectEntry = entry },
                                     onAdd = { onAddItem(entry.item, entry.isBuiltIn) }
@@ -354,8 +406,14 @@ internal fun EquipmentCompendiumDialog(
                 )
             } else if (item.type == "Shield") {
                 add(strings.summaryAcBonus to CharacterRules.formatModifier(item.armorClass))
+            } else if (item.type == "Wearable") {
+                add(strings.wearableSlotLabel to strings.wearableSlotName(CharacterRules.wearableSlotKey(item)))
             } else if (item.type == "Consumable" && item.usesPerUnit > 1) {
                 add(strings.detailUsesPerInstance to item.usesPerUnit.toString())
+            }
+            val bonusTags = CharacterRules.passiveBonusTags(item, distanceUnit, strings)
+            if (bonusTags.isNotEmpty()) {
+                add(strings.passiveBonusesSectionTitle to bonusTags.joinToString(" · "))
             }
         }
         DetailsOverlayDialog(
@@ -397,6 +455,9 @@ private fun buildEquipmentCompendiumSubtitle(
         }
         "Shield" -> {
             add("${strings.summaryAcShort} ${CharacterRules.formatModifier(item.armorClass)}")
+        }
+        "Wearable" -> {
+            add(strings.wearableSlotName(CharacterRules.wearableSlotKey(item)))
         }
         "Consumable" -> {
             add(strings.equipmentTypeName("Consumable"))
@@ -450,6 +511,7 @@ private fun EquipmentFilterChip(
 private fun EquipmentCompendiumEntryRow(
     entry: CompendiumEquipmentRow,
     ownedCount: Int,
+    distanceUnit: DistanceUnit,
     weightUnit: WeightUnit,
     onInspect: () -> Unit,
     onAdd: () -> Unit
@@ -457,6 +519,7 @@ private fun EquipmentCompendiumEntryRow(
     val strings = LocalStrings.current
     val item = entry.item
     val subtitle = buildEquipmentCompendiumSubtitle(item, weightUnit, strings)
+    val bonusTags = CharacterRules.passiveBonusTags(item, distanceUnit, strings)
     val owned = ownedCount > 0
 
     Surface(
@@ -500,6 +563,17 @@ private fun EquipmentCompendiumEntryRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp)
                 )
+                if (bonusTags.isNotEmpty()) {
+                    Text(
+                        text = bonusTags.joinToString(" · "),
+                        color = AppColors.Teal,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
 
             SmallActionButton(

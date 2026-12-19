@@ -42,9 +42,24 @@ object StringsIt : AppStrings {
         "Weapon" -> "Arma"
         "Armor" -> "Armatura"
         "Shield" -> "Scudo"
+        "Wearable" -> "Indossabile"
         "Consumable" -> "Consumabile"
         "Other" -> "Altro"
         else -> key
+    }
+
+    override fun wearableSlotName(slotKey: String): String = when (slotKey) {
+        "Armor" -> "Armature"
+        "Shield" -> "Scudi"
+        "Ring" -> "Anelli"
+        "Head" -> "Testa"
+        "Neck" -> "Collo"
+        "Cloak" -> "Mantelli"
+        "Hands" -> "Mani"
+        "Feet" -> "Piedi"
+        "Waist" -> "Vita"
+        "Body" -> "Abiti"
+        else -> "Altro"
     }
 
     override fun weaponCategoryName(key: String): String = when (key) {
@@ -568,16 +583,16 @@ object StringsIt : AppStrings {
     // Equipment, coins, carrying capacity
     override val equipmentTitle = "EQUIPAGGIAMENTO"
     override val equipmentTabWeapons = "Armi"
-    override val equipmentTabDefense = "Difesa"
+    override val equipmentTabDefense = "Indossabili"
     override val equipmentTabConsumables = "Consum."
     override val equipmentTabMisc = "Misc"
     override fun totalEquipmentWeight(formatted: String) = "Peso totale equipaggiamento: $formatted"
     override val emptyWeapons = "Nessuna arma"
-    override val emptyDefense = "Nessuna armatura o scudo"
+    override val emptyDefense = "Nessun oggetto indossabile"
     override val emptyConsumables = "Nessun consumabile"
     override val emptyMisc = "Nessun oggetto misc"
     override val addWeaponUpper = "+ AGGIUNGI ARMA"
-    override val addDefenseUpper = "+ AGGIUNGI ARMATURA O SCUDO"
+    override val addDefenseUpper = "+ AGGIUNGI INDOSSABILE"
     override val addConsumableUpper = "+ AGGIUNGI CONSUMABILE"
     override val addMiscUpper = "+ AGGIUNGI MISC"
     override fun usesLabel(total: Int) = "Usi: $total"
@@ -1156,6 +1171,8 @@ object StringsIt : AppStrings {
     override val acBreakdownSectionTitle = "CALCOLO CA"
     override fun acBlockedByArmor(label: String) = "$label: disattivata (armatura equipaggiata)"
     override fun acBlockedByShield(label: String) = "$label: disattivata (scudo equipaggiato)"
+    override fun acBlockedByAttunement(label: String) = "$label: disattivato (richiede sintonia)"
+    override val attunementRequiredForMagicHint = "Richiede sintonia per i bonus magici"
     override val acShieldBonusLabel = "Scudo"
     override val pdfSensesPrefix = "Sensi"
     override val pdfResistancesPrefix = "Resistenze"
@@ -1170,4 +1187,17 @@ object StringsIt : AppStrings {
     override val pdfStealthDisadvShort = "Svantaggio Furtività"
     override val pdfAcFormulaPrefix = "CA"
     override val pdfNotesPrefix = "Note"
+
+    // Wearable slots & passive item bonuses
+    override val wearableSlotLabel = "Categoria indossabile"
+    override val wearableEquippedCheckLabel = "Indossato / Equipaggiato"
+    override val passiveBonusesSectionTitle = "Bonus passivi (quando indossato)"
+    override val passiveAcBonusLabel = "Bonus CA"
+    override val passiveAcUnarmoredOnlyLabel = "Solo senza armatura né scudo"
+    override val passiveUnarmoredAcBaseLabel = "CA base senza armatura (0 = disattivata)"
+    override val passiveAllSavesBonusLabel = "Bonus a tutti i tiri salvezza"
+    override val passiveAllChecksBonusLabel = "Bonus a tutte le prove di abilità"
+    override val passiveMinScoreShort = "min"
+    override val passiveAllSavesShort = "TS"
+    override val passiveAllChecksShort = "Prove"
 }

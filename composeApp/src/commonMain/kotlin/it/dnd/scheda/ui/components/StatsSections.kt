@@ -76,17 +76,23 @@ fun AbilitiesSection(
                         CharacterRules.baseAbilityScore(sheet, key)
                     }
                     val tempBonus = if (isEditing) 0 else CharacterRules.tempAbilityBonus(sheet, key)
-                    val hasTempMod = tempBonus != 0
+                    val equipBonus = if (isEditing) 0 else CharacterRules.equipmentAbilityBonus(sheet, key)
+                    val equipMin = if (isEditing) 0 else CharacterRules.equipmentAbilityMinimum(sheet, key)
+                    val basePlusTemp = (baseScore + tempBonus).coerceAtLeast(1)
                     val score = if (isEditing) baseScore else CharacterRules.effectiveAbilityScore(sheet, key)
+                    val boostedByEquip = !isEditing && (equipBonus != 0 || equipMin > basePlusTemp)
+                    val hasTempMod = tempBonus != 0
                     val mod = CharacterRules.modifier(score)
                     val scoreColor = when {
                         tempBonus > 0 -> AppColors.Green
                         tempBonus < 0 -> AppColors.RedAccent
+                        boostedByEquip -> AppColors.Gold
                         else -> AppColors.Text
                     }
                     val modAccent = when {
                         tempBonus > 0 -> AppColors.Green
                         tempBonus < 0 -> AppColors.RedAccent
+                        boostedByEquip -> AppColors.Gold
                         else -> AppColors.Teal
                     }
 
@@ -546,7 +552,8 @@ private fun SkillAbilityGroup(
         }
         val baseMod = CharacterRules.abilityModifier(sheet, abilityKey)
         val profBonus = CharacterRules.skillProficiencyBonus(level, sheet.proficiency)
-        val totalBonus = baseMod + profBonus
+        val equipBonus = CharacterRules.equipmentAllChecksBonus(sheet) + CharacterRules.equipmentSkillBonus(sheet, skillIdx)
+        val totalBonus = baseMod + profBonus + equipBonus
         val symbol = when (level) {
             1 -> "½"
             2 -> "★"
@@ -631,7 +638,7 @@ private fun SkillAbilityGroup(
 
             Text(
                 text = CharacterRules.formatModifier(totalBonus),
-                color = AppColors.Teal,
+                color = if (equipBonus != 0) AppColors.Gold else AppColors.Teal,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,

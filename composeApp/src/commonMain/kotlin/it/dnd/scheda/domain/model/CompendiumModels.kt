@@ -421,6 +421,17 @@ data class CompendiumEquipment(
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
     val requiresAttunement: Boolean = false,
+    val acBonus: Int = 0,
+    val acBonusRequiresUnarmored: Boolean = false,
+    val unarmoredAcBase: Int = 0,
+    val allSavesBonus: Int = 0,
+    val allChecksBonus: Int = 0,
+    val skillBonuses: Map<Int, Int> = emptyMap(),
+    val abilityScoreMinimums: Map<String, Int> = emptyMap(),
+    val abilityScoreBonuses: Map<String, Int> = emptyMap(),
+    val senseGrants: List<CompendiumSenseGrant> = emptyList(),
+    val defenseGrants: List<CompendiumDefenseGrant> = emptyList(),
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
     val description: String = ""
 ) {
     fun toEquipmentItem(isBuiltIn: Boolean = false): EquipmentItem = EquipmentItem(
@@ -454,6 +465,17 @@ data class CompendiumEquipment(
         requiresAttunement = requiresAttunement ||
             description.contains("requires attunement", ignoreCase = true) ||
             description.contains("richiede sintonia", ignoreCase = true),
+        acBonus = acBonus,
+        acBonusRequiresUnarmored = acBonusRequiresUnarmored,
+        unarmoredAcBase = unarmoredAcBase,
+        allSavesBonus = allSavesBonus,
+        allChecksBonus = allChecksBonus,
+        skillBonuses = skillBonuses,
+        abilityScoreMinimums = abilityScoreMinimums,
+        abilityScoreBonuses = abilityScoreBonuses,
+        senseGrants = senseGrants,
+        defenseGrants = defenseGrants,
+        speedModifiers = speedModifiers,
         description = description.trim(),
         sourceTag = if (id.isNotBlank()) "eq:${id.trim()}" else ""
     )

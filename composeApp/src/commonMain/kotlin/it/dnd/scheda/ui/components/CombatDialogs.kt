@@ -208,6 +208,7 @@ fun TempAcDialog(
                         val (lineText, lineColor) = when (entry.blockedReason) {
                             "armor" -> strings.acBlockedByArmor(label) to AppColors.RedAccent
                             "shield" -> strings.acBlockedByShield(label) to AppColors.RedAccent
+                            "attunement" -> strings.acBlockedByAttunement(label) to AppColors.Gold
                             else -> if (entry.formulaText.isNotBlank()) {
                                 "$label: ${entry.formulaText} = ${entry.value}" to AppColors.Teal
                             } else {

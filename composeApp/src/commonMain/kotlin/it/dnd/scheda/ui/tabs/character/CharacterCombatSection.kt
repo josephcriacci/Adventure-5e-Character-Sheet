@@ -30,7 +30,6 @@ import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.CloseIconCanvas
 import it.dnd.scheda.ui.theme.SkullIconCanvas
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
-import it.dnd.scheda.ui.theme.drawCircleTile
 import it.dnd.scheda.ui.theme.drawHeartTile
 import it.dnd.scheda.ui.theme.drawShieldTile
 
@@ -63,11 +62,8 @@ internal fun CombatStatsSection(
     }
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
-    val heroRowHeight = if (isCompact) 134.dp else 146.dp
-    val midStatsRowHeight = if (isCompact) 98.dp else 108.dp
     val middleBarHeight = if (isCompact) 76.dp else 84.dp
     val deathSavesHeight = if (isCompact) 98.dp else 104.dp
-    val circleRowHeight = if (isCompact) 124.dp else 138.dp
 
     val baseAc = effectiveAc?.baseAc ?: CharacterRules.armorClassBase(sheet)
     val tempAcBonus = sheet.tempAcBonus
@@ -88,118 +84,106 @@ internal fun CombatStatsSection(
         // RIGA 1: Punti Ferita (Cuore) + Classe Armatura (Scudo)
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = containerModifier.height(heroRowHeight)
+            modifier = containerModifier
         ) {
             val effectiveHpMax = CharacterRules.effectiveHpMax(sheet)
             val displayedHpCurrent = minOf(sheet.hpCurrent, effectiveHpMax)
             val hpHalvedByExh = sheet.exhaustionLevel >= 4
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .aspectRatio(1f)
+                    .clickable(onClick = onHpClick)
+                    .drawBehind { drawHeartTile(AppColors.Card, AppColors.RedAccent) }
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clickable(onClick = onHpClick)
-                        .drawBehind { drawHeartTile(AppColors.Card, AppColors.RedAccent) }
-                        .padding(horizontal = 8.dp, vertical = 10.dp)
-                ) {
+                Text(
+                    text = "$displayedHpCurrent / $effectiveHpMax",
+                    color = if (hpHalvedByExh) AppColors.RedAccent else AppColors.Text,
+                    fontSize = if (sheet.tempHp > 0 || hpHalvedByExh) {
+                        if (isCompact) 17.sp else 19.sp
+                    } else {
+                        if (isCompact) 19.sp else 21.sp
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+                if (sheet.tempHp > 0) {
                     Text(
-                        text = "$displayedHpCurrent / $effectiveHpMax",
-                        color = if (hpHalvedByExh) AppColors.RedAccent else AppColors.Text,
-                        fontSize = if (sheet.tempHp > 0 || hpHalvedByExh) {
-                            if (isCompact) 17.sp else 19.sp
-                        } else {
-                            if (isCompact) 19.sp else 21.sp
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (sheet.tempHp > 0) {
-                        Text(
-                            text = "+${sheet.tempHp} ${strings.tempSuffix}",
-                            color = AppColors.Teal,
-                            fontSize = if (isCompact) 10.sp else 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.4.sp
-                        )
-                    } else if (hpHalvedByExh) {
-                        Text(
-                            text = strings.exhaustionHalfHpShort(sheet.exhaustionLevel),
-                            color = AppColors.RedAccent,
-                            fontSize = if (isCompact) 9.5.sp else 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = strings.hitPointsUpper,
-                        color = AppColors.RedAccent,
-                        fontSize = labelFontSize,
+                        text = "+${sheet.tempHp} ${strings.tempSuffix}",
+                        color = AppColors.Teal,
+                        fontSize = if (isCompact) 10.sp else 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
+                        letterSpacing = 0.4.sp
+                    )
+                } else if (hpHalvedByExh) {
+                    Text(
+                        text = strings.exhaustionHalfHpShort(sheet.exhaustionLevel),
+                        color = AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = strings.hitPointsUpper,
+                    color = AppColors.RedAccent,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp
+                )
             }
 
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .aspectRatio(1f)
+                    .clickable(onClick = onAcClick)
+                    .drawBehind { drawShieldTile(AppColors.Card, AppColors.Gold) }
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clickable(onClick = onAcClick)
-                        .drawBehind { drawShieldTile(AppColors.Card, AppColors.Gold) }
-                        .padding(horizontal = 8.dp, vertical = 10.dp)
-                ) {
+                Text(
+                    text = totalAc.toString(),
+                    color = acColor,
+                    fontSize = if (hasTempMod) {
+                        if (isCompact) 21.sp else 24.sp
+                    } else {
+                        if (isCompact) 24.sp else 27.sp
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+                if (hasTempMod) {
                     Text(
-                        text = totalAc.toString(),
-                        color = acColor,
-                        fontSize = if (hasTempMod) {
-                            if (isCompact) 21.sp else 24.sp
-                        } else {
-                            if (isCompact) 24.sp else 27.sp
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (hasTempMod) {
-                        Text(
-                            text = strings.baseAcShort(baseAc),
-                            color = AppColors.Muted,
-                            fontSize = if (isCompact) 9.5.sp else 10.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = strings.armorClassTwoLines,
-                        color = AppColors.Gold,
-                        fontSize = labelFontSize,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        lineHeight = labelLineHeight,
-                        letterSpacing = 0.5.sp
+                        text = strings.baseAcShort(baseAc),
+                        color = AppColors.Muted,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = strings.armorClassTwoLines,
+                    color = AppColors.Gold,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = labelLineHeight,
+                    letterSpacing = 0.5.sp
+                )
             }
         }
 
         // RIGA 2: Iniziativa + Velocità
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = containerModifier.height(midStatsRowHeight)
+            modifier = containerModifier
         ) {
             val initTotal = effectiveInitiative?.total ?: CharacterRules.initiativeTotal(sheet)
             val initAutoBonus = effectiveInitiative?.autoBonus ?: 0
@@ -209,10 +193,10 @@ internal fun CombatStatsSection(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .aspectRatio(1f)
                     .clickable(onClick = onInitClick)
                     .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(8.dp)
             ) {
                 Text(
                     text = CharacterRules.formatModifier(initTotal),
@@ -274,10 +258,10 @@ internal fun CombatStatsSection(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .aspectRatio(1f)
                     .clickable(onClick = onSpeedClick)
                     .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(8.dp)
             ) {
                 Text(
                     text = distanceUnit.format(speedCells, strings = strings),
@@ -554,81 +538,67 @@ internal fun CombatStatsSection(
             }
         }
 
-        // RIGA 5: Bonus Competenza (Cerchio) + Ispirazione (Cerchio)
+        // RIGA 5: Bonus Competenza + Ispirazione (Rettangoli smussati affiancati)
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = containerModifier.height(circleRowHeight)
+            modifier = containerModifier
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .height(middleBarHeight)
+                    .clickable(onClick = onProfClick)
+                    .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Gold) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .clickable(onClick = onProfClick)
-                        .drawBehind { drawCircleTile(AppColors.Card, AppColors.Gold) }
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = CharacterRules.formatModifier(sheet.proficiency),
-                        color = AppColors.Text,
-                        fontSize = if (isCompact) 22.sp else 25.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = strings.proficiencyBonusTwoLines,
-                        color = AppColors.Gold,
-                        fontSize = labelFontSize,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        lineHeight = labelLineHeight,
-                        letterSpacing = 0.5.sp
-                    )
-                }
+                Text(
+                    text = CharacterRules.formatModifier(sheet.proficiency),
+                    color = AppColors.Text,
+                    fontSize = if (isCompact) 20.sp else 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = strings.proficiencyBonusTwoLines,
+                    color = AppColors.Gold,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = labelLineHeight,
+                    letterSpacing = 0.5.sp
+                )
             }
 
             val hasInspiration = sheet.inspiration
             val inspAccent = if (hasInspiration) AppColors.Teal else AppColors.Muted
             val inspFill = if (hasInspiration) AppColors.CardEquipped else AppColors.Card
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .height(middleBarHeight)
+                    .clickable(onClick = onInspirationClick)
+                    .drawBehind { drawChamferedBoxTile(inspFill, inspAccent) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .clickable(onClick = onInspirationClick)
-                        .drawBehind { drawCircleTile(inspFill, inspAccent) }
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = if (hasInspiration) "✦" else "✧",
-                        color = if (hasInspiration) AppColors.Teal else AppColors.Muted,
-                        fontSize = if (isCompact) 24.sp else 27.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = strings.inspirationUpper,
-                        color = inspAccent,
-                        fontSize = labelFontSize,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        letterSpacing = 0.5.sp
-                    )
-                }
+                Text(
+                    text = if (hasInspiration) "✦" else "✧",
+                    color = if (hasInspiration) AppColors.Teal else AppColors.Muted,
+                    fontSize = if (isCompact) 22.sp else 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = strings.inspirationUpper,
+                    color = inspAccent,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.5.sp
+                )
             }
         }
     }

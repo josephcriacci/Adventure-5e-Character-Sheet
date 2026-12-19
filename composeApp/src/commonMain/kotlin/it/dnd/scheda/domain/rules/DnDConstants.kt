@@ -43,7 +43,9 @@ object DnDConstants {
         "Restrained", "Sleep", "Stunned"
     )
 
-    val EQUIPMENT_TYPES = listOf("Weapon", "Armor", "Shield", "Consumable", "Other")
+    val EQUIPMENT_TYPES = listOf("Weapon", "Armor", "Shield", "Wearable", "Consumable", "Other")
+    val WEARABLE_CATEGORIES = listOf("Ring", "Head", "Neck", "Cloak", "Hands", "Feet", "Waist", "Body", "OtherWearable")
+    val WEARABLE_FILTER_SLOTS = listOf("Armor", "Shield") + WEARABLE_CATEGORIES
     val WEAPON_CATEGORIES = listOf("Simple", "Martial")
     val ARMOR_CATEGORIES = listOf("Light", "Medium", "Heavy", "Special")
     val WEAPON_TYPES = listOf("Melee", "Ranged")
