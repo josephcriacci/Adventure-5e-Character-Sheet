@@ -1135,4 +1135,20 @@ object StringsIt : AppStrings {
     override val autoFromCompendiumTag = "Auto"
     override val defensesManualHint = "I tag teal provengono in automatico da razza, classe o sottoclasse. Tocca per attivare/disattivare voci manuali (oro)."
     override fun activeConditionsCountShort(count: Int) = if (count == 1) "1 Condizione" else "$count Condizioni"
+
+    // Auto-evolution, custom class & spell slot deltas
+    override val autoEvolutionSubtitleOn =
+        "Razza, background, classi, slot, velocità e capacità evolvono automaticamente dal compendio."
+    override val autoEvolutionSubtitleOff =
+        "Modalità manuale: inserisci razza, background e classi custom senza tracciamento automatico."
+    override val customClassUpper = "CLASSE CUSTOM"
+    override val customClassNotTrackedHint = "Classe Custom · non tracciata dal compendio"
+    override val customizeClassUpper = "CUSTOMIZZA"
+    override val customizedBadgeUpper = "CUSTOMIZZATA"
+    override val resetDefaultsUpper = "RIPRISTINA"
+    override val classCustomizeSectionTitle = "Personalizzazione classe"
+    override fun castingAbilityRemapHint(fromAbility: String, toAbility: String) =
+        "Le capacità di classe basate su $fromAbility ora usano $toAbility."
+    override fun spellSlotBaseDelta(base: Int, bonusFormatted: String) = "Base $base ($bonusFormatted)"
+    override val resetSlotsBaseUpper = "RIPRISTINA BASE"
 }

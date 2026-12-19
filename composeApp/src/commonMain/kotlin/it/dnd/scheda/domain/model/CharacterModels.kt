@@ -27,7 +27,8 @@ data class HitDieEntry(
     val castingAbility: String = "int",
     val preparedSpellLimit: Int = 0,
     val preparedSpellBonus: Int = 0,
-    val cantripLimit: Int = 0
+    val cantripLimit: Int = 0,
+    val isCustomClass: Boolean = false
 )
 
 @Serializable
@@ -116,7 +117,9 @@ data class CharacterSheet(
     val deathSaveSuccesses: Int = 0,
     val deathSaveFailures: Int = 0,
     val pactSlotUsed: Int = 0,
+    val pactSlotMaxBonus: Int = 0,
     val pactSlotMaxOverride: Int? = null,
+    val slotMaxBonuses: Map<String, Int> = emptyMap(),
     val mysticArcanumUsed: Map<Int, Boolean> = emptyMap(),
     val initiativeBonus: Int = 0,
     val portraitUri: String = "",

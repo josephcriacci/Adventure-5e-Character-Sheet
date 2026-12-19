@@ -101,6 +101,22 @@ object SpellcastingProgression {
 
     fun isThirdCasterSubclass(subclassName: String): Boolean = thirdCasterKey(subclassName) != null
 
+    fun hasAutoTrackedSpellSlots(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): Boolean = hasAutoTrackedSpellSlots(sheet.effectiveHitDice, catalog, sheet.autoSyncCompendium)
+
+    fun hasAutoTrackedSpellSlots(
+        classEntries: List<HitDieEntry>,
+        catalog: MergedCharacterCatalog,
+        autoSyncCompendium: Boolean
+    ): Boolean {
+        if (!autoSyncCompendium || catalog.classes.isEmpty()) return false
+        val casters = classEntries.filter { it.isSpellcaster }
+        if (casters.isEmpty()) return false
+        return casters.none { it.isCustomClass || catalog.findClassByName(it.className) == null }
+    }
+
     /**
      * Returns standard 5e cantrips & known spells limits for a spellcasting class entry at its current level,
      * or null if the class is not a recognized standard caster (so custom classes keep user values).
@@ -109,7 +125,7 @@ object SpellcastingProgression {
         entry: HitDieEntry,
         catalog: MergedCharacterCatalog? = null
     ): ClassSpellLimits? {
-        if (!entry.isSpellcaster) return null
+        if (!entry.isSpellcaster || entry.isCustomClass) return null
         val lvl = entry.count.coerceIn(1, 20)
         val thirdKey = thirdCasterKey(entry.subclassName)
         val key = thirdKey ?: canonicalClassId(entry.className, catalog)
@@ -124,7 +140,7 @@ object SpellcastingProgression {
         catalog: MergedCharacterCatalog? = null
     ): PactMagicInfo? {
         val totalWarlockLevel = classEntries
-            .filter { it.isSpellcaster && canonicalClassId(it.className, catalog) == "warlock" }
+            .filter { it.isSpellcaster && !it.isCustomClass && canonicalClassId(it.className, catalog) == "warlock" }
             .sumOf { it.count.coerceIn(1, 20) }
             .coerceIn(0, 20)
         if (totalWarlockLevel <= 0) return null
@@ -149,11 +165,17 @@ object SpellcastingProgression {
         catalog: MergedCharacterCatalog? = null
     ): PactMagicInfo? {
         val base = pactMagicInfo(sheet.effectiveHitDice, catalog) ?: return null
-        val overrideMax = sheet.pactSlotMaxOverride
-        return if (overrideMax != null) {
-            base.copy(maxSlots = overrideMax.coerceIn(0, 99))
+        val useDelta = if (catalog != null) {
+            hasAutoTrackedSpellSlots(sheet, catalog)
         } else {
-            base
+            sheet.autoSyncCompendium && sheet.spellcastingClasses.none { it.isCustomClass }
+        }
+        return when {
+            useDelta && sheet.pactSlotMaxBonus != 0 ->
+                base.copy(maxSlots = (base.maxSlots + sheet.pactSlotMaxBonus).coerceIn(0, 99))
+            sheet.pactSlotMaxOverride != null ->
+                base.copy(maxSlots = sheet.pactSlotMaxOverride.coerceIn(0, 99))
+            else -> base
         }
     }
 
@@ -162,7 +184,7 @@ object SpellcastingProgression {
         catalog: MergedCharacterCatalog? = null
     ): List<Int> {
         val totalWarlockLevel = classEntries
-            .filter { it.isSpellcaster && canonicalClassId(it.className, catalog) == "warlock" }
+            .filter { it.isSpellcaster && !it.isCustomClass && canonicalClassId(it.className, catalog) == "warlock" }
             .sumOf { it.count.coerceIn(1, 20) }
         return buildList {
             if (totalWarlockLevel >= 11) add(6)
@@ -173,19 +195,16 @@ object SpellcastingProgression {
     }
 
     /**
-     * Computes combined standard 5e spell slots (levels 1..9) across all non-Warlock spellcasting
-     * classes, supporting single-class full/half/third casters and 5e multiclassing rules.
-     * Warlock Pact Magic slots are tracked separately via [pactMagicInfo].
-     * Existing `used` slot counts are preserved and clamped to the new maximums.
+     * Computes base standard 5e spell slot maximums (levels 1..9) across all non-Warlock, non-custom
+     * spellcasting classes, supporting single-class full/half/third casters and 5e multiclassing rules.
      */
-    fun computeSpellSlots(
+    fun computeBaseSpellSlots(
         classEntries: List<HitDieEntry>,
-        existingSlots: Map<String, SpellSlot>,
         catalog: MergedCharacterCatalog? = null
-    ): Map<String, SpellSlot> {
+    ): Map<Int, Int> {
         val slotMax = IntArray(9)
 
-        val casters = classEntries.filter { it.isSpellcaster }
+        val casters = classEntries.filter { it.isSpellcaster && !it.isCustomClass }
         val standardCasters = mutableListOf<Pair<HitDieEntry, String>>()
 
         casters.forEach { entry ->
@@ -201,8 +220,8 @@ object SpellcastingProgression {
             val thirdKey = thirdCasterKey(entry.subclassName)
             val effectiveLevel = when {
                 thirdKey != null -> if (lvl < 3) 0 else (lvl + 2) / 3
-                clsId == "artificer" -> (lvl + 1) / 2
-                clsId == "paladin" || clsId == "ranger" || entry.isHalfCaster -> if (lvl < 2) 0 else (lvl + 1) / 2
+                clsId == "artificer" && entry.isHalfCaster -> (lvl + 1) / 2
+                (clsId == "paladin" && entry.isHalfCaster) || clsId == "ranger" || entry.isHalfCaster -> if (lvl < 2) 0 else (lvl + 1) / 2
                 else -> lvl
             }.coerceIn(0, 20)
             val row = STANDARD_SLOTS[effectiveLevel]
@@ -214,8 +233,8 @@ object SpellcastingProgression {
                 val thirdKey = thirdCasterKey(entry.subclassName)
                 effectiveLevel += when {
                     thirdKey != null -> lvl / 3
-                    clsId == "artificer" -> (lvl + 1) / 2
-                    clsId == "paladin" || clsId == "ranger" || entry.isHalfCaster -> lvl / 2
+                    clsId == "artificer" && entry.isHalfCaster -> (lvl + 1) / 2
+                    (clsId == "paladin" && entry.isHalfCaster) || clsId == "ranger" || entry.isHalfCaster -> lvl / 2
                     else -> lvl
                 }
             }
@@ -223,9 +242,26 @@ object SpellcastingProgression {
             for (i in 0 until 9) slotMax[i] += row[i]
         }
 
+        return (1..9).associateWith { spellLevel -> slotMax[spellLevel - 1] }
+    }
+
+    /**
+     * Computes combined standard 5e spell slots (levels 1..9) across all non-Warlock spellcasting
+     * classes, applying optional signed manual deltas ([slotMaxBonuses]).
+     * Warlock Pact Magic slots are tracked separately via [pactMagicInfo].
+     * Existing `used` slot counts are preserved and clamped to the new maximums.
+     */
+    fun computeSpellSlots(
+        classEntries: List<HitDieEntry>,
+        existingSlots: Map<String, SpellSlot>,
+        catalog: MergedCharacterCatalog? = null,
+        slotMaxBonuses: Map<String, Int> = emptyMap()
+    ): Map<String, SpellSlot> {
+        val baseByLevel = computeBaseSpellSlots(classEntries, catalog)
         return (1..9).associate { spellLevel ->
             val key = spellLevel.toString()
-            val max = slotMax[spellLevel - 1]
+            val baseMax = baseByLevel[spellLevel] ?: 0
+            val max = (baseMax + (slotMaxBonuses[key] ?: 0)).coerceIn(0, 99)
             val prevUsed = existingSlots[key]?.used ?: 0
             key to SpellSlot(max = max, used = prevUsed.coerceIn(0, max))
         }

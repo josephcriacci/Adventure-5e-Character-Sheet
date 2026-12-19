@@ -733,6 +733,19 @@ interface AppStrings {
     val autoFromCompendiumTag: String
     val defensesManualHint: String
     fun activeConditionsCountShort(count: Int): String
+
+    // Auto-evolution, custom class & spell slot deltas
+    val autoEvolutionSubtitleOn: String
+    val autoEvolutionSubtitleOff: String
+    val customClassUpper: String
+    val customClassNotTrackedHint: String
+    val customizeClassUpper: String
+    val customizedBadgeUpper: String
+    val resetDefaultsUpper: String
+    val classCustomizeSectionTitle: String
+    fun castingAbilityRemapHint(fromAbility: String, toAbility: String): String
+    fun spellSlotBaseDelta(base: Int, bonusFormatted: String): String
+    val resetSlotsBaseUpper: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

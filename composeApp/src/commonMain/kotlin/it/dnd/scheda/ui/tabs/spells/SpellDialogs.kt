@@ -205,7 +205,13 @@ internal fun SpellDetailsDialog(
     }
 
     val isTrackable = remember(spell) { SpellDurationRules.isTrackableSpell(spell) }
-    val pactInfo = remember(sheet.effectiveHitDice, sheet.pactSlotMaxOverride, characterCatalog) {
+    val pactInfo = remember(
+        sheet.effectiveHitDice,
+        sheet.pactSlotMaxBonus,
+        sheet.pactSlotMaxOverride,
+        sheet.autoSyncCompendium,
+        characterCatalog
+    ) {
         SpellcastingProgression.effectivePactMagicInfo(sheet, characterCatalog)
     }
     val arcanumLevels = remember(sheet.effectiveHitDice, characterCatalog) {

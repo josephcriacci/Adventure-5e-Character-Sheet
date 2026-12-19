@@ -99,8 +99,12 @@ fun FeaturesTabContent(
     val activeClassName = CharacterRules.classDisplayName(activeClass, activeClassIndex, strings)
     val activeClassLevel = activeClass.count.coerceIn(1, 20)
 
-    val matchedClass = remember(catalog, activeClass.className) {
-        catalog.findClassByName(activeClass.className)
+    val matchedClass = remember(catalog, activeClass.className, activeClass.isCustomClass, sheet.autoSyncCompendium) {
+        if (sheet.autoSyncCompendium && catalog.classes.isNotEmpty() && !activeClass.isCustomClass) {
+            catalog.findClassByName(activeClass.className)
+        } else {
+            null
+        }
     }
     val canChooseSubclass = matchedClass != null &&
         matchedClass.subclasses.isNotEmpty() &&
@@ -163,7 +167,16 @@ fun FeaturesTabContent(
                 updated
             }
         }
-        val updatedSlots = SpellcastingProgression.computeSpellSlots(updatedEntries, currentSheet.slots, catalog)
+        val updatedSlots = if (SpellcastingProgression.hasAutoTrackedSpellSlots(updatedEntries, catalog, currentSheet.autoSyncCompendium)) {
+            SpellcastingProgression.computeSpellSlots(
+                classEntries = updatedEntries,
+                existingSlots = currentSheet.slots,
+                catalog = catalog,
+                slotMaxBonuses = currentSheet.slotMaxBonuses
+            )
+        } else {
+            currentSheet.slots
+        }
         val updatedFeatures = CharacterCompendiumSync.syncFeatures(
             existingFeatures = currentSheet.features,
             raceName = currentSheet.race,
@@ -801,7 +814,19 @@ fun FeaturesTabContent(
                 if (shouldAdd) {
                     val already = list.any { it.sourceTag.equals(exactTag, ignoreCase = true) }
                     if (!already) {
-                        list.add(option.toFeatureItem(classId = activeClass.id, sourceTag = exactTag))
+                        val baseOpt = option.toFeatureItem(classId = activeClass.id, sourceTag = exactTag)
+                        val mappedOpt = if (matchedClass != null) {
+                            baseOpt.copy(
+                                useScaling = CharacterCompendiumSync.remapClassAbility(
+                                    baseOpt.useScaling,
+                                    matchedClass,
+                                    activeClass
+                                )
+                            )
+                        } else {
+                            baseOpt
+                        }
+                        list.add(mappedOpt)
                         currentOnUpdateSheet(currentSheet.copy(features = list))
                     }
                 } else {

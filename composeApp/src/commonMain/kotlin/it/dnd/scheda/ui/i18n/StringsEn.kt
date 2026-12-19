@@ -1129,4 +1129,20 @@ object StringsEn : AppStrings {
     override val autoFromCompendiumTag = "Auto"
     override val defensesManualHint = "Teal tags come automatically from race, class, or subclass. Tap to toggle manual entries (Gold)."
     override fun activeConditionsCountShort(count: Int) = if (count == 1) "1 Condition" else "$count Conditions"
+
+    // Auto-evolution, custom class & spell slot deltas
+    override val autoEvolutionSubtitleOn =
+        "Race, background, classes, slots, speeds, and features evolve automatically from the compendium."
+    override val autoEvolutionSubtitleOff =
+        "Manual mode: enter race, background, and custom classes with no automatic tracking."
+    override val customClassUpper = "CUSTOM CLASS"
+    override val customClassNotTrackedHint = "Custom Class · not tracked by compendium"
+    override val customizeClassUpper = "CUSTOMIZE"
+    override val customizedBadgeUpper = "CUSTOMIZED"
+    override val resetDefaultsUpper = "RESET"
+    override val classCustomizeSectionTitle = "Class customization"
+    override fun castingAbilityRemapHint(fromAbility: String, toAbility: String) =
+        "Class features scaling on $fromAbility now use $toAbility."
+    override fun spellSlotBaseDelta(base: Int, bonusFormatted: String) = "Base $base ($bonusFormatted)"
+    override val resetSlotsBaseUpper = "RESET BASE"
 }

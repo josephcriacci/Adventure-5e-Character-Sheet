@@ -163,13 +163,20 @@ fun SpellsTabContent(
         SpellSlotsCard(
             sheet = sheet,
             characterCatalog = characterCatalog,
-            onSaveAllSlots = { nextSlots, nextPactMaxOverride ->
-                val effectiveMaxPact = nextPactMaxOverride
-                    ?: SpellcastingProgression.pactMagicInfo(currentSheet.effectiveHitDice, characterCatalog)?.maxSlots
-                    ?: 0
+            onSaveAllSlots = { nextSlots, nextBonuses, nextPactBonus, nextPactMaxOverride ->
+                val basePactMax = SpellcastingProgression.pactMagicInfo(currentSheet.effectiveHitDice, characterCatalog)?.maxSlots ?: 0
+                val hasAuto = SpellcastingProgression.hasAutoTrackedSpellSlots(currentSheet, characterCatalog)
+                val effectiveMaxPact = when {
+                    basePactMax <= 0 && nextPactMaxOverride == null -> 0
+                    hasAuto -> (basePactMax + nextPactBonus).coerceIn(0, 99)
+                    nextPactMaxOverride != null -> nextPactMaxOverride.coerceIn(0, 99)
+                    else -> basePactMax
+                }
                 currentOnUpdateSheet(
                     currentSheet.copy(
                         slots = nextSlots,
+                        slotMaxBonuses = nextBonuses,
+                        pactSlotMaxBonus = nextPactBonus,
                         pactSlotMaxOverride = nextPactMaxOverride,
                         pactSlotUsed = currentSheet.pactSlotUsed.coerceIn(0, maxOf(0, effectiveMaxPact))
                     )
@@ -318,8 +325,12 @@ fun SpellsTabContent(
                 .map { it.name.trim().lowercase(strings.locale) }
                 .toSet()
         }
-        val matchedClass = remember(characterCatalog, activeCaster.className) {
-            characterCatalog.findClassByName(activeCaster.className)
+        val matchedClass = remember(characterCatalog, activeCaster.className, activeCaster.isCustomClass, sheet.autoSyncCompendium) {
+            if (sheet.autoSyncCompendium && !activeCaster.isCustomClass) {
+                characterCatalog.findClassByName(activeCaster.className)
+            } else {
+                null
+            }
         }
         val matchedSub = remember(characterCatalog, matchedClass, activeCaster.subclassName) {
             characterCatalog.findSubclass(matchedClass, activeCaster.subclassName)

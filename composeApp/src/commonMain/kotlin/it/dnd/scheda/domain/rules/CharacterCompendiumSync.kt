@@ -150,6 +150,34 @@ object CharacterCompendiumSync {
         "wizard" to listOf(2, 6, 10, 14)
     )
 
+    fun defaultCastingAbilityFor(compClass: CompendiumClass, subclassName: String = ""): String {
+        if (compClass.isSpellcaster && compClass.castingAbility in DnDConstants.ABILITY_KEYS) {
+            return compClass.castingAbility
+        }
+        if (SpellcastingProgression.isThirdCasterSubclass(subclassName)) return "int"
+        return ""
+    }
+
+    fun defaultIsSpellcasterFor(compClass: CompendiumClass, subclassName: String = ""): Boolean =
+        compClass.isSpellcaster || SpellcastingProgression.isThirdCasterSubclass(subclassName)
+
+    fun defaultIsPreparedCasterFor(compClass: CompendiumClass, subclassName: String = ""): Boolean =
+        if (SpellcastingProgression.isThirdCasterSubclass(subclassName)) false else compClass.isPreparedCaster
+
+    fun defaultIsHalfCasterFor(compClass: CompendiumClass, subclassName: String = ""): Boolean =
+        if (SpellcastingProgression.isThirdCasterSubclass(subclassName)) false else compClass.isHalfCaster
+
+    fun remapClassAbility(rawAbilityKey: String, compClass: CompendiumClass, entry: HitDieEntry): String {
+        if (entry.isCustomClass || !entry.isSpellcaster) return rawAbilityKey
+        val orig = defaultCastingAbilityFor(compClass, entry.subclassName)
+        val eff = entry.castingAbility.trim().lowercase(Locale.ROOT)
+        return if (orig in DnDConstants.ABILITY_KEYS && eff in DnDConstants.ABILITY_KEYS && rawAbilityKey.trim().equals(orig, ignoreCase = true)) {
+            eff
+        } else {
+            rawAbilityKey
+        }
+    }
+
     fun subclassFeatureLevelsFor(compClass: CompendiumClass): List<Int> {
         if (compClass.subclassFeatureLevels.isNotEmpty()) {
             return compClass.subclassFeatureLevels.map { it.coerceIn(1, 20) }.distinct().sorted()
@@ -380,6 +408,7 @@ object CharacterCompendiumSync {
         }
 
         classEntries.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
             val level = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className)
             if (compClass != null) {
@@ -387,13 +416,12 @@ object CharacterCompendiumSync {
                     .filter { it.minLevel <= level }
                     .forEach { feat ->
                         val tag = "cls:${entry.id}:${compClass.id}:${featureKey(feat)}"
-                        desired.add(
-                            feat.toFeatureItem(
-                                category = "Class Feature",
-                                classId = entry.id,
-                                sourceTag = tag
-                            )
+                        val baseItem = feat.toFeatureItem(
+                            category = "Class Feature",
+                            classId = entry.id,
+                            sourceTag = tag
                         )
+                        desired.add(baseItem.copy(useScaling = remapClassAbility(baseItem.useScaling, compClass, entry)))
                     }
                 val compSub = catalog.findSubclass(compClass, entry.subclassName)
                 if (compSub != null) {
@@ -402,13 +430,12 @@ object CharacterCompendiumSync {
                             .filter { it.minLevel <= level }
                             .forEach { feat ->
                                 val tag = "sub:${entry.id}:${compSub.id}:${featureKey(feat)}"
-                                desired.add(
-                                    feat.toFeatureItem(
-                                        category = "Class Feature",
-                                        classId = entry.id,
-                                        sourceTag = tag
-                                    )
+                                val baseItem = feat.toFeatureItem(
+                                    category = "Class Feature",
+                                    classId = entry.id,
+                                    sourceTag = tag
                                 )
+                                desired.add(baseItem.copy(useScaling = remapClassAbility(baseItem.useScaling, compClass, entry)))
                             }
                     } else {
                         subclassFeatureLevelsFor(compClass)
@@ -438,13 +465,12 @@ object CharacterCompendiumSync {
                             .filter { it.minLevel <= level }
                             .forEach { feat ->
                                 val tag = "subvar:${entry.id}:${compSub.id}:${compVariant.id}:${featureKey(feat)}"
-                                desired.add(
-                                    feat.toFeatureItem(
-                                        category = "Class Feature",
-                                        classId = entry.id,
-                                        sourceTag = tag
-                                    )
+                                val baseItem = feat.toFeatureItem(
+                                    category = "Class Feature",
+                                    classId = entry.id,
+                                    sourceTag = tag
                                 )
+                                desired.add(baseItem.copy(useScaling = remapClassAbility(baseItem.useScaling, compClass, entry)))
                             }
                     }
                 }
@@ -452,17 +478,24 @@ object CharacterCompendiumSync {
         }
 
         val validPoolKeys = mutableSetOf<Pair<String, String>>()
+        val optScalingByTag = mutableMapOf<String, String>()
         classEntries.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
             val level = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className)
             if (compClass != null) {
-                compClass.featurePools
-                    .filter { it.maxChoicesForLevel(level) > 0 }
-                    .forEach { pool -> validPoolKeys.add(entry.id to pool.id.lowercase(Locale.ROOT)) }
                 val compSub = catalog.findSubclass(compClass, entry.subclassName)
-                compSub?.featurePools
-                    ?.filter { it.maxChoicesForLevel(level) > 0 }
-                    ?.forEach { pool -> validPoolKeys.add(entry.id to pool.id.lowercase(Locale.ROOT)) }
+                val allPools = compClass.featurePools + compSub?.featurePools.orEmpty()
+                allPools
+                    .filter { it.maxChoicesForLevel(level) > 0 }
+                    .forEach { pool ->
+                        val poolIdLow = pool.id.lowercase(Locale.ROOT)
+                        validPoolKeys.add(entry.id to poolIdLow)
+                        pool.options.forEach { opt ->
+                            val optTag = "opt:${entry.id}:$poolIdLow:${opt.id.lowercase(Locale.ROOT)}".lowercase(Locale.ROOT)
+                            optScalingByTag[optTag] = remapClassAbility(opt.useScaling, compClass, entry)
+                        }
+                    }
             }
         }
 
@@ -471,7 +504,7 @@ object CharacterCompendiumSync {
 
         // Keep all manual features (blank sourceTag), still-valid auto-generated features,
         // and user-chosen pool options (opt:<entryId>:<poolId>:<optId>) whose pool is still active.
-        // Backfill newly added threshold/level_x5 scaling rules onto existing unedited compendium features.
+        // Backfill newly added threshold/level_x5 scaling rules and ability remaps onto unedited compendium features.
         val kept = existingFeatures.filter { feat ->
             val tag = feat.sourceTag.trim()
             if (tag.isBlank() || tag in desiredTags) {
@@ -492,18 +525,22 @@ object CharacterCompendiumSync {
                     feat.useScaling != target.useScaling
                 val needsDailyUseBackfill = feat.isPassive && !target.isPassive && !target.unlimitedUses && target.baseUses > 0
                 val needsValueBackfill = target.valueByLevel.isNotEmpty() && feat.valueByLevel != target.valueByLevel
+                val needsAbilityRemap = target.useScaling in DnDConstants.ABILITY_KEYS &&
+                    feat.useScaling in DnDConstants.ABILITY_KEYS &&
+                    feat.useScaling != target.useScaling
                 if (
                     needsThresholdBackfill ||
                     needsRechargeBackfill ||
                     needsMultiplierBackfill ||
                     needsProfBackfill ||
                     needsDailyUseBackfill ||
-                    needsValueBackfill
+                    needsValueBackfill ||
+                    needsAbilityRemap
                 ) {
                     feat.copy(
                         isPassive = if (needsProfBackfill || needsDailyUseBackfill) target.isPassive else feat.isPassive,
                         unlimitedUses = if (needsProfBackfill || needsDailyUseBackfill) target.unlimitedUses else feat.unlimitedUses,
-                        useScaling = if (needsThresholdBackfill || needsMultiplierBackfill || needsProfBackfill || needsDailyUseBackfill) {
+                        useScaling = if (needsThresholdBackfill || needsMultiplierBackfill || needsProfBackfill || needsDailyUseBackfill || needsAbilityRemap) {
                             target.useScaling
                         } else {
                             feat.useScaling
@@ -518,6 +555,15 @@ object CharacterCompendiumSync {
                         rechargeByLevel = if (needsRechargeBackfill) target.rechargeByLevel else feat.rechargeByLevel,
                         valueByLevel = if (needsValueBackfill) target.valueByLevel else feat.valueByLevel
                     )
+                } else {
+                    feat
+                }
+            } else if (feat.sourceTag.trim().startsWith("opt:") && !feat.customText) {
+                val mappedOptScaling = optScalingByTag[feat.sourceTag.trim().lowercase(Locale.ROOT)]
+                if (mappedOptScaling != null && mappedOptScaling in DnDConstants.ABILITY_KEYS &&
+                    feat.useScaling in DnDConstants.ABILITY_KEYS && feat.useScaling != mappedOptScaling
+                ) {
+                    feat.copy(useScaling = mappedOptScaling)
                 } else {
                     feat
                 }
@@ -665,6 +711,7 @@ object CharacterCompendiumSync {
             ?: sheet.background
 
         val localizedHitDice = sheet.hitDice.map { entry ->
+            if (entry.isCustomClass) return@map entry
             val clsId = classNameToId[entry.className.trim().lowercase(Locale.ROOT)]
             val targetCls = clsId?.let { targetClassesById[it] }
             val nextClassName = targetCls?.name ?: entry.className
@@ -990,6 +1037,7 @@ object CharacterCompendiumSync {
 
         val desired = mutableListOf<Pair<SpellItem, CompendiumSubclassSpellGrant>>()
         classEntries.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
             val level = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className) ?: return@forEach
             val compSub = catalog.findSubclass(compClass, entry.subclassName) ?: return@forEach
@@ -1191,7 +1239,7 @@ object CharacterCompendiumSync {
             }
         }
 
-        if (catalog.races.isEmpty() && catalog.classes.isEmpty()) {
+        if (!sheet.autoSyncCompendium || (catalog.races.isEmpty() && catalog.classes.isEmpty())) {
             val baseWalkPenalized = maxOf(0, sheet.speed - armorStrPenalty)
             val (ew, es, ec, ef) = applyExh(baseWalkPenalized, sheet.swimSpeed, sheet.climbSpeed, sheet.flySpeed)
             return EffectiveSpeeds(
@@ -1299,6 +1347,7 @@ object CharacterCompendiumSync {
         var anyModifierApplied = false
 
         sheet.effectiveHitDice.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
             val lvl = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className)
             val compSub = catalog.findSubclass(compClass, entry.subclassName)
@@ -1441,7 +1490,7 @@ object CharacterCompendiumSync {
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog
     ): CharacterSheet {
-        if (catalog.findRaceByName(sheet.race) == null) return sheet
+        if (!sheet.autoSyncCompendium || catalog.findRaceByName(sheet.race) == null) return sheet
         val eff = computeEffectiveSpeeds(sheet, catalog, applyExhaustion = false, applyArmorPenalty = false)
         return if (
             sheet.speed != eff.walkCells ||
@@ -1465,7 +1514,7 @@ object CharacterCompendiumSync {
         catalog: MergedCharacterCatalog
     ): EffectiveInitiative {
         val baseTotal = CharacterRules.initiativeTotal(sheet)
-        if (catalog.races.isEmpty() && catalog.classes.isEmpty()) {
+        if (!sheet.autoSyncCompendium || (catalog.races.isEmpty() && catalog.classes.isEmpty())) {
             return EffectiveInitiative(total = baseTotal, autoBonus = 0)
         }
 
@@ -1501,14 +1550,15 @@ object CharacterCompendiumSync {
         }
 
         sheet.effectiveHitDice.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
             val lvl = entry.count.coerceIn(1, 20)
-            val compClass = catalog.findClassByName(entry.className)
+            val compClass = catalog.findClassByName(entry.className) ?: return@forEach
             val compSub = catalog.findSubclass(compClass, entry.subclassName)
-            compClass?.initiativeBonuses?.filter { it.minLevel <= lvl }?.forEach { b ->
-                considerBonus(compClass.name, b)
+            compClass.initiativeBonuses.filter { it.minLevel <= lvl }.forEach { b ->
+                considerBonus(compClass.name, b.copy(abilityKey = remapClassAbility(b.abilityKey, compClass, entry)))
             }
             compSub?.initiativeBonuses?.filter { it.minLevel <= lvl }?.forEach { b ->
-                considerBonus(compSub.name, b)
+                considerBonus(compSub.name, b.copy(abilityKey = remapClassAbility(b.abilityKey, compClass, entry)))
             }
         }
 
@@ -1533,12 +1583,13 @@ object CharacterCompendiumSync {
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog
     ): EffectiveSaveModifiers {
-        if (catalog.classes.isEmpty()) return EffectiveSaveModifiers()
+        if (!sheet.autoSyncCompendium || catalog.classes.isEmpty()) return EffectiveSaveModifiers()
         var grantAll = false
         var allBonus = 0
         val sources = mutableListOf<String>()
 
         sheet.effectiveHitDice.forEach { entry ->
+            if (entry.isCustomClass) return@forEach
             val lvl = entry.count.coerceIn(1, 20)
             val compClass = catalog.findClassByName(entry.className) ?: return@forEach
             val compSub = catalog.findSubclass(compClass, entry.subclassName)
@@ -1549,8 +1600,9 @@ object CharacterCompendiumSync {
                     grantAll = true
                     if (lbl !in sources) sources.add(lbl)
                 }
-                if (mod.bonusAbilityKey in DnDConstants.ABILITY_KEYS) {
-                    val delta = maxOf(mod.minBonus, CharacterRules.abilityModifier(sheet, mod.bonusAbilityKey))
+                val mappedKey = remapClassAbility(mod.bonusAbilityKey, compClass, entry)
+                if (mappedKey in DnDConstants.ABILITY_KEYS) {
+                    val delta = maxOf(mod.minBonus, CharacterRules.abilityModifier(sheet, mappedKey))
                     if (delta != 0) {
                         allBonus += delta
                         sources.add("$lbl (${CharacterRules.formatModifier(delta)})")
@@ -1631,6 +1683,7 @@ object CharacterCompendiumSync {
                 .toSet()
 
             sheet.effectiveHitDice.forEach { entry ->
+                if (entry.isCustomClass) return@forEach
                 val lvl = entry.count.coerceIn(1, 20)
                 val compClass = catalog.findClassByName(entry.className) ?: return@forEach
                 collectGrants(compClass.name, lvl, compClass.senses, compClass.defenses)
@@ -2021,6 +2074,7 @@ object CharacterCompendiumSync {
         catalog: MergedCharacterCatalog
     ): CharacterSheet {
         val firstClass = sheet.effectiveHitDice.firstOrNull() ?: return sheet
+        if (firstClass.isCustomClass) return sheet
         val rawName = firstClass.className.trim()
         if (rawName.isEmpty()) return sheet
         val compClass = catalog.findClassByName(rawName)
@@ -2203,7 +2257,8 @@ object CharacterCompendiumSync {
         // 1. Starting equipment for First Class
         if (includeClass) {
             val firstClass = sheet.effectiveHitDice.firstOrNull()
-            val className = firstClass?.className?.trim().orEmpty()
+            if (firstClass != null && !firstClass.isCustomClass) {
+            val className = firstClass.className.trim()
             val compClass = catalog.findClassByName(className)
             val classId = compClass?.id?.ifBlank { slug(compClass.name) }
                 ?: SpellcastingProgression.canonicalClassId(className).takeIf { className.isNotEmpty() }
@@ -2237,6 +2292,7 @@ object CharacterCompendiumSync {
                     }
                     grantedTags.add(clsGrantKey)
                 }
+            }
             }
         }
 

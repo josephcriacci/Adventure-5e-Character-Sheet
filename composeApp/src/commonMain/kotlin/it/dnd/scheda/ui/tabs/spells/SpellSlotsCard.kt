@@ -2,6 +2,7 @@ package it.dnd.scheda.ui.tabs.spells
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,10 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.SpellSlot
+import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.ui.components.SectionCard
@@ -27,17 +30,38 @@ import it.dnd.scheda.ui.theme.AppColors
 internal fun SpellSlotsCard(
     sheet: CharacterSheet,
     characterCatalog: MergedCharacterCatalog,
-    onSaveAllSlots: (Map<String, SpellSlot>, Int?) -> Unit,
+    onSaveAllSlots: (
+        slots: Map<String, SpellSlot>,
+        slotMaxBonuses: Map<String, Int>,
+        pactSlotMaxBonus: Int,
+        pactSlotMaxOverride: Int?
+    ) -> Unit,
     onUpdateSlot: (level: Int, updated: SpellSlot) -> Unit,
     onUpdatePactUsed: (Int) -> Unit,
     onToggleArcanum: (level: Int, used: Boolean) -> Unit
 ) {
     val strings = LocalStrings.current
     val slots = sheet.slots
+    val hasAutoTrackedSlots = remember(sheet.effectiveHitDice, sheet.autoSyncCompendium, characterCatalog) {
+        SpellcastingProgression.hasAutoTrackedSpellSlots(sheet, characterCatalog)
+    }
+    val baseSlots = remember(sheet.effectiveHitDice, characterCatalog, hasAutoTrackedSlots) {
+        if (hasAutoTrackedSlots) {
+            SpellcastingProgression.computeBaseSpellSlots(sheet.effectiveHitDice, characterCatalog)
+        } else {
+            emptyMap()
+        }
+    }
     val basePactInfo = remember(sheet.effectiveHitDice, characterCatalog) {
         SpellcastingProgression.pactMagicInfo(sheet.effectiveHitDice, characterCatalog)
     }
-    val pactInfo = remember(sheet.effectiveHitDice, sheet.pactSlotMaxOverride, characterCatalog) {
+    val pactInfo = remember(
+        sheet.effectiveHitDice,
+        sheet.pactSlotMaxBonus,
+        sheet.pactSlotMaxOverride,
+        sheet.autoSyncCompendium,
+        characterCatalog
+    ) {
         SpellcastingProgression.effectivePactMagicInfo(sheet, characterCatalog)
     }
     val arcanumLevels = remember(sheet.effectiveHitDice, characterCatalog) {
@@ -73,13 +97,31 @@ internal fun SpellSlotsCard(
                     val oldUsed = slots[lvl.toString()]?.used ?: 0
                     lvl.toString() to SpellSlot(max = newMax, used = oldUsed.coerceIn(0, newMax))
                 }
-                val nextPactOverride = if (basePactInfo != null) {
-                    val clampedPactMax = tempPactMax.coerceIn(0, 99)
-                    if (clampedPactMax != basePactInfo.maxSlots) clampedPactMax else null
+                val nextBonuses: Map<String, Int>
+                val nextPactBonus: Int
+                val nextPactOverride: Int?
+                if (hasAutoTrackedSlots) {
+                    nextBonuses = (1..9).mapNotNull { lvl ->
+                        val delta = (tempMaxSlots[lvl] ?: 0).coerceIn(0, 99) - (baseSlots[lvl] ?: 0)
+                        if (delta != 0) lvl.toString() to delta else null
+                    }.toMap()
+                    nextPactBonus = if (basePactInfo != null) {
+                        tempPactMax.coerceIn(0, 99) - basePactInfo.maxSlots
+                    } else {
+                        0
+                    }
+                    nextPactOverride = null
                 } else {
-                    sheet.pactSlotMaxOverride
+                    nextBonuses = emptyMap()
+                    nextPactBonus = 0
+                    nextPactOverride = if (basePactInfo != null) {
+                        val clampedPactMax = tempPactMax.coerceIn(0, 99)
+                        if (clampedPactMax != basePactInfo.maxSlots) clampedPactMax else null
+                    } else {
+                        sheet.pactSlotMaxOverride
+                    }
                 }
-                onSaveAllSlots(nextSlots, nextPactOverride)
+                onSaveAllSlots(nextSlots, nextBonuses, nextPactBonus, nextPactOverride)
                 isEditing = false
             }
         }
@@ -87,12 +129,23 @@ internal fun SpellSlotsCard(
         if (pactInfo != null) {
             val pactUsed = sheet.pactSlotUsed.coerceIn(0, pactInfo.maxSlots)
             val pactRemaining = (pactInfo.maxSlots - pactUsed).coerceAtLeast(0)
+            val pactDelta = if (hasAutoTrackedSlots && basePactInfo != null) {
+                (if (isEditing) tempPactMax else pactInfo.maxSlots) - basePactInfo.maxSlots
+            } else {
+                0
+            }
+            val pactBorderColor = when {
+                pactDelta > 0 -> AppColors.Gold
+                pactDelta < 0 -> AppColors.RedAccent
+                isEditing -> AppColors.Gold
+                else -> AppColors.Gold.copy(alpha = 0.55f)
+            }
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = AppColors.CardEquipped,
                 border = BorderStroke(
-                    width = if (isEditing) 1.5.dp else 1.dp,
-                    color = if (isEditing) AppColors.Gold else AppColors.Gold.copy(alpha = 0.55f)
+                    width = if (isEditing || pactDelta != 0) 1.5.dp else 1.dp,
+                    color = pactBorderColor
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -120,6 +173,17 @@ internal fun SpellSlotsCard(
                             color = if (isEditing) AppColors.Gold else AppColors.Muted,
                             fontSize = 11.5.sp
                         )
+                        if (pactDelta != 0 && basePactInfo != null) {
+                            Text(
+                                text = strings.spellSlotBaseDelta(
+                                    basePactInfo.maxSlots,
+                                    CharacterRules.formatModifier(pactDelta)
+                                ),
+                                color = if (pactDelta > 0) AppColors.Gold else AppColors.RedAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                     Text(
                         text = if (isEditing) tempPactMax.toString() else "$pactRemaining / ${pactInfo.maxSlots}",
@@ -228,18 +292,50 @@ internal fun SpellSlotsCard(
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
-            Text(
-                text = if (isEditing) strings.spellSlotsEditHint else strings.spellSlotsViewHint,
-                color = AppColors.Muted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            val hasAnyBaseDelta = isEditing && hasAutoTrackedSlots && (
+                (1..9).any { lvl -> (tempMaxSlots[lvl] ?: 0) != (baseSlots[lvl] ?: 0) } ||
+                    (basePactInfo != null && tempPactMax != basePactInfo.maxSlots)
+                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            ) {
+                Text(
+                    text = if (isEditing) strings.spellSlotsEditHint else strings.spellSlotsViewHint,
+                    color = AppColors.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (hasAnyBaseDelta) {
+                    Surface(
+                        onClick = {
+                            tempMaxSlots = (1..9).associateWith { baseSlots[it] ?: 0 }
+                            tempPactMax = basePactInfo?.maxSlots ?: 0
+                        },
+                        shape = RoundedCornerShape(7.dp),
+                        color = AppColors.Teal.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = strings.resetSlotsBaseUpper,
+                            color = AppColors.Teal,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
 
             for (row in 0 until 3) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                         .padding(bottom = if (row < 2) 8.dp else 0.dp)
                 ) {
                     for (col in 0 until 3) {
@@ -252,13 +348,16 @@ internal fun SpellSlotsCard(
                             slot = slot,
                             isEditing = isEditing,
                             tempMax = tempMax,
+                            baseMax = if (hasAutoTrackedSlots) (baseSlots[lvl] ?: 0) else null,
                             onChangeTempMax = { newMax ->
                                 tempMaxSlots = tempMaxSlots.toMutableMap().apply {
                                     put(lvl, newMax.coerceIn(0, 99))
                                 }
                             },
                             onUpdate = { onUpdateSlot(lvl, it) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                     }
                 }
@@ -273,6 +372,7 @@ private fun SpellSlotCell(
     slot: SpellSlot,
     isEditing: Boolean,
     tempMax: Int,
+    baseMax: Int?,
     onChangeTempMax: (Int) -> Unit,
     onUpdate: (SpellSlot) -> Unit,
     modifier: Modifier = Modifier
@@ -281,28 +381,52 @@ private fun SpellSlotCell(
     val max = maxOf(0, slot.max)
     val used = slot.used.coerceIn(0, max)
     val remaining = max - used
+    val delta = if (baseMax != null) (if (isEditing) tempMax else max) - baseMax else 0
+    val hasDelta = baseMax != null && delta != 0
+    val deltaColor = if (delta > 0) AppColors.Gold else AppColors.RedAccent
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .background(
                 color = if (isEditing) AppColors.CardEquipped else AppColors.CardLight,
                 shape = RoundedCornerShape(12.dp)
             )
+            .then(
+                if (hasDelta) {
+                    Modifier.border(1.dp, deltaColor.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
-        Text(
-            text = if (isEditing) tempMax.toString() else remaining.toString(),
-            color = if (isEditing) AppColors.Gold else AppColors.Teal,
-            fontSize = 23.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = if (isEditing) strings.spellSlotMaxShort(level) else strings.spellSlotLevel(level),
-            color = AppColors.Muted,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = if (isEditing) tempMax.toString() else remaining.toString(),
+                color = if (isEditing) AppColors.Gold else AppColors.Teal,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = if (isEditing) strings.spellSlotMaxShort(level) else strings.spellSlotLevel(level),
+                color = AppColors.Muted,
+                fontSize = 10.sp
+            )
+            if (hasDelta) {
+                Text(
+                    text = strings.spellSlotBaseDelta(baseMax, CharacterRules.formatModifier(delta)),
+                    color = deltaColor,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.fillMaxWidth()

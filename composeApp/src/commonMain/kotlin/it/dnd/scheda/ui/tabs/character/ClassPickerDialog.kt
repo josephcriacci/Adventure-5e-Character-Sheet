@@ -145,7 +145,7 @@ internal fun ClassPickerDialog(
                             )
                         }
                         SmallActionButton(
-                            label = strings.racePickerCustomUpper,
+                            label = strings.customClassUpper,
                             color = AppColors.Gold,
                             onClick = onSelectCustom,
                             height = 38.dp
