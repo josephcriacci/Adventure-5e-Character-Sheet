@@ -10,6 +10,7 @@ import it.dnd.scheda.domain.rules.MergedCharacterCatalog
 import it.dnd.scheda.domain.rules.SpellcastingProgression
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.StringsEn
+import java.text.Normalizer
 
 data class PdfFormValues(
     val textFields: Map<String, String>,
@@ -17,6 +18,71 @@ data class PdfFormValues(
 )
 
 object PdfSheetFieldMapper {
+
+    fun sanitizeForPdfWinAnsi(raw: String): String {
+        if (raw.isEmpty()) return ""
+        val normalized = raw.replace("\r\n", "\n").replace('\r', '\n').replace("\t", "  ")
+        val sb = StringBuilder(normalized.length)
+        for (ch in normalized) {
+            when (ch) {
+                '\n' -> sb.append('\n')
+                '\u00A0', in '\u2000'..'\u200A', '\u202F', '\u205F' -> sb.append(' ')
+                '\u200B', '\u200C', '\u200D', '\uFEFF', '\u00AD' -> Unit
+                '\u2010', '\u2011', '\u2012', '\u2212' -> sb.append('-')
+                '\u2018', '\u2019', '\u201A', '\u2032' -> sb.append('\'')
+                '\u201C', '\u201D', '\u201E', '\u2033' -> sb.append('"')
+                '\u2026' -> sb.append("...")
+                '\u2308', '\u230A' -> sb.append('[')
+                '\u2309', '\u230B' -> sb.append(']')
+                '\u2192' -> sb.append("->")
+                '\u2190' -> sb.append("<-")
+                '\u2194' -> sb.append("<->")
+                '\u2264' -> sb.append("<=")
+                '\u2265' -> sb.append(">=")
+                '\u2260' -> sb.append("!=")
+                '\u221E' -> sb.append("inf")
+                '\u00BD' -> sb.append("1/2")
+                '\u00BC' -> sb.append("1/4")
+                '\u00BE' -> sb.append("3/4")
+                '\u2153' -> sb.append("1/3")
+                '\u2605', '\u2606', '\u2726', '\u2727' -> sb.append('*')
+                '\u26A0' -> sb.append('!')
+                '\u2713', '\u2714' -> sb.append('v')
+                '\u2715', '\u2716' -> sb.append('x')
+                '\u2022', '\u2013', '\u2014', '\u20AC' -> sb.append(ch)
+                else -> {
+                    val code = ch.code
+                    if (code in 0x20..0x7E || (code in 0xA1..0xFF && code != 0xAD)) {
+                        sb.append(ch)
+                    } else if (!ch.isSurrogate()) {
+                        val decomp = Normalizer.normalize(ch.toString(), Normalizer.Form.NFD)
+                        for (d in decomp) {
+                            if (d.code in 0x20..0x7E) sb.append(d)
+                        }
+                    }
+                }
+            }
+        }
+        return sb.toString()
+    }
+
+    fun sanitizeForPdfAscii(raw: String): String {
+        val winAnsi = sanitizeForPdfWinAnsi(raw)
+            .replace('\u2022', '-')
+            .replace('\u00B7', '|')
+            .replace('\u2013', '-')
+            .replace('\u2014', '-')
+            .replace('\u00D7', 'x')
+            .replace('\u00B0', 'o')
+        val decomp = Normalizer.normalize(winAnsi, Normalizer.Form.NFD)
+        val sb = StringBuilder(decomp.length)
+        for (ch in decomp) {
+            if (ch == '\n' || ch.code in 0x20..0x7E) {
+                sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
 
     private data class SkillPdfMapping(
         val index: Int,
@@ -197,7 +263,7 @@ object PdfSheetFieldMapper {
         val checkBoxes = linkedMapOf<String, Boolean>()
 
         fun setText(fieldName: String, value: String) {
-            textFields[fieldName] = value
+            textFields[fieldName] = sanitizeForPdfWinAnsi(value)
         }
 
         fun setCheck(fieldName: String, checked: Boolean) {
@@ -326,11 +392,17 @@ object PdfSheetFieldMapper {
             val (nameF, atkF, dmgF) = wpnSlots[idx]
             val isProf = CharacterRules.isWeaponProficient(sheet, wpn)
             val magicActive = CharacterRules.isItemAttunementSatisfied(wpn)
+            val isUnarmed = CharacterRules.isUnarmedStrike(wpn)
+            val unarmedProfile = if (isUnarmed) CharacterRules.effectiveUnarmedStrikeProfile(sheet, wpn) else null
+            val effAtkAbility = unarmedProfile?.attackAbility ?: wpn.attackAbility
+            val effDmgAbility = unarmedProfile?.damageAbility ?: wpn.damageAbility
+            val effDice = unarmedProfile?.dice ?: wpn.dice
+            val effDmgType = unarmedProfile?.damageType ?: wpn.damageType
             val styleBonus = CharacterRules.weaponFightingStyleBonus(sheet, wpn)
-            val atkTotal = CharacterRules.abilityModifierByName(sheet, wpn.attackAbility) +
+            val atkTotal = CharacterRules.abilityModifierByName(sheet, effAtkAbility) +
                 (if (magicActive) wpn.attackBonus else 0) + (if (isProf) sheet.proficiency else 0) +
                 styleBonus.attackBonus
-            val dmgTotal = CharacterRules.abilityModifierByName(sheet, wpn.damageAbility) +
+            val dmgTotal = CharacterRules.abilityModifierByName(sheet, effDmgAbility) +
                 (if (magicActive) wpn.damageBonus else 0) + styleBonus.damageBonus
 
             setText(nameF, wpn.name)
@@ -340,12 +412,17 @@ object PdfSheetFieldMapper {
                 dmgTotal < 0 -> "$dmgTotal"
                 else -> ""
             }
-            val dmgTypeStr = if (wpn.damageType == DnDConstants.DAMAGE_TYPE_NONE) {
+            val dmgTypeStr = if (effDmgType == DnDConstants.DAMAGE_TYPE_NONE) {
                 ""
             } else {
-                strings.damageTypeName(wpn.damageType)
+                strings.damageTypeName(effDmgType)
             }
-            setText(dmgF, "${wpn.dice}$dmgModStr $dmgTypeStr".trim())
+            val dmgText = if (isUnarmed && effDice == "1") {
+                "${maxOf(0, 1 + dmgTotal)} $dmgTypeStr".trim()
+            } else {
+                "$effDice$dmgModStr $dmgTypeStr".trim()
+            }
+            setText(dmgF, dmgText)
         }
 
         // 7. Coins & Equipment

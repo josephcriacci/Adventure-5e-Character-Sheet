@@ -41,6 +41,7 @@ import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
+import java.util.Locale
 
 private data class CompendiumEquipmentRow(
     val compendiumId: String,
@@ -49,13 +50,121 @@ private data class CompendiumEquipmentRow(
     val item: CompendiumEquipment
 )
 
+private val WEAPON_PROPERTY_FILTER_KEYS = listOf(
+    "finesse", "light", "heavy", "two_handed", "versatile",
+    "thrown", "reach", "ammunition", "loading", "special"
+)
+
+private val CONSUMABLE_SUBCATEGORIES = listOf(
+    "Potion", "Scroll", "Wand", "Staff", "OtherConsumable"
+)
+
+private val WAND_NAME_REGEX = Regex("""\bwand\b|\bbacchetta\b""", RegexOption.IGNORE_CASE)
+private val STAFF_NAME_REGEX = Regex("""\bstaff\b|\bbastone\b""", RegexOption.IGNORE_CASE)
+
+private fun isMagicItem(item: CompendiumEquipment): Boolean {
+    if (item.requiresAttunement || item.maxCharges > 0 ||
+        item.attackBonus != 0 || item.damageBonus != 0 || item.acBonus != 0 ||
+        item.unarmoredAcBase > 0 || item.allSavesBonus != 0 || item.allChecksBonus != 0 ||
+        item.skillBonuses.isNotEmpty() || item.abilityScoreMinimums.isNotEmpty() ||
+        item.abilityScoreBonuses.isNotEmpty() || item.senseGrants.isNotEmpty() ||
+        item.defenseGrants.isNotEmpty() || item.speedModifiers.isNotEmpty() ||
+        (item.type == "Armor" && item.armorClass != 0) ||
+        (item.type == "Shield" && item.armorClass > 2)
+    ) {
+        return true
+    }
+    val costLow = item.cost.trim().lowercase(Locale.ROOT)
+    if (costLow == "common" || costLow == "comune" ||
+        costLow.startsWith("common ") || costLow.startsWith("comune ") ||
+        listOf(
+            "uncommon", "rare", "very rare", "legendary", "artifact", "attunement",
+            "non comune", "raro", "rara", "molto raro", "molto rara",
+            "leggendario", "leggendaria", "artefatto", "sintonia"
+        ).any { costLow.contains(it) }
+    ) {
+        return true
+    }
+    val head = item.description.take(180).lowercase(Locale.ROOT)
+    return listOf(
+        "wondrous item", "oggetto meraviglioso", "requires attunement", "richiede sintonia",
+        "uncommon", "very rare", "legendary", "artifact", ", rare",
+        "non comune", "molto raro", "molto rara", "leggendario", "leggendaria", "artefatto", ", raro", ", rara",
+        "potion, ", "pozione, ", "scroll, ", "pergamena, ", "wand, ", "bacchetta, ",
+        "staff, ", "bastone, ", "rod, ", "verga, "
+    ).any { head.contains(it) }
+}
+
+private fun matchesWeaponProperty(item: CompendiumEquipment, propKey: String): Boolean {
+    val props = item.properties.lowercase(Locale.ROOT)
+    return when (propKey) {
+        "finesse" -> props.contains("finesse") || props.contains("accurat")
+        "light" -> props.contains("light") || props.contains("legger")
+        "heavy" -> props.contains("heavy") || props.contains("pesant")
+        "two_handed" -> item.twoHanded || props.contains("two-handed") || props.contains("two handed") || props.contains("due mani")
+        "versatile" -> props.contains("versatil")
+        "thrown" -> props.contains("thrown") || props.contains("lancio")
+        "reach" -> props.contains("reach") || props.contains("portata")
+        "ammunition" -> props.contains("ammunition") || props.contains("munizion")
+        "loading" -> props.contains("loading") || props.contains("ricarica") || props.contains("reload")
+        "special" -> props.contains("special")
+        else -> false
+    }
+}
+
+private fun consumableSubcategory(item: CompendiumEquipment): String? {
+    val name = item.name.trim().lowercase(Locale.ROOT)
+    val head = item.description.take(120).lowercase(Locale.ROOT)
+    val cat = item.category.trim().lowercase(Locale.ROOT)
+    if (item.type == "Consumable" || item.type == "Other") {
+        if (cat == "potion" || head.startsWith("potion") || head.startsWith("pozione") ||
+            name.contains("potion") || name.contains("pozione") ||
+            name.contains("elixir") || name.contains("elisir") ||
+            name.startsWith("oil of ") || name.startsWith("olio di ") ||
+            name.contains("philter") || name.contains("filtro ")
+        ) {
+            return "Potion"
+        }
+        if (cat == "scroll" || head.startsWith("scroll") || head.startsWith("pergamena") ||
+            name.contains("scroll") || name.contains("pergamena")
+        ) {
+            return "Scroll"
+        }
+    }
+    if (WAND_NAME_REGEX.containsMatchIn(name) ||
+        head.startsWith("wand,") || head.startsWith("wand ") ||
+        head.startsWith("bacchetta,") || head.startsWith("bacchetta ")
+    ) {
+        return "Wand"
+    }
+    val isQuarterstaff = (name == "quarterstaff" || name == "bastone ferrato") && !isMagicItem(item)
+    if (!isQuarterstaff && (
+            STAFF_NAME_REGEX.containsMatchIn(name) ||
+                head.startsWith("staff,") || head.startsWith("staff ") ||
+                head.startsWith("bastone,") || head.startsWith("bastone ")
+            )
+    ) {
+        return "Staff"
+    }
+    return if (item.type == "Consumable") "OtherConsumable" else null
+}
+
 // Tab filter index: null = All, 0 = Weapons, 1 = Wearables (Armor+Shield+Wearable), 2 = Consumables, 3 = Misc
-private fun matchesTabFilter(item: CompendiumEquipment, tabFilter: Int?, wearableSlot: String? = null): Boolean = when (tabFilter) {
+private fun matchesTabFilter(
+    item: CompendiumEquipment,
+    tabFilter: Int?,
+    wearableSlot: String? = null,
+    consumableKind: String? = null
+): Boolean = when (tabFilter) {
     null -> true
     0 -> item.type == "Weapon"
     1 -> CharacterRules.isWearableTabType(item.type) &&
         (wearableSlot == null || CharacterRules.wearableSlotKey(item) == wearableSlot)
-    2 -> item.type == "Consumable"
+    2 -> {
+        val kind = consumableSubcategory(item)
+        (item.type == "Consumable" || kind != null) &&
+            (consumableKind == null || kind == consumableKind)
+    }
     else -> item.type != "Weapon" && !CharacterRules.isWearableTabType(item.type) && item.type != "Consumable"
 }
 
@@ -89,6 +198,12 @@ internal fun EquipmentCompendiumDialog(
     var selectedCompendiumId by remember { mutableStateOf("") }
     var selectedTabFilter by remember(initialTabFilter) { mutableStateOf(initialTabFilter) }
     var selectedWearableSlot by remember { mutableStateOf<String?>(null) }
+    var selectedWeaponCategory by remember { mutableStateOf("") }
+    var selectedWeaponAttackType by remember { mutableStateOf("") }
+    var selectedMagicFilter by remember { mutableStateOf("") }
+    var selectedAttunementFilter by remember { mutableStateOf("") }
+    var selectedWeaponProperties by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedConsumableKind by remember { mutableStateOf<String?>(null) }
     var inspectEntry by remember { mutableStateOf<CompendiumEquipmentRow?>(null) }
 
     val availableWearableSlots = remember(allEntries, selectedCompendiumId) {
@@ -111,16 +226,47 @@ internal fun EquipmentCompendiumDialog(
         selectedCompendiumId,
         selectedTabFilter,
         selectedWearableSlot,
+        selectedWeaponCategory,
+        selectedWeaponAttackType,
+        selectedMagicFilter,
+        selectedAttunementFilter,
+        selectedWeaponProperties,
+        selectedConsumableKind,
         strings.language
     ) {
         val q = searchQuery.trim().lowercase(strings.locale)
         val matched = allEntries.filter { entry ->
+            val item = entry.item
             if (selectedCompendiumId.isNotBlank() && entry.compendiumId != selectedCompendiumId) return@filter false
-            if (!matchesTabFilter(entry.item, selectedTabFilter, if (selectedTabFilter == 1) selectedWearableSlot else null)) return@filter false
+            if (!matchesTabFilter(
+                    item = item,
+                    tabFilter = selectedTabFilter,
+                    wearableSlot = if (selectedTabFilter == 1) selectedWearableSlot else null,
+                    consumableKind = if (selectedTabFilter == 2) selectedConsumableKind else null
+                )
+            ) return@filter false
+
+            when (selectedMagicFilter) {
+                "standard" -> if (isMagicItem(item)) return@filter false
+                "magic" -> if (!isMagicItem(item)) return@filter false
+            }
+            when (selectedAttunementFilter) {
+                "required" -> if (!item.requiresAttunement) return@filter false
+                "none" -> if (item.requiresAttunement) return@filter false
+            }
+
+            if (selectedTabFilter == 0) {
+                if (selectedWeaponCategory.isNotBlank() && item.category != selectedWeaponCategory) return@filter false
+                if (selectedWeaponAttackType.isNotBlank() && item.attackType != selectedWeaponAttackType) return@filter false
+                if (selectedWeaponProperties.isNotEmpty() && selectedWeaponProperties.any { !matchesWeaponProperty(item, it) }) {
+                    return@filter false
+                }
+            }
+
             if (q.isNotBlank()) {
-                val inName = entry.item.name.lowercase(strings.locale).contains(q)
-                val inProps = entry.item.properties.lowercase(strings.locale).contains(q)
-                val inDesc = entry.item.description.lowercase(strings.locale).contains(q)
+                val inName = item.name.lowercase(strings.locale).contains(q)
+                val inProps = item.properties.lowercase(strings.locale).contains(q)
+                val inDesc = item.description.lowercase(strings.locale).contains(q)
                 if (!inName && !inProps && !inDesc) return@filter false
             }
             true
@@ -130,7 +276,18 @@ internal fun EquipmentCompendiumDialog(
     }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(searchQuery, selectedCompendiumId, selectedTabFilter, selectedWearableSlot) {
+    LaunchedEffect(
+        searchQuery,
+        selectedCompendiumId,
+        selectedTabFilter,
+        selectedWearableSlot,
+        selectedWeaponCategory,
+        selectedWeaponAttackType,
+        selectedMagicFilter,
+        selectedAttunementFilter,
+        selectedWeaponProperties,
+        selectedConsumableKind
+    ) {
         if (filteredEntries.isNotEmpty()) {
             listState.scrollToItem(0)
         }
@@ -141,6 +298,22 @@ internal fun EquipmentCompendiumDialog(
         listOf(strings.compendiumAllFilter) + compendiums.map {
             it.name.ifBlank { strings.equipmentCompendiumDefaultCustomName }
         }
+    }
+    val weaponCatKeys = remember { listOf("", "Simple", "Martial") }
+    val weaponCatLabels = remember(strings.language) {
+        listOf(strings.compendiumAllFilter, strings.weaponCategoryName("Simple"), strings.weaponCategoryName("Martial"))
+    }
+    val weaponAtkKeys = remember { listOf("", "Melee", "Ranged") }
+    val weaponAtkLabels = remember(strings.language) {
+        listOf(strings.compendiumAllFilter, strings.weaponTypeName("Melee"), strings.weaponTypeName("Ranged"))
+    }
+    val magicKeys = remember { listOf("", "standard", "magic") }
+    val magicLabels = remember(strings.language) {
+        listOf(strings.compendiumAllFilter, strings.equipmentFilterStandardOption, strings.equipmentFilterMagicOption)
+    }
+    val attunementKeys = remember { listOf("", "required", "none") }
+    val attunementLabels = remember(strings.language) {
+        listOf(strings.compendiumAllFilter, strings.equipmentFilterRequiresAttunementOption, strings.equipmentFilterNoAttunementOption)
     }
 
     val filterChips = listOf(
@@ -161,9 +334,9 @@ internal fun EquipmentCompendiumDialog(
             border = BorderStroke(1.dp, AppColors.CardLight),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .widthIn(max = 760.dp)
-                .fillMaxHeight(0.88f)
-                .heightIn(max = 720.dp)
+                .widthIn(max = 860.dp)
+                .fillMaxHeight(0.90f)
+                .heightIn(max = 760.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -224,16 +397,6 @@ internal fun EquipmentCompendiumDialog(
                         .touchTextInputSupport()
                 )
 
-                if (compendiums.size > 1) {
-                    Spacer(Modifier.height(8.dp))
-                    DropdownSelector(
-                        label = strings.compendiumSourceLabel,
-                        options = sourceLabels,
-                        selectedIndex = sourceKeys.indexOf(selectedCompendiumId).coerceAtLeast(0),
-                        onSelect = { idx -> selectedCompendiumId = sourceKeys.getOrElse(idx) { "" } }
-                    )
-                }
-
                 Spacer(Modifier.height(8.dp))
 
                 val chipScrollState = rememberScrollState()
@@ -251,7 +414,13 @@ internal fun EquipmentCompendiumDialog(
                                 accent = accent,
                                 onClick = {
                                     selectedTabFilter = tabIdx
+                                    if (tabIdx != 0) {
+                                        selectedWeaponCategory = ""
+                                        selectedWeaponAttackType = ""
+                                        selectedWeaponProperties = emptySet()
+                                    }
                                     if (tabIdx != 1) selectedWearableSlot = null
+                                    if (tabIdx != 2) selectedConsumableKind = null
                                 }
                             )
                         }
@@ -264,12 +433,139 @@ internal fun EquipmentCompendiumDialog(
                     )
                 }
 
+                Spacer(Modifier.height(8.dp))
+
+                val dropdownSpecs = buildList<@Composable (Modifier) -> Unit> {
+                    if (compendiums.size > 1) {
+                        add { mod ->
+                            DropdownSelector(
+                                label = strings.compendiumSourceLabel,
+                                options = sourceLabels,
+                                selectedIndex = sourceKeys.indexOf(selectedCompendiumId).coerceAtLeast(0),
+                                onSelect = { idx -> selectedCompendiumId = sourceKeys.getOrElse(idx) { "" } },
+                                modifier = mod
+                            )
+                        }
+                    }
+                    if (selectedTabFilter == 0) {
+                        add { mod ->
+                            DropdownSelector(
+                                label = strings.equipmentFilterCategoryLabel,
+                                options = weaponCatLabels,
+                                selectedIndex = weaponCatKeys.indexOf(selectedWeaponCategory).coerceAtLeast(0),
+                                onSelect = { idx -> selectedWeaponCategory = weaponCatKeys.getOrElse(idx) { "" } },
+                                modifier = mod
+                            )
+                        }
+                        add { mod ->
+                            DropdownSelector(
+                                label = strings.equipmentFilterAttackTypeLabel,
+                                options = weaponAtkLabels,
+                                selectedIndex = weaponAtkKeys.indexOf(selectedWeaponAttackType).coerceAtLeast(0),
+                                onSelect = { idx -> selectedWeaponAttackType = weaponAtkKeys.getOrElse(idx) { "" } },
+                                modifier = mod
+                            )
+                        }
+                    }
+                    add { mod ->
+                        DropdownSelector(
+                            label = strings.equipmentFilterMagicLabel,
+                            options = magicLabels,
+                            selectedIndex = magicKeys.indexOf(selectedMagicFilter).coerceAtLeast(0),
+                            onSelect = { idx -> selectedMagicFilter = magicKeys.getOrElse(idx) { "" } },
+                            modifier = mod
+                        )
+                    }
+                    add { mod ->
+                        DropdownSelector(
+                            label = strings.equipmentFilterAttunementLabel,
+                            options = attunementLabels,
+                            selectedIndex = attunementKeys.indexOf(selectedAttunementFilter).coerceAtLeast(0),
+                            onSelect = { idx -> selectedAttunementFilter = attunementKeys.getOrElse(idx) { "" } },
+                            modifier = mod
+                        )
+                    }
+                }
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val isWide = maxWidth >= 600.dp
+                    if (isWide) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            dropdownSpecs.forEach { render ->
+                                render(Modifier.weight(1f))
+                            }
+                        }
+                    } else {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            dropdownSpecs.chunked(2).forEach { pair ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    pair.forEach { render -> render(Modifier.weight(1f)) }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (selectedTabFilter == 0) {
+                    val propScrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .touchHorizontalScroll(propScrollState)
+                        ) {
+                            EquipmentFilterChip(
+                                label = strings.compendiumAllFilter.uppercase(strings.locale),
+                                selected = selectedWeaponProperties.isEmpty(),
+                                accent = AppColors.Gold,
+                                onClick = { selectedWeaponProperties = emptySet() }
+                            )
+                            WEAPON_PROPERTY_FILTER_KEYS.forEach { propKey ->
+                                val isSel = propKey in selectedWeaponProperties
+                                EquipmentFilterChip(
+                                    label = strings.weaponPropertyFilterName(propKey).uppercase(strings.locale),
+                                    selected = isSel,
+                                    accent = AppColors.Teal,
+                                    onClick = {
+                                        selectedWeaponProperties = if (isSel) {
+                                            selectedWeaponProperties - propKey
+                                        } else {
+                                            selectedWeaponProperties + propKey
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        DesktopHorizontalScrollbar(
+                            scrollState = propScrollState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        )
+                    }
+                }
+
                 if (selectedTabFilter == 1 && availableWearableSlots.size >= 2) {
                     val slotScrollState = rememberScrollState()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp)
+                            .padding(top = 8.dp)
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -294,6 +590,43 @@ internal fun EquipmentCompendiumDialog(
                         }
                         DesktopHorizontalScrollbar(
                             scrollState = slotScrollState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        )
+                    }
+                }
+
+                if (selectedTabFilter == 2) {
+                    val consScrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .touchHorizontalScroll(consScrollState)
+                        ) {
+                            EquipmentFilterChip(
+                                label = strings.compendiumAllFilter.uppercase(strings.locale),
+                                selected = selectedConsumableKind == null,
+                                accent = AppColors.Gold,
+                                onClick = { selectedConsumableKind = null }
+                            )
+                            CONSUMABLE_SUBCATEGORIES.forEach { kindKey ->
+                                EquipmentFilterChip(
+                                    label = strings.consumableSubcategoryName(kindKey).uppercase(strings.locale),
+                                    selected = selectedConsumableKind == kindKey,
+                                    accent = AppColors.Teal,
+                                    onClick = { selectedConsumableKind = if (selectedConsumableKind == kindKey) null else kindKey }
+                                )
+                            }
+                        }
+                        DesktopHorizontalScrollbar(
+                            scrollState = consScrollState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp)

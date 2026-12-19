@@ -1265,4 +1265,36 @@ object StringsIt : AppStrings {
         else -> key
     }
     override fun chargesCounterLabel(remaining: Int, max: Int) = "Cariche: $remaining / $max"
+
+    // Equipment compendium advanced filters
+    override val equipmentFilterCategoryLabel = "Categoria"
+    override val equipmentFilterAttackTypeLabel = "Attacco"
+    override val equipmentFilterMagicLabel = "Natura"
+    override val equipmentFilterStandardOption = "Standard"
+    override val equipmentFilterMagicOption = "Magico"
+    override val equipmentFilterAttunementLabel = "Sintonia"
+    override val equipmentFilterRequiresAttunementOption = "Richiede sintonia"
+    override val equipmentFilterNoAttunementOption = "Senza sintonia"
+    override val equipmentFilterPropertiesLabel = "Proprietà"
+    override fun weaponPropertyFilterName(key: String) = when (key) {
+        "finesse" -> "Accurata"
+        "light" -> "Leggera"
+        "heavy" -> "Pesante"
+        "two_handed" -> "A due mani"
+        "versatile" -> "Versatile"
+        "thrown" -> "Da lancio"
+        "reach" -> "Portata"
+        "ammunition" -> "Munizioni"
+        "loading" -> "Ricarica"
+        "special" -> "Speciale"
+        else -> key
+    }
+    override fun consumableSubcategoryName(key: String) = when (key) {
+        "Potion" -> "Pozioni"
+        "Scroll" -> "Pergamene"
+        "Wand" -> "Bacchette"
+        "Staff" -> "Bastoni / Staffe"
+        "OtherConsumable" -> "Altro"
+        else -> key
+    }
 }

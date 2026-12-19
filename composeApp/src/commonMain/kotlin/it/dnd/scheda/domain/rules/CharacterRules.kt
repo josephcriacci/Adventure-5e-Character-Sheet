@@ -31,6 +31,15 @@ data class WeaponFightingStyleBonus(
     val thrownRangedDamageBonus: Int = 0
 )
 
+data class UnarmedStrikeProfile(
+    val dice: String,
+    val damageType: String,
+    val attackAbility: String,
+    val damageAbility: String,
+    val usesMartialArts: Boolean,
+    val usesUnarmedFighting: Boolean
+)
+
 object CharacterRules {
     fun proficiencyBonusForLevel(totalLevel: Int): Int =
         2 + ((totalLevel.coerceIn(1, 20) - 1) / 4)
@@ -366,7 +375,82 @@ object CharacterRules {
         }
     }
 
+    private val UNARMED_STRIKE_NAMES = setOf(
+        "unarmed strike",
+        "colpo senz'armi",
+        "colpo senz’armi",
+        "colpo disarmato",
+        "attacco senz'armi",
+        "attacco disarmato"
+    )
+
+    fun isUnarmedStrike(item: EquipmentItem): Boolean {
+        if (item.type != "Weapon") return false
+        if (item.sourceTag.trim().lowercase(Locale.ROOT) == "eq:unarmed_strike") return true
+        return normalizeWeaponProfName(item.name) in UNARMED_STRIKE_NAMES
+    }
+
+    fun effectiveUnarmedStrikeProfile(sheet: CharacterSheet, item: EquipmentItem): UnarmedStrikeProfile {
+        val monkLevelFromClasses = sheet.effectiveHitDice
+            .filter { entry ->
+                val lower = entry.className.trim().lowercase(Locale.ROOT)
+                lower == "monk" || lower == "monaco"
+            }
+            .sumOf { it.count.coerceAtLeast(0) }
+        val monkLevel = if (monkLevelFromClasses > 0) {
+            monkLevelFromClasses
+        } else {
+            val hasMartialArtsFeature = sheet.features.any { feat ->
+                val tag = feat.sourceTag.trim().lowercase(Locale.ROOT)
+                val name = feat.name.trim().lowercase(Locale.ROOT)
+                tag.endsWith(":martial_arts") || name == "martial arts" || name == "arti marziali"
+            }
+            if (hasMartialArtsFeature) sheet.totalLevel else 0
+        }
+
+        val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
+        val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
+        val martialArtsActive = monkLevel > 0 && !wearingArmor && !wieldingShield
+        val martialArtsDie = when {
+            !martialArtsActive -> 0
+            monkLevel >= 17 -> 10
+            monkLevel >= 11 -> 8
+            monkLevel >= 5 -> 6
+            else -> 4
+        }
+
+        val unarmedStyleActive = "unarmed_fighting" in activeFightingStyleIds(sheet)
+        val heldWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" && !isUnarmedStrike(it) }
+        val handsFree = heldWeapons.isEmpty() && !wieldingShield
+        val unarmedStyleDie = when {
+            !unarmedStyleActive -> 0
+            handsFree -> 8
+            else -> 6
+        }
+
+        val bestDie = maxOf(martialArtsDie, unarmedStyleDie)
+        val finalDice = when {
+            bestDie > 0 -> "1d$bestDie"
+            item.dice.isNotBlank() -> item.dice.trim()
+            else -> "1"
+        }
+        val finalDamageType = if (item.damageType != DnDConstants.DAMAGE_TYPE_NONE) item.damageType else "Bludgeoning"
+        val preferDex = martialArtsActive && abilityModifier(sheet, "dex") > abilityModifier(sheet, "str")
+        val effAtkAbility = if (preferDex && item.attackAbility == "Strength") "Dexterity" else item.attackAbility
+        val effDmgAbility = if (preferDex && item.damageAbility == "Strength") "Dexterity" else item.damageAbility
+
+        return UnarmedStrikeProfile(
+            dice = finalDice,
+            damageType = finalDamageType,
+            attackAbility = effAtkAbility,
+            damageAbility = effDmgAbility,
+            usesMartialArts = martialArtsActive && martialArtsDie >= unarmedStyleDie,
+            usesUnarmedFighting = unarmedStyleActive && unarmedStyleDie > martialArtsDie
+        )
+    }
+
     fun isWeaponProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
+        if (isUnarmedStrike(item)) return true
         val itemNorm = normalizeWeaponProfName(item.name)
         val matchesSpecific = sheet.otherWeaponProficiencies.any {
             val profNorm = normalizeWeaponProfName(it)
@@ -603,7 +687,7 @@ object CharacterRules {
         val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
         val wearingHeavyArmor = sheet.equipment.any { it.equipped && it.type == "Armor" && it.category == "Heavy" }
         val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
-        val equippedWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" }
+        val equippedWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" && !isUnarmedStrike(it) }
         val equippedMelee = equippedWeapons.filter { it.attackType == "Melee" }
         val equippedRanged = equippedWeapons.filter { it.attackType == "Ranged" }
         val handsCompletelyFree = equippedWeapons.isEmpty() && !wieldingShield
@@ -674,10 +758,10 @@ object CharacterRules {
     }
 
     fun weaponFightingStyleBonus(sheet: CharacterSheet, item: EquipmentItem): WeaponFightingStyleBonus {
-        if (item.type != "Weapon") return WeaponFightingStyleBonus()
+        if (item.type != "Weapon" || isUnarmedStrike(item)) return WeaponFightingStyleBonus()
         val styles = activeFightingStyleIds(sheet)
         if (styles.isEmpty()) return WeaponFightingStyleBonus()
-        val equippedWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" }
+        val equippedWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" && !isUnarmedStrike(it) }
         val archeryAtk = if ("archery" in styles && item.attackType == "Ranged") 2 else 0
         val duelingDmg = if ("dueling" in styles && item.equipped && item.attackType == "Melee" && !item.twoHanded && equippedWeapons.size == 1) 2 else 0
         val isThrown = hasWeaponProperty(item, "thrown", "lancio")
@@ -1042,17 +1126,28 @@ object CharacterRules {
     ): String {
         if (item.type == "Weapon") {
             val magicActive = isItemAttunementSatisfied(item)
+            val isUnarmed = isUnarmedStrike(item)
+            val unarmedProfile = if (isUnarmed) effectiveUnarmedStrikeProfile(sheet, item) else null
+            val effAtkAbility = unarmedProfile?.attackAbility ?: item.attackAbility
+            val effDmgAbility = unarmedProfile?.damageAbility ?: item.damageAbility
+            val effDice = unarmedProfile?.dice ?: item.dice.trim()
+            val effDmgType = unarmedProfile?.damageType ?: item.damageType
             val styleBonus = weaponFightingStyleBonus(sheet, item)
             val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
-                abilityModifierByName(sheet, item.attackAbility) +
+                abilityModifierByName(sheet, effAtkAbility) +
                 (if (magicActive) item.attackBonus else 0) +
                 styleBonus.attackBonus
-            val dmgBonus = abilityModifierByName(sheet, item.damageAbility) +
+            val dmgBonus = abilityModifierByName(sheet, effDmgAbility) +
                 (if (magicActive) item.damageBonus else 0) +
                 styleBonus.damageBonus
-            val damageStr = if (item.dice.isBlank()) "—"
-            else item.dice.trim() + (if (dmgBonus == 0) "" else formatModifier(dmgBonus)) +
-                (if (styleBonus.thrownRangedDamageBonus > 0) " (${strings.fightingStyleThrownHint(styleBonus.thrownRangedDamageBonus)})" else "")
+            val damageStr = when {
+                effDice.isBlank() -> "—"
+                isUnarmed && effDice == "1" -> {
+                    if (dmgBonus == 0) "1" else "${maxOf(0, 1 + dmgBonus)} (1${formatModifier(dmgBonus)})"
+                }
+                else -> effDice + (if (dmgBonus == 0) "" else formatModifier(dmgBonus)) +
+                    (if (styleBonus.thrownRangedDamageBonus > 0) " (${strings.fightingStyleThrownHint(styleBonus.thrownRangedDamageBonus)})" else "")
+            }
 
             val props = buildList {
                 if (item.properties.isNotBlank()) add(item.properties.trim())
@@ -1061,7 +1156,7 @@ object CharacterRules {
                 add(strings.weaponTypeName(item.attackType))
             }.joinToString(", ")
 
-            val rawRangeCells = if (item.attackType == "Ranged") item.range else item.reach
+            val rawRangeCells = if (item.attackType == "Ranged") item.range else item.reach.ifBlank { if (isUnarmed) "1" else "" }
             val formattedRange = distanceUnit.formatCellRangeString(rawRangeCells, strings = strings)
             val rangeStr = formattedRange.ifEmpty { "—" }
             val rangeLabel = if (item.attackType == "Ranged") strings.summaryRange else strings.summaryReach
@@ -1069,7 +1164,7 @@ object CharacterRules {
             return buildString {
                 append(strings.summaryAttack).append(": ").append(formatModifier(atkBonus))
                 append('\n').append(strings.summaryDamage).append(": ").append(damageStr)
-                append('\n').append(strings.summaryType).append(": ").append(strings.damageTypeName(item.damageType))
+                append('\n').append(strings.summaryType).append(": ").append(strings.damageTypeName(effDmgType))
                 append('\n').append(strings.summaryProperties).append(": ").append(props)
                 append('\n').append(rangeLabel).append(": ").append(rangeStr)
                 if (magicActive) {

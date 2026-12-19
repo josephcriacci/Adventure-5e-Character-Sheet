@@ -806,6 +806,19 @@ interface AppStrings {
     val chargeRechargeFormulaLabel: String
     fun chargeRechargeName(key: String): String
     fun chargesCounterLabel(remaining: Int, max: Int): String
+
+    // Equipment compendium advanced filters
+    val equipmentFilterCategoryLabel: String
+    val equipmentFilterAttackTypeLabel: String
+    val equipmentFilterMagicLabel: String
+    val equipmentFilterStandardOption: String
+    val equipmentFilterMagicOption: String
+    val equipmentFilterAttunementLabel: String
+    val equipmentFilterRequiresAttunementOption: String
+    val equipmentFilterNoAttunementOption: String
+    val equipmentFilterPropertiesLabel: String
+    fun weaponPropertyFilterName(key: String): String
+    fun consumableSubcategoryName(key: String): String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

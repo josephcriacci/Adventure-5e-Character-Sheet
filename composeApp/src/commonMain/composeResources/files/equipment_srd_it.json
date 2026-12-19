@@ -4404,6 +4404,25 @@
       "quantity": 1,
       "usesPerUnit": 1,
       "description": "Costo: 25 mo\n\nQuesto set di arnesi include una piccola lima, una serie di grimaldelli, uno specchietto montato su una maniglia di metallo, un paio di forbicine e un paio di pinze. La competenza in questi oggetti consente a un personaggio di aggiungere il proprio bonus di competenza a ogni prova di caratteristica effettuata per disattivare trappole o scassinare serrature."
+    },
+    {
+      "id": "unarmed_strike",
+      "name": "Colpo Senz'Armi",
+      "type": "Weapon",
+      "cost": "—",
+      "category": "Simple",
+      "attackType": "Melee",
+      "twoHanded": false,
+      "properties": "",
+      "reach": "1",
+      "range": "",
+      "dice": "1",
+      "attackAbility": "Strength",
+      "damageAbility": "Strength",
+      "damageType": "Bludgeoning",
+      "weight": 0,
+      "quantity": 1,
+      "description": "Invece di usare un'arma per effettuare un attacco con arma da mischia, puoi usare un colpo senz'armi: un pugno, un calcio, una testata o un colpo simile. Se colpisce, infligge danni contundenti pari a 1 + il tuo modificatore di Forza. Hai competenza nei tuoi colpi senz'armi.\n\nSe possiedi Arti Marziali (Monaco) o lo stile Combattere Disarmato, dado di danno e opzione Destrezza (per il Monaco) si aggiornano automaticamente."
     }
   ]
 }

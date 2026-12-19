@@ -4404,6 +4404,25 @@
       "quantity": 1,
       "usesPerUnit": 1,
       "description": "Cost: 25 gp\n\nThis set of tools includes a small file, a set of lock picks, a small mirror mounted on a metal handle, a set of narrow-bladed scissors, and a pair of pliers. Proficiency with these tools lets you add your proficiency bonus to any ability checks you make to disarm traps or open locks."
+    },
+    {
+      "id": "unarmed_strike",
+      "name": "Unarmed Strike",
+      "type": "Weapon",
+      "cost": "—",
+      "category": "Simple",
+      "attackType": "Melee",
+      "twoHanded": false,
+      "properties": "",
+      "reach": "1",
+      "range": "",
+      "dice": "1",
+      "attackAbility": "Strength",
+      "damageAbility": "Strength",
+      "damageType": "Bludgeoning",
+      "weight": 0,
+      "quantity": 1,
+      "description": "Instead of using a weapon to make a melee weapon attack, you can use an unarmed strike: a punch, kick, head-butt, or similar forceful blow. On a hit, an unarmed strike deals bludgeoning damage equal to 1 + your Strength modifier. You are proficient with your unarmed strikes.\n\nIf you have the Monk's Martial Arts feature or the Unarmed Fighting style, the damage die (and DEX option for Monks) updates automatically."
     }
   ]
 }

@@ -30,7 +30,10 @@ object PdfSheetExporter {
                 val acroForm = document.documentCatalog.acroForm
 
                 formValues.textFields.forEach { (fieldName, value) ->
-                    (acroForm.getField(fieldName) as? PDTextField)?.value = value
+                    val field = acroForm.getField(fieldName) as? PDTextField ?: return@forEach
+                    if (runCatching { field.value = value }.isFailure) {
+                        field.value = PdfSheetFieldMapper.sanitizeForPdfAscii(value)
+                    }
                 }
                 formValues.checkBoxes.forEach { (fieldName, checked) ->
                     (acroForm.getField(fieldName) as? PDCheckBox)?.apply {
@@ -38,7 +41,13 @@ object PdfSheetExporter {
                     }
                 }
 
-                acroForm.refreshAppearances()
+                if (runCatching { acroForm.refreshAppearances() }.isFailure) {
+                    formValues.textFields.forEach { (fieldName, value) ->
+                        val field = acroForm.getField(fieldName) as? PDTextField ?: return@forEach
+                        field.value = PdfSheetFieldMapper.sanitizeForPdfAscii(value)
+                    }
+                    acroForm.refreshAppearances()
+                }
 
                 val out = ByteArrayOutputStream()
                 document.save(out)
