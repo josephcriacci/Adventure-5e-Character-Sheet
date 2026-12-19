@@ -16,6 +16,20 @@ import it.dnd.scheda.ui.i18n.StringsEn
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.floor
+import kotlin.random.Random
+
+data class FightingStyleStatus(
+    val styleId: String,
+    val active: Boolean,
+    val activeDetail: String = "",
+    val inactiveReasonKey: String = ""
+)
+
+data class WeaponFightingStyleBonus(
+    val attackBonus: Int = 0,
+    val damageBonus: Int = 0,
+    val thrownRangedDamageBonus: Int = 0
+)
 
 object CharacterRules {
     fun proficiencyBonusForLevel(totalLevel: Int): Int =
@@ -116,17 +130,31 @@ object CharacterRules {
         else -> 0
     }
 
+    fun hasJackOfAllTrades(sheet: CharacterSheet): Boolean {
+        return sheet.features.any { feat ->
+            val tag = feat.sourceTag.trim().lowercase(Locale.ROOT)
+            val name = feat.name.trim().lowercase(Locale.ROOT)
+            tag.endsWith(":jack_of_all_trades") || name == "jack of all trades" || name == "factotum"
+        }
+    }
+
+    fun effectiveSkillProficiencyLevel(sheet: CharacterSheet, index: Int): Int {
+        val manual = skillProficiencyLevel(sheet, index)
+        return if (manual > 0) manual else if (hasJackOfAllTrades(sheet)) 1 else 0
+    }
+
     fun skillBonus(sheet: CharacterSheet, index: Int): Int {
         val abilityKey = DnDConstants.SKILL_ABILITIES[index]
         val baseMod = abilityModifier(sheet, abilityKey)
-        val level = skillProficiencyLevel(sheet, index)
+        val level = effectiveSkillProficiencyLevel(sheet, index)
         return baseMod + skillProficiencyBonus(level, sheet.proficiency) +
             equipmentAllChecksBonus(sheet) + equipmentSkillBonus(sheet, index)
     }
 
     fun toolProficiencyBonus(sheet: CharacterSheet, tool: ToolProficiency): Int {
-        val level = tool.proficiencyLevel.coerceIn(0, 3)
-        val profBonus = skillProficiencyBonus(level, sheet.proficiency)
+        val rawLevel = tool.proficiencyLevel.coerceIn(0, 3)
+        val effectiveLevel = if (rawLevel > 0) rawLevel else if (hasJackOfAllTrades(sheet)) 1 else 0
+        val profBonus = skillProficiencyBonus(effectiveLevel, sheet.proficiency)
         val abilMod = if (tool.abilityKey in DnDConstants.ABILITY_KEYS) {
             abilityModifier(sheet, tool.abilityKey)
         } else {
@@ -323,9 +351,26 @@ object CharacterRules {
             distanceUnit, strings
         )
 
+    private val WEAPON_MAGIC_SUFFIX_REGEX = Regex("""\s*[+-]\d+\s*$""")
+
+    private fun normalizeWeaponProfName(raw: String): String {
+        val base = raw.trim()
+            .replace(WEAPON_MAGIC_SUFFIX_REGEX, "")
+            .trim()
+            .lowercase(Locale.ROOT)
+        return when (base) {
+            "crossbow, light" -> "light crossbow"
+            "crossbow, hand" -> "hand crossbow"
+            "crossbow, heavy" -> "heavy crossbow"
+            else -> base
+        }
+    }
+
     fun isWeaponProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
+        val itemNorm = normalizeWeaponProfName(item.name)
         val matchesSpecific = sheet.otherWeaponProficiencies.any {
-            it.trim().equals(item.name.trim(), ignoreCase = true)
+            val profNorm = normalizeWeaponProfName(it)
+            profNorm.isNotEmpty() && profNorm == itemNorm
         }
         return (sheet.weaponProficiencies[item.category] == true) || item.manualProficient || matchesSpecific
     }
@@ -466,6 +511,197 @@ object CharacterRules {
         return armorBase + effectiveDex + shieldBonus + armorExtraBonus
     }
 
+    private val POWERFUL_BUILD_TAGS = setOf(":powerful_build", ":equine_build", ":hippo_build", ":little_giant")
+    private val POWERFUL_BUILD_NAMES = setOf(
+        "powerful build", "corporatura possente",
+        "equine build", "corporatura equina",
+        "hippo build", "corporatura da ippopotamo",
+        "little giant", "piccolo gigante"
+    )
+    private val POWERFUL_BUILD_RACE_KEYS = listOf(
+        "bugbear", "centaur", "centauro", "firbolg", "giff", "goliath", "loxodon", "orc", "orco"
+    )
+
+    fun hasPowerfulBuild(sheet: CharacterSheet): Boolean {
+        val byFeature = sheet.features.any { feat ->
+            val tag = feat.sourceTag.trim().lowercase(Locale.ROOT)
+            val name = feat.name.trim().lowercase(Locale.ROOT)
+            POWERFUL_BUILD_TAGS.any { tag.endsWith(it) } || name in POWERFUL_BUILD_NAMES
+        }
+        if (byFeature) return true
+        val raceLower = sheet.race.trim().lowercase(Locale.ROOT)
+        if (raceLower.isEmpty() || raceLower.contains("half-orc") || raceLower.contains("mezzorco") || raceLower.contains("mezz'orco")) {
+            return false
+        }
+        return POWERFUL_BUILD_RACE_KEYS.any { key ->
+            raceLower == key || raceLower.startsWith("$key ") || raceLower.startsWith("$key(")
+        }
+    }
+
+    private val FIGHTING_STYLE_ALIASES: Map<String, String> = mapOf(
+        "archery" to "archery",
+        "tiro con l'arco" to "archery",
+        "tiro con l’arco" to "archery",
+        "blind fighting" to "blind_fighting",
+        "combattere alla cieca" to "blind_fighting",
+        "defense" to "defense",
+        "difesa" to "defense",
+        "dueling" to "dueling",
+        "duellare" to "dueling",
+        "great weapon fighting" to "great_weapon_fighting",
+        "combattere con armi possenti" to "great_weapon_fighting",
+        "interception" to "interception",
+        "intercettazione" to "interception",
+        "protection" to "protection",
+        "protezione" to "protection",
+        "thrown weapon fighting" to "thrown_weapon_fighting",
+        "combattere con armi da lancio" to "thrown_weapon_fighting",
+        "two-weapon fighting" to "two_weapon_fighting",
+        "two weapon fighting" to "two_weapon_fighting",
+        "combattere con due armi" to "two_weapon_fighting",
+        "unarmed fighting" to "unarmed_fighting",
+        "combattere disarmato" to "unarmed_fighting",
+        "mariner" to "mariner",
+        "marinaio" to "mariner"
+    )
+
+    fun hasWeaponProperty(item: EquipmentItem, vararg keywords: String): Boolean {
+        val props = item.properties.lowercase(Locale.ROOT)
+        val desc = item.description.lowercase(Locale.ROOT)
+        return keywords.any { kw ->
+            val k = kw.lowercase(Locale.ROOT)
+            props.contains(k) || (props.isEmpty() && desc.contains(k))
+        }
+    }
+
+    fun activeFightingStyleIds(sheet: CharacterSheet): Set<String> {
+        val result = linkedSetOf<String>()
+        sheet.features.forEach { feat ->
+            val tag = feat.sourceTag.trim().lowercase(Locale.ROOT)
+            if (tag.startsWith("opt:")) {
+                val parts = tag.split(":")
+                if (parts.size >= 4 && (parts[2] == "fighting_style" || parts[2] == "additional_fighting_style")) {
+                    val optId = parts[3]
+                    if (optId in FIGHTING_STYLE_ALIASES.values) {
+                        result.add(optId)
+                    }
+                }
+            }
+            val cleanName = feat.name.trim().lowercase(Locale.ROOT)
+                .removePrefix("fighting style:")
+                .removePrefix("stile di combattimento:")
+                .trim()
+            FIGHTING_STYLE_ALIASES[cleanName]?.let { result.add(it) }
+        }
+        return result
+    }
+
+    fun evaluateFightingStyles(sheet: CharacterSheet): List<FightingStyleStatus> {
+        val styles = activeFightingStyleIds(sheet)
+        if (styles.isEmpty()) return emptyList()
+
+        val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
+        val wearingHeavyArmor = sheet.equipment.any { it.equipped && it.type == "Armor" && it.category == "Heavy" }
+        val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
+        val equippedWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" }
+        val equippedMelee = equippedWeapons.filter { it.attackType == "Melee" }
+        val equippedRanged = equippedWeapons.filter { it.attackType == "Ranged" }
+        val handsCompletelyFree = equippedWeapons.isEmpty() && !wieldingShield
+
+        return styles.map { id ->
+            when (id) {
+                "defense" -> if (wearingArmor) {
+                    FightingStyleStatus(id, active = true, activeDetail = "+1 CA")
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_armor")
+                }
+                "archery" -> if (equippedRanged.isNotEmpty()) {
+                    FightingStyleStatus(id, active = true, activeDetail = "+2 TxC")
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_ranged")
+                }
+                "dueling" -> if (equippedWeapons.size == 1 && equippedMelee.size == 1 && !equippedMelee.first().twoHanded) {
+                    FightingStyleStatus(id, active = true, activeDetail = "+2 dmg")
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_one_hand_melee")
+                }
+                "great_weapon_fighting" -> {
+                    val hasValidGwfWeapon = equippedMelee.any { w ->
+                        w.twoHanded || (hasWeaponProperty(w, "versatile") && !wieldingShield && equippedWeapons.size == 1)
+                    }
+                    if (hasValidGwfWeapon) {
+                        FightingStyleStatus(id, active = true, activeDetail = "reroll 1–2")
+                    } else {
+                        FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_two_hand_melee")
+                    }
+                }
+                "two_weapon_fighting" -> {
+                    if (equippedMelee.count { !it.twoHanded } >= 2 && !wieldingShield) {
+                        FightingStyleStatus(id, active = true, activeDetail = "+MOD")
+                    } else {
+                        FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_two_weapons")
+                    }
+                }
+                "protection" -> if (wieldingShield) {
+                    FightingStyleStatus(id, active = true)
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_shield")
+                }
+                "interception" -> if (wieldingShield || equippedWeapons.isNotEmpty()) {
+                    FightingStyleStatus(id, active = true)
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_weapon_or_shield")
+                }
+                "thrown_weapon_fighting" -> if (equippedWeapons.any { hasWeaponProperty(it, "thrown", "lancio") }) {
+                    FightingStyleStatus(id, active = true, activeDetail = "+2 dmg")
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_thrown")
+                }
+                "unarmed_fighting" -> FightingStyleStatus(
+                    id,
+                    active = true,
+                    activeDetail = if (handsCompletelyFree) "1d8" else "1d6"
+                )
+                "blind_fighting" -> FightingStyleStatus(id, active = true, activeDetail = "10 ft")
+                "mariner" -> if (!wearingHeavyArmor && !wieldingShield) {
+                    FightingStyleStatus(id, active = true, activeDetail = "+1 CA")
+                } else {
+                    FightingStyleStatus(id, active = false, inactiveReasonKey = "needs_no_heavy_or_shield")
+                }
+                else -> FightingStyleStatus(id, active = true)
+            }
+        }
+    }
+
+    fun weaponFightingStyleBonus(sheet: CharacterSheet, item: EquipmentItem): WeaponFightingStyleBonus {
+        if (item.type != "Weapon") return WeaponFightingStyleBonus()
+        val styles = activeFightingStyleIds(sheet)
+        if (styles.isEmpty()) return WeaponFightingStyleBonus()
+        val equippedWeapons = sheet.equipment.filter { it.equipped && it.type == "Weapon" }
+        val archeryAtk = if ("archery" in styles && item.attackType == "Ranged") 2 else 0
+        val duelingDmg = if ("dueling" in styles && item.equipped && item.attackType == "Melee" && !item.twoHanded && equippedWeapons.size == 1) 2 else 0
+        val isThrown = hasWeaponProperty(item, "thrown", "lancio")
+        val thrownRangedDmg = if ("thrown_weapon_fighting" in styles && item.equipped && isThrown && item.attackType == "Ranged") 2 else 0
+        val thrownMeleeHint = if ("thrown_weapon_fighting" in styles && item.equipped && isThrown && item.attackType == "Melee") 2 else 0
+        return WeaponFightingStyleBonus(
+            attackBonus = archeryAtk,
+            damageBonus = duelingDmg + thrownRangedDmg,
+            thrownRangedDamageBonus = thrownMeleeHint
+        )
+    }
+
+    fun fightingStyleAcBonus(sheet: CharacterSheet): Int {
+        val styles = activeFightingStyleIds(sheet)
+        if (styles.isEmpty()) return 0
+        val wearingArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
+        val wearingHeavyArmor = sheet.equipment.any { it.equipped && it.type == "Armor" && it.category == "Heavy" }
+        val wieldingShield = sheet.equipment.any { it.equipped && it.type == "Shield" }
+        var bonus = 0
+        if ("defense" in styles && wearingArmor) bonus += 1
+        if ("mariner" in styles && !wearingHeavyArmor && !wieldingShield) bonus += 1
+        return bonus
+    }
+
     fun armorClassBase(sheet: CharacterSheet): Int {
         val rawBase = armorClassBaseWithoutPassiveItems(sheet)
         val hasArmor = sheet.equipment.any { it.equipped && it.type == "Armor" }
@@ -475,7 +711,7 @@ object CharacterRules {
         } else {
             rawBase
         }
-        return bestBase + equipmentPassiveAcBonus(sheet)
+        return bestBase + equipmentPassiveAcBonus(sheet) + fightingStyleAcBonus(sheet)
     }
 
     fun armorClassTotal(sheet: CharacterSheet): Int {
@@ -506,7 +742,8 @@ object CharacterRules {
 
     fun carryingCapacityPounds(sheet: CharacterSheet): Double {
         val strScore = effectiveAbilityScore(sheet, "str")
-        return strScore * 15.0 * sizeCarryMultiplier(sheet.size)
+        val pbMult = if (hasPowerfulBuild(sheet)) 2.0 else 1.0
+        return strScore * 15.0 * sizeCarryMultiplier(sheet.size) * pbMult
     }
 
     fun pushDragLiftPounds(sheet: CharacterSheet): Double {
@@ -532,6 +769,49 @@ object CharacterRules {
             nextUsed = 0
         }
         return item.copy(quantity = nextQty, currentUnitUsed = nextUsed)
+    }
+
+    fun remainingCharges(item: EquipmentItem): Int {
+        val max = maxOf(0, item.maxCharges)
+        if (max <= 0) return 0
+        return (max - maxOf(0, item.chargesUsed)).coerceIn(0, max)
+    }
+
+    fun spendCharge(item: EquipmentItem, amount: Int = 1): EquipmentItem {
+        val max = maxOf(0, item.maxCharges)
+        if (max <= 0) return item
+        return item.copy(chargesUsed = (maxOf(0, item.chargesUsed) + maxOf(1, amount)).coerceIn(0, max))
+    }
+
+    fun regainCharges(item: EquipmentItem, amount: Int = 1): EquipmentItem {
+        val max = maxOf(0, item.maxCharges)
+        if (max <= 0) return item
+        return item.copy(chargesUsed = (maxOf(0, item.chargesUsed) - maxOf(1, amount)).coerceIn(0, max))
+    }
+
+    fun rechargeItemFull(item: EquipmentItem): EquipmentItem {
+        return item.copy(chargesUsed = 0)
+    }
+
+    private val DICE_FORMULA_REGEX = Regex("""^(\d+)\s*[dD]\s*(\d+)(?:\s*([+-])\s*(\d+))?$""")
+
+    fun rollChargeRechargeAmount(formula: String, maxCharges: Int): Int {
+        val max = maxOf(0, maxCharges)
+        val clean = formula.trim().lowercase(Locale.ROOT)
+        if (clean.isEmpty() || clean == "all" || clean == "tutte") return max
+        clean.toIntOrNull()?.let { return it.coerceIn(0, max) }
+        val match = DICE_FORMULA_REGEX.matchEntire(clean) ?: return max
+        val count = match.groupValues[1].toIntOrNull()?.coerceIn(1, 50) ?: return max
+        val sides = match.groupValues[2].toIntOrNull()?.coerceIn(2, 100) ?: return max
+        val sign = match.groupValues[3]
+        val mod = match.groupValues[4].toIntOrNull() ?: 0
+        var total = 0
+        repeat(count) {
+            total += Random.nextInt(1, sides + 1)
+        }
+        if (sign == "+") total += mod
+        else if (sign == "-") total -= mod
+        return total.coerceIn(0, max)
     }
 
     fun effectiveFeatureClassId(sheet: CharacterSheet, feature: FeatureItem): String {
@@ -674,12 +954,19 @@ object CharacterRules {
                 f.copy(used = 0)
             } else f
         }
+        val updatedEquipment = sheet.equipment.map { item ->
+            if (item.maxCharges > 0 && item.chargeRecharge == "Short Rest") {
+                val amount = rollChargeRechargeAmount(item.chargeRechargeFormula, item.maxCharges)
+                regainCharges(item, amount)
+            } else item
+        }
 
         val afterRest = sheet.copy(
             hitDiceUsedBySize = nextUsedBySize,
             hitDiceUsed = nextUsedBySize.values.sum(),
             pactSlotUsed = 0,
-            features = updatedFeatures
+            features = updatedFeatures,
+            equipment = updatedEquipment
         )
         return SpellDurationRules.advanceActiveSpells(afterRest, deltaRounds = 600, dropConcentration = false)
     }
@@ -714,6 +1001,12 @@ object CharacterRules {
                 f.copy(used = 0)
             } else f
         }
+        val rechargedEquipment = sheet.equipment.map { item ->
+            if (item.maxCharges > 0 && item.chargeRecharge in setOf("Dawn", "Long Rest", "Short Rest")) {
+                val amount = rollChargeRechargeAmount(item.chargeRechargeFormula, item.maxCharges)
+                regainCharges(item, amount)
+            } else item
+        }
         val resetUsedBySize = hitDiceTotalsBySize(sheet).mapValues { 0 }
         val nextExhaustion = (sheet.exhaustionLevel - 1).coerceIn(0, 6)
         val nextConditions = if (nextExhaustion == 0) {
@@ -735,7 +1028,8 @@ object CharacterRules {
             slots = resetSlots,
             pactSlotUsed = 0,
             mysticArcanumUsed = emptyMap(),
-            features = resetFeatures
+            features = resetFeatures,
+            equipment = rechargedEquipment
         )
         return SpellDurationRules.advanceActiveSpells(afterRest, deltaRounds = 4800, dropConcentration = true)
     }
@@ -748,11 +1042,17 @@ object CharacterRules {
     ): String {
         if (item.type == "Weapon") {
             val magicActive = isItemAttunementSatisfied(item)
+            val styleBonus = weaponFightingStyleBonus(sheet, item)
             val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
-                abilityModifierByName(sheet, item.attackAbility) + (if (magicActive) item.attackBonus else 0)
-            val dmgBonus = abilityModifierByName(sheet, item.damageAbility) + (if (magicActive) item.damageBonus else 0)
+                abilityModifierByName(sheet, item.attackAbility) +
+                (if (magicActive) item.attackBonus else 0) +
+                styleBonus.attackBonus
+            val dmgBonus = abilityModifierByName(sheet, item.damageAbility) +
+                (if (magicActive) item.damageBonus else 0) +
+                styleBonus.damageBonus
             val damageStr = if (item.dice.isBlank()) "—"
-            else item.dice.trim() + (if (dmgBonus == 0) "" else formatModifier(dmgBonus))
+            else item.dice.trim() + (if (dmgBonus == 0) "" else formatModifier(dmgBonus)) +
+                (if (styleBonus.thrownRangedDamageBonus > 0) " (${strings.fightingStyleThrownHint(styleBonus.thrownRangedDamageBonus)})" else "")
 
             val props = buildList {
                 if (item.properties.isNotBlank()) add(item.properties.trim())

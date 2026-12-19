@@ -426,6 +426,27 @@ fun SkillsSection(
         actionColor = if (isEditing) AppColors.Gold else AppColors.Teal,
         onAction = onToggleEdit
     ) {
+        if (!isEditing && CharacterRules.hasJackOfAllTrades(sheet)) {
+            val joatBonus = sheet.proficiency / 2
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = AppColors.CardEquipped,
+                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            ) {
+                Text(
+                    text = "★ ${strings.jackOfAllTradesBanner(joatBonus)}",
+                    color = AppColors.Teal,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = CenteredButtonTextStyle,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+        }
         if (sheet.exhaustionLevel >= 1) {
             Text(
                 text = "⚠ ${strings.exhaustionDisadvChecksHint}",
@@ -548,7 +569,7 @@ private fun SkillAbilityGroup(
         val level = if (isEditing) {
             tempSkills[skillIdx] ?: 0
         } else {
-            CharacterRules.skillProficiencyLevel(sheet, skillIdx)
+            CharacterRules.effectiveSkillProficiencyLevel(sheet, skillIdx)
         }
         val baseMod = CharacterRules.abilityModifier(sheet, abilityKey)
         val profBonus = CharacterRules.skillProficiencyBonus(level, sheet.proficiency)

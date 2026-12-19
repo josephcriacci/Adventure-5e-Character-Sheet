@@ -34,8 +34,10 @@ import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
+import it.dnd.scheda.ui.tabs.equipment.AttunementTrackerCard
 import it.dnd.scheda.ui.tabs.equipment.EquipmentCompendiumDialog
 import it.dnd.scheda.ui.tabs.equipment.EquipmentFormDialog
+import it.dnd.scheda.ui.tabs.equipment.ItemChargesRow
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
@@ -166,6 +168,22 @@ internal fun CompanionEquipmentSection(
         }
     }
 
+    val companionAsSheet = remember(companion) { companion.toCharacterSheet() }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+    AttunementTrackerCard(
+        sheet = companionAsSheet,
+        onToggleAttuned = { target ->
+            val list = currentCompanion.equipment.toMutableList()
+            val idx = list.indexOfFirst { it.id == target.id }
+            if (idx >= 0) {
+                list[idx] = list[idx].copy(attuned = !list[idx].attuned)
+                currentOnUpdateCompanion(currentCompanion.copy(equipment = list))
+            }
+        }
+    )
     SectionCard(
         title = strings.equipmentTitle,
         icon = "⚔",
@@ -355,6 +373,15 @@ internal fun CompanionEquipmentSection(
                                             onUseConsumable = {
                                                 updateItem(idx, item) { CharacterRules.useConsumable(it) }
                                             },
+                                            onSpendCharge = {
+                                                updateItem(idx, item) { CharacterRules.spendCharge(it) }
+                                            },
+                                            onRegainCharge = {
+                                                updateItem(idx, item) { CharacterRules.regainCharges(it) }
+                                            },
+                                            onRechargeFull = {
+                                                updateItem(idx, item) { CharacterRules.rechargeItemFull(it) }
+                                            },
                                             onEdit = { editingEquipment = idx to item },
                                             onDelete = { deleteItem(idx, item) },
                                             onInspect = { inspectEquipment = item }
@@ -426,6 +453,7 @@ internal fun CompanionEquipmentSection(
             )
         }
     }
+    }
 
     editingEquipment?.let { (index, item) ->
         EquipmentFormDialog(
@@ -458,6 +486,12 @@ internal fun CompanionEquipmentSection(
                 add(strings.detailUsesRemaining to CharacterRules.consumableTotalUses(item).toString())
             } else if (item.type == "Other") {
                 add(strings.quantity to maxOf(0, item.quantity).toString())
+            }
+            if (item.type != "Consumable" && item.maxCharges > 0) {
+                val rem = CharacterRules.remainingCharges(item)
+                val rec = strings.chargeRechargeName(item.chargeRecharge)
+                val formulaSuffix = if (item.chargeRechargeFormula.isNotBlank()) " · ${item.chargeRechargeFormula}" else ""
+                add(strings.chargesSectionTitle to "$rem / ${item.maxCharges} ($rec$formulaSuffix)")
             }
         }
         DetailsOverlayDialog(
@@ -502,6 +536,9 @@ private fun CompanionEquipmentCardRow(
     onToggleEquip: () -> Unit,
     onToggleAttuned: () -> Unit,
     onUseConsumable: () -> Unit,
+    onSpendCharge: () -> Unit,
+    onRegainCharge: () -> Unit,
+    onRechargeFull: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
@@ -562,6 +599,16 @@ private fun CompanionEquipmentCardRow(
         }
 
         CompanionEquipmentCardMetadata(companion, item, distanceUnit, weightUnit, isArmorOrShield, isConsumable)
+
+        if (!isConsumable && item.maxCharges > 0) {
+            ItemChargesRow(
+                item = item,
+                onSpendCharge = onSpendCharge,
+                onRegainCharge = onRegainCharge,
+                onRechargeFull = onRechargeFull,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
 
         if (item.requiresAttunement || item.attuned || item.description.isNotBlank()) {
             Row(

@@ -943,7 +943,18 @@
           "allowShield": true,
           "flatBonus": 0
         }
-      ]
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "bard",
@@ -1122,6 +1133,21 @@
       "savingThrows": [
         "dex",
         "cha"
+      ],
+      "armorProficiencies": [
+        "Light"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [
+        "Balestra a mano",
+        "Spada lunga",
+        "Stocco",
+        "Spada corta"
+      ],
+      "toolProficiencies": [
+        "Set di 3 strumenti musicali a tua scelta"
       ]
     },
     {
@@ -1316,7 +1342,17 @@
       "savingThrows": [
         "wis",
         "cha"
-      ]
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "druid",
@@ -1880,6 +1916,27 @@
       "savingThrows": [
         "int",
         "wis"
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [],
+      "specificWeaponProficiencies": [
+        "Randello",
+        "Pugnale",
+        "Dardo",
+        "Giavellotto",
+        "Mazza",
+        "Bastone ferrato",
+        "Scimitarra",
+        "Falcetto",
+        "Fionda",
+        "Lancia"
+      ],
+      "toolProficiencies": [
+        "Borsa da erborista"
       ]
     },
     {
@@ -2024,13 +2081,193 @@
               "label": "Atleta Straordinario",
               "proficiencyMode": "half_up"
             }
+          ],
+          "featurePools": [
+            {
+              "id": "additional_fighting_style",
+              "name": "Stile di Combattimento Aggiuntivo",
+              "minLevel": 10,
+              "selectionCountByLevel": {
+                "10": 1
+              },
+              "options": [
+                {
+                  "id": "archery",
+                  "name": "Tiro con l’Arco",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "Ottieni un bonus di +2 ai tiri per colpire effettuati con armi a distanza.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "defense",
+                  "name": "Difesa",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "Mentre indossi un’armatura, ottieni un bonus di +1 alla CA.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "dueling",
+                  "name": "Duellare",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "Quando impugni un’arma da mischia in una mano e nessuna altra arma, ottieni un bonus di +2 ai tiri per i danni con quell’arma.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "great_weapon_fighting",
+                  "name": "Combattere con Armi Possenti",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "Quando ottieni 1 o 2 su un dado dei danni per un attacco effettuato con un’arma da mischia impugnata a due mani, puoi ritirare il dado e devi usare il nuovo risultato. L’arma deve avere la proprietà a due mani o versatile.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "protection",
+                  "name": "Protezione",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "Quando una creatura che puoi vedere attacca un bersaglio diverso da te entro 1,5 metri, puoi usare la tua reazione per imporre svantaggio al tiro per colpire. Devi impugnare uno scudo.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "two_weapon_fighting",
+                  "name": "Combattere con Due Armi",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "Quando combatti con due armi, puoi aggiungere il tuo modificatore di caratteristica ai danni del secondo attacco.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                }
+              ]
+            }
           ]
         }
       ],
       "savingThrows": [
         "str",
         "con"
-      ]
+      ],
+      "featurePools": [
+        {
+          "id": "fighting_style",
+          "name": "Stile di Combattimento",
+          "minLevel": 1,
+          "selectionCountByLevel": {
+            "1": 1
+          },
+          "options": [
+            {
+              "id": "archery",
+              "name": "Tiro con l’Arco",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Ottieni un bonus di +2 ai tiri per colpire effettuati con armi a distanza.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "defense",
+              "name": "Difesa",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Mentre indossi un’armatura, ottieni un bonus di +1 alla CA.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "dueling",
+              "name": "Duellare",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando impugni un’arma da mischia in una mano e nessuna altra arma, ottieni un bonus di +2 ai tiri per i danni con quell’arma.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "great_weapon_fighting",
+              "name": "Combattere con Armi Possenti",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando ottieni 1 o 2 su un dado dei danni per un attacco effettuato con un’arma da mischia impugnata a due mani, puoi ritirare il dado e devi usare il nuovo risultato. L’arma deve avere la proprietà a due mani o versatile.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "protection",
+              "name": "Protezione",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando una creatura che puoi vedere attacca un bersaglio diverso da te entro 1,5 metri, puoi usare la tua reazione per imporre svantaggio al tiro per colpire. Devi impugnare uno scudo.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "two_weapon_fighting",
+              "name": "Combattere con Due Armi",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando combatti con due armi, puoi aggiungere il tuo modificatore di caratteristica ai danni del secondo attacco.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            }
+          ]
+        }
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Heavy",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "monk",
@@ -2346,6 +2583,16 @@
           "allowShield": false,
           "flatBonus": 0
         }
+      ],
+      "armorProficiencies": [],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [
+        "Spada corta"
+      ],
+      "toolProficiencies": [
+        "Set da artigiano o strumento musicale a tua scelta"
       ]
     },
     {
@@ -2638,7 +2885,79 @@
           "value": "Frightened",
           "label": "Aura di Coraggio"
         }
-      ]
+      ],
+      "featurePools": [
+        {
+          "id": "fighting_style",
+          "name": "Stile di Combattimento",
+          "minLevel": 2,
+          "selectionCountByLevel": {
+            "2": 1
+          },
+          "options": [
+            {
+              "id": "defense",
+              "name": "Difesa",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Mentre indossi un’armatura, ottieni un bonus di +1 alla CA.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "dueling",
+              "name": "Duellare",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando impugni un’arma da mischia in una mano e nessuna altra arma, ottieni un bonus di +2 ai tiri per i danni con quell’arma.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "great_weapon_fighting",
+              "name": "Combattere con Armi Possenti",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando ottieni 1 o 2 su un dado dei danni per un attacco effettuato con un’arma da mischia impugnata a due mani, puoi ritirare il dado e devi usare il nuovo risultato. L’arma deve avere la proprietà a due mani o versatile.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "protection",
+              "name": "Protezione",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando una creatura che puoi vedere attacca un bersaglio diverso da te entro 1,5 metri, puoi usare la tua reazione per imporre svantaggio al tiro per colpire. Devi impugnare uno scudo.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            }
+          ]
+        }
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Heavy",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "ranger",
@@ -2816,7 +3135,78 @@
       "savingThrows": [
         "str",
         "dex"
-      ]
+      ],
+      "featurePools": [
+        {
+          "id": "fighting_style",
+          "name": "Stile di Combattimento",
+          "minLevel": 2,
+          "selectionCountByLevel": {
+            "2": 1
+          },
+          "options": [
+            {
+              "id": "archery",
+              "name": "Tiro con l’Arco",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Ottieni un bonus di +2 ai tiri per colpire effettuati con armi a distanza.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "defense",
+              "name": "Difesa",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Mentre indossi un’armatura, ottieni un bonus di +1 alla CA.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "dueling",
+              "name": "Duellare",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando impugni un’arma da mischia in una mano e nessuna altra arma, ottieni un bonus di +2 ai tiri per i danni con quell’arma.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "two_weapon_fighting",
+              "name": "Combattere con Due Armi",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "Quando combatti con due armi, puoi aggiungere il tuo modificatore di caratteristica ai danni del secondo attacco.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            }
+          ]
+        }
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "rogue",
@@ -3037,6 +3427,21 @@
           "bonusCells": 0,
           "label": "Senso Cieco"
         }
+      ],
+      "armorProficiencies": [
+        "Light"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [
+        "Balestra a mano",
+        "Spada lunga",
+        "Stocco",
+        "Spada corta"
+      ],
+      "toolProficiencies": [
+        "Arnesi da scasso"
       ]
     },
     {
@@ -3223,7 +3628,17 @@
       "savingThrows": [
         "con",
         "cha"
-      ]
+      ],
+      "armorProficiencies": [],
+      "weaponProficiencies": [],
+      "specificWeaponProficiencies": [
+        "Pugnale",
+        "Dardo",
+        "Fionda",
+        "Bastone ferrato",
+        "Balestra leggera"
+      ],
+      "toolProficiencies": []
     },
     {
       "id": "warlock",
@@ -3358,7 +3773,15 @@
       "savingThrows": [
         "wis",
         "cha"
-      ]
+      ],
+      "armorProficiencies": [
+        "Light"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "wizard",
@@ -3470,7 +3893,17 @@
       "savingThrows": [
         "int",
         "wis"
-      ]
+      ],
+      "armorProficiencies": [],
+      "weaponProficiencies": [],
+      "specificWeaponProficiencies": [
+        "Pugnale",
+        "Dardo",
+        "Fionda",
+        "Bastone ferrato",
+        "Balestra leggera"
+      ],
+      "toolProficiencies": []
     }
   ]
 }

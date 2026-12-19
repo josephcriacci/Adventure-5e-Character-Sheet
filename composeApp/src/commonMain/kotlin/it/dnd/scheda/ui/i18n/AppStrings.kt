@@ -606,6 +606,14 @@ interface AppStrings {
     val compendiumsMasterEnabledSubtitle: String
     val compendiumsMasterDisabledSubtitle: String
     val compendiumsMasterDescription: String
+    val unifiedCompendiumImportButtonUpper: String
+    val unifiedCompendiumImportHint: String
+    val unifiedCompendiumInvalidMessage: String
+    fun unifiedCompendiumBatchImportedMessage(spells: Int, characters: Int, equipment: Int, failed: Int): String
+    val compendiumTemplatesLabel: String
+    val compendiumCategorySpellsShort: String
+    val compendiumCategoryCharacterShort: String
+    val compendiumCategoryEquipmentShort: String
 
     // Feature level thresholds editor
     val featureThresholdsTitle: String
@@ -781,6 +789,23 @@ interface AppStrings {
     val passiveMinScoreShort: String
     val passiveAllSavesShort: String
     val passiveAllChecksShort: String
+
+    // Jack of All Trades, Powerful Build, Fighting Styles, Rechargeable Charges
+    fun jackOfAllTradesBanner(bonus: Int): String
+    val powerfulBuildBadge: String
+    val fightingStylesActiveTitle: String
+    fun fightingStyleName(styleId: String): String
+    fun fightingStyleInactiveReason(reasonKey: String): String
+    fun fightingStyleUnarmedDetail(die: String, handsFree: Boolean): String
+    fun fightingStyleThrownHint(bonus: Int): String
+    val acBlockedNoArmorHint: String
+    val acBlockedHeavyOrShieldHint: String
+    val chargesSectionTitle: String
+    val maxChargesLabel: String
+    val chargeRechargeLabel: String
+    val chargeRechargeFormulaLabel: String
+    fun chargeRechargeName(key: String): String
+    fun chargesCounterLabel(remaining: Int, max: Int): String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

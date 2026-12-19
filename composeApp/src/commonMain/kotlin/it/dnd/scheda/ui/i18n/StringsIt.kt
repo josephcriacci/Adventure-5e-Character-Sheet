@@ -997,6 +997,23 @@ object StringsIt : AppStrings {
     override val compendiumsMasterDisabledSubtitle = "Disattivati · Modalità completamente manuale"
     override val compendiumsMasterDescription =
         "Se disattivati, l'app torna alla modalità manuale pura (nessun selettore da compendio, nessuna aggiunta automatica di capacità o calcolo automatico degli slot). I dati già sulle schede e i compendi custom importati restano salvati se li riattivi."
+    override val unifiedCompendiumImportButtonUpper = "+ IMPORTA COMPENDIO (JSON)"
+    override val unifiedCompendiumImportHint =
+        "Seleziona uno o più file JSON (incantesimi, classi/razze/background, equipaggiamento o pacchetti combinati): il tipo viene riconosciuto automaticamente."
+    override val unifiedCompendiumInvalidMessage = "Nessun compendio valido trovato nei file selezionati."
+    override fun unifiedCompendiumBatchImportedMessage(spells: Int, characters: Int, equipment: Int, failed: Int): String {
+        val parts = buildList {
+            if (spells > 0) add("$spells incantesimi")
+            if (characters > 0) add("$characters personaggio")
+            if (equipment > 0) add("$equipment equipaggiamento")
+        }
+        val base = "Importati: ${parts.joinToString(", ")}"
+        return if (failed > 0) "$base ($failed file ignorati)" else base
+    }
+    override val compendiumTemplatesLabel = "Esporta modelli JSON di esempio"
+    override val compendiumCategorySpellsShort = "Incantesimi"
+    override val compendiumCategoryCharacterShort = "Personaggio"
+    override val compendiumCategoryEquipmentShort = "Equipaggiamento"
 
     // Feature level thresholds editor
     override val featureThresholdsTitle = "Soglie utilizzi per livello"
@@ -1200,4 +1217,52 @@ object StringsIt : AppStrings {
     override val passiveMinScoreShort = "min"
     override val passiveAllSavesShort = "TS"
     override val passiveAllChecksShort = "Prove"
+
+    // Jack of All Trades, Powerful Build, Fighting Styles, Rechargeable Charges
+    override fun jackOfAllTradesBanner(bonus: Int) = "Factotum (+$bonus alle prove senza competenza)"
+    override val powerfulBuildBadge = "Corporatura Possente (×2)"
+    override val fightingStylesActiveTitle = "Stili di combattimento"
+    override fun fightingStyleName(styleId: String) = when (styleId) {
+        "archery" -> "Tiro con l'Arco"
+        "blind_fighting" -> "Combattere alla Cieca"
+        "defense" -> "Difesa"
+        "dueling" -> "Duellare"
+        "great_weapon_fighting" -> "Armi Possenti"
+        "interception" -> "Intercettazione"
+        "protection" -> "Protezione"
+        "thrown_weapon_fighting" -> "Armi da Lancio"
+        "two_weapon_fighting" -> "Due Armi"
+        "unarmed_fighting" -> "Combattere Disarmato"
+        "mariner" -> "Marinaio"
+        else -> styleId
+    }
+    override fun fightingStyleInactiveReason(reasonKey: String) = when (reasonKey) {
+        "needs_armor" -> "richiede armatura"
+        "needs_ranged" -> "richiede arma a distanza"
+        "needs_one_hand_melee" -> "richiede 1 arma mischia a 1 mano"
+        "needs_two_hand_melee" -> "richiede arma a 2 mani / versatile con mano libera"
+        "needs_two_weapons" -> "richiede 2 armi mischia (senza scudo)"
+        "needs_shield" -> "richiede scudo"
+        "needs_weapon_or_shield" -> "richiede arma o scudo"
+        "needs_thrown" -> "richiede arma da lancio"
+        "needs_no_heavy_or_shield" -> "non con armatura pesante o scudo"
+        else -> "vincolo non soddisfatto"
+    }
+    override fun fightingStyleUnarmedDetail(die: String, handsFree: Boolean) =
+        if (handsFree) "$die (mani libere)" else "$die (con arma/scudo)"
+    override fun fightingStyleThrownHint(bonus: Int) = "+$bonus lancio"
+    override val acBlockedNoArmorHint = "richiede armatura"
+    override val acBlockedHeavyOrShieldHint = "disattivo con armatura pesante o scudo"
+    override val chargesSectionTitle = "Cariche ricaricabili"
+    override val maxChargesLabel = "Cariche massime (0 = nessuna)"
+    override val chargeRechargeLabel = "Ricarica cariche"
+    override val chargeRechargeFormulaLabel = "Formula ricarica (es. 1d6+1, opzionale)"
+    override fun chargeRechargeName(key: String) = when (key) {
+        "Dawn" -> "Alba"
+        "Long Rest" -> "Riposo Lungo"
+        "Short Rest" -> "Riposo Breve"
+        "Never" -> "Mai"
+        else -> key
+    }
+    override fun chargesCounterLabel(remaining: Int, max: Int) = "Cariche: $remaining / $max"
 }

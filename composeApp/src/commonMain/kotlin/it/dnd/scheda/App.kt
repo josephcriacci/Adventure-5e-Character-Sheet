@@ -24,6 +24,7 @@ import it.dnd.scheda.data.serialization.CharacterCompendiumSerializer
 import it.dnd.scheda.data.serialization.EquipmentCompendiumSerializer
 import it.dnd.scheda.data.serialization.FullBackupSerializer
 import it.dnd.scheda.data.serialization.SpellCompendiumSerializer
+import it.dnd.scheda.data.serialization.UnifiedCompendiumImporter
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
@@ -171,25 +172,6 @@ fun DnDSchedaApp() {
         bridge.saveCustomSpellCompendiums(updatedList)
     }
 
-    fun importCustomCompendium() {
-        bridge.importJsonFile(
-            onLoaded = { rawJson ->
-                val imported = SpellCompendiumSerializer.decodeImportedCompendium(
-                    raw = rawJson,
-                    fallbackName = activeStrings.compendiumDefaultCustomName
-                )
-                if (imported == null) {
-                    showMessage(activeStrings.compendiumInvalidJsonMessage)
-                } else {
-                    persistCustomCompendiums(customCompendiums + imported)
-                    val resolved = imported.forLanguage(settings.language)
-                    showMessage(activeStrings.compendiumImportedMessage(resolved.name, resolved.spells.size))
-                }
-            },
-            onError = ::showMessage
-        )
-    }
-
     fun deleteCustomCompendium(compendium: SpellCompendium) {
         persistCustomCompendiums(customCompendiums.filterNot { it.id == compendium.id })
         showMessage(activeStrings.compendiumDeletedMessage(compendium.name))
@@ -211,25 +193,6 @@ fun DnDSchedaApp() {
     fun persistCustomCharCompendiums(updatedList: List<CharacterCompendium>) {
         customCharCompendiums = updatedList
         bridge.saveCustomCharacterCompendiums(updatedList)
-    }
-
-    fun importCustomCharCompendium() {
-        bridge.importJsonFile(
-            onLoaded = { rawJson ->
-                val imported = CharacterCompendiumSerializer.decodeImported(
-                    raw = rawJson,
-                    fallbackName = activeStrings.characterCompendiumDefaultCustomName
-                )
-                if (imported == null) {
-                    showMessage(activeStrings.characterCompendiumInvalidJsonMessage)
-                } else {
-                    persistCustomCharCompendiums(customCharCompendiums + imported)
-                    val resolved = imported.forLanguage(settings.language)
-                    showMessage(activeStrings.characterCompendiumImportedMessage(resolved.name, resolved.totalEntries))
-                }
-            },
-            onError = ::showMessage
-        )
     }
 
     fun deleteCustomCharCompendium(compendium: CharacterCompendium) {
@@ -255,25 +218,6 @@ fun DnDSchedaApp() {
         bridge.saveCustomEquipmentCompendiums(updatedList)
     }
 
-    fun importCustomEquipCompendium() {
-        bridge.importJsonFile(
-            onLoaded = { rawJson ->
-                val imported = EquipmentCompendiumSerializer.decodeImported(
-                    raw = rawJson,
-                    fallbackName = activeStrings.equipmentCompendiumDefaultCustomName
-                )
-                if (imported == null) {
-                    showMessage(activeStrings.equipmentCompendiumInvalidJsonMessage)
-                } else {
-                    persistCustomEquipCompendiums(customEquipCompendiums + imported)
-                    val resolved = imported.forLanguage(settings.language)
-                    showMessage(activeStrings.equipmentCompendiumImportedMessage(resolved.name, resolved.items.size))
-                }
-            },
-            onError = ::showMessage
-        )
-    }
-
     fun deleteCustomEquipCompendium(compendium: EquipmentCompendium) {
         persistCustomEquipCompendiums(customEquipCompendiums.filterNot { it.id == compendium.id })
         showMessage(activeStrings.compendiumDeletedMessage(compendium.name))
@@ -289,6 +233,57 @@ fun DnDSchedaApp() {
             suggestedFileName = fileName,
             jsonContent = EquipmentCompendiumSerializer.sampleTemplateJson(settings.language),
             onResult = ::showMessage
+        )
+    }
+
+    fun importAnyCompendium() {
+        bridge.importJsonFiles(
+            onLoaded = { rawFiles ->
+                val batch = UnifiedCompendiumImporter.decodeBatch(
+                    rawFiles = rawFiles,
+                    fallbackSpellName = activeStrings.compendiumDefaultCustomName,
+                    fallbackCharacterName = activeStrings.characterCompendiumDefaultCustomName,
+                    fallbackEquipmentName = activeStrings.equipmentCompendiumDefaultCustomName
+                )
+                if (batch.totalImported == 0) {
+                    showMessage(activeStrings.unifiedCompendiumInvalidMessage)
+                    return@importJsonFiles
+                }
+                if (batch.spellCompendiums.isNotEmpty()) {
+                    persistCustomCompendiums(customCompendiums + batch.spellCompendiums)
+                }
+                if (batch.characterCompendiums.isNotEmpty()) {
+                    persistCustomCharCompendiums(customCharCompendiums + batch.characterCompendiums)
+                }
+                if (batch.equipmentCompendiums.isNotEmpty()) {
+                    persistCustomEquipCompendiums(customEquipCompendiums + batch.equipmentCompendiums)
+                }
+                val msg = if (batch.totalImported == 1 && batch.failedFiles == 0) {
+                    when {
+                        batch.spellCompendiums.isNotEmpty() -> {
+                            val resolved = batch.spellCompendiums.first().forLanguage(settings.language)
+                            activeStrings.compendiumImportedMessage(resolved.name, resolved.spells.size)
+                        }
+                        batch.characterCompendiums.isNotEmpty() -> {
+                            val resolved = batch.characterCompendiums.first().forLanguage(settings.language)
+                            activeStrings.characterCompendiumImportedMessage(resolved.name, resolved.totalEntries)
+                        }
+                        else -> {
+                            val resolved = batch.equipmentCompendiums.first().forLanguage(settings.language)
+                            activeStrings.equipmentCompendiumImportedMessage(resolved.name, resolved.items.size)
+                        }
+                    }
+                } else {
+                    activeStrings.unifiedCompendiumBatchImportedMessage(
+                        spells = batch.spellCompendiums.size,
+                        characters = batch.characterCompendiums.size,
+                        equipment = batch.equipmentCompendiums.size,
+                        failed = batch.failedFiles
+                    )
+                }
+                showMessage(msg)
+            },
+            onError = ::showMessage
         )
     }
 
@@ -406,13 +401,11 @@ fun DnDSchedaApp() {
                             builtInEquipmentCompendium = builtInEquipCompendium,
                             customEquipmentCompendiums = localizedCustomEquipCompendiums,
                             onUpdateSettings = ::persistSettings,
-                            onImportCompendium = ::importCustomCompendium,
+                            onImportCompendium = ::importAnyCompendium,
                             onDeleteCompendium = ::deleteCustomCompendium,
                             onExportCompendiumTemplate = ::exportCompendiumTemplate,
-                            onImportCharacterCompendium = ::importCustomCharCompendium,
                             onDeleteCharacterCompendium = ::deleteCustomCharCompendium,
                             onExportCharacterCompendiumTemplate = ::exportCharCompendiumTemplate,
-                            onImportEquipmentCompendium = ::importCustomEquipCompendium,
                             onDeleteEquipmentCompendium = ::deleteCustomEquipCompendium,
                             onExportEquipmentCompendiumTemplate = ::exportEquipCompendiumTemplate,
                             characterCount = characters.size,
@@ -431,8 +424,8 @@ fun DnDSchedaApp() {
                             spellCompendiums = allSpellCompendiums,
                             characterCompendiums = allCharacterCompendiums,
                             equipmentCompendiums = allEquipmentCompendiums,
-                            onImportCompendium = ::importCustomCompendium,
-                            onImportEquipmentCompendium = ::importCustomEquipCompendium,
+                            onImportCompendium = ::importAnyCompendium,
+                            onImportEquipmentCompendium = ::importAnyCompendium,
                             onUpdateSheet = { updated ->
                                 val synced = if (settings.compendiumsEnabled && allCharacterCompendiums.isNotEmpty()) {
                                     CharacterCompendiumSync.syncComputedSpeeds(updated, allCharacterCatalog)

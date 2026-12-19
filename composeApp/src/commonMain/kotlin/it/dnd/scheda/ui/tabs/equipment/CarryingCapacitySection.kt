@@ -36,7 +36,8 @@ internal fun CarryingCapacitySectionCard(
     val strScore = CharacterRules.effectiveAbilityScore(sheet, "str")
     val sizeKey = sheet.size.ifBlank { "Medium" }
     val sizeLabel = strings.creatureSizeName(sizeKey)
-    val sizeMultiplier = CharacterRules.sizeCarryMultiplier(sizeKey)
+    val hasPowerfulBuild = CharacterRules.hasPowerfulBuild(sheet)
+    val sizeMultiplier = CharacterRules.sizeCarryMultiplier(sizeKey) * (if (hasPowerfulBuild) 2.0 else 1.0)
     val multiplierText = when (sizeMultiplier) {
         0.5 -> String.format(strings.locale, "×%.1f", 0.5)
         1.0 -> "×1"
@@ -147,6 +148,24 @@ internal fun CarryingCapacitySectionCard(
             value = "${strings.abilityShort("str")} $strScore · $sizeLabel ($multiplierText)",
             valueColor = AppColors.Text
         )
+
+        if (hasPowerfulBuild) {
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = AppColors.CardEquipped,
+                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "✦ ${strings.powerfulBuildBadge}",
+                    color = AppColors.Teal,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
 
         Text(
             text = strings.carryingCapacityRulesNote(reducedSpeedText),

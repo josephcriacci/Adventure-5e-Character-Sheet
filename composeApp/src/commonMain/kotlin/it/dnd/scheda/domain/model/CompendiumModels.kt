@@ -199,7 +199,8 @@ data class CompendiumRace(
     val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
     val senses: List<CompendiumSenseGrant> = emptyList(),
     val defenses: List<CompendiumDefenseGrant> = emptyList(),
-    val armorFormulas: List<CompendiumArmorFormula> = emptyList()
+    val armorFormulas: List<CompendiumArmorFormula> = emptyList(),
+    val powerfulBuild: Boolean = false
 )
 
 @Serializable
@@ -320,6 +321,10 @@ data class CompendiumClass(
     val name: String = "",
     val hitDie: Int = 8,
     val savingThrows: List<String> = emptyList(),
+    val armorProficiencies: List<String> = emptyList(),
+    val weaponProficiencies: List<String> = emptyList(),
+    val specificWeaponProficiencies: List<String> = emptyList(),
+    val toolProficiencies: List<String> = emptyList(),
     val startingEquipment: List<String> = emptyList(),
     val isSpellcaster: Boolean = false,
     val isPreparedCaster: Boolean = true,
@@ -420,6 +425,9 @@ data class CompendiumEquipment(
     val weight: Int = 0,
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
+    val maxCharges: Int = 0,
+    val chargeRecharge: String = "Dawn",
+    val chargeRechargeFormula: String = "",
     val requiresAttunement: Boolean = false,
     val acBonus: Int = 0,
     val acBonusRequiresUnarmored: Boolean = false,
@@ -462,6 +470,10 @@ data class CompendiumEquipment(
         quantity = maxOf(1, quantity),
         usesPerUnit = maxOf(1, usesPerUnit),
         currentUnitUsed = 0,
+        maxCharges = maxOf(0, maxCharges),
+        chargesUsed = 0,
+        chargeRecharge = chargeRecharge.ifBlank { "Dawn" },
+        chargeRechargeFormula = chargeRechargeFormula.trim(),
         requiresAttunement = requiresAttunement ||
             description.contains("requires attunement", ignoreCase = true) ||
             description.contains("richiede sintonia", ignoreCase = true),

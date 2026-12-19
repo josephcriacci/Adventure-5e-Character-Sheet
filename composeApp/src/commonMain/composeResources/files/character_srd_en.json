@@ -943,7 +943,18 @@
           "allowShield": true,
           "flatBonus": 0
         }
-      ]
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "bard",
@@ -1122,6 +1133,21 @@
       "savingThrows": [
         "dex",
         "cha"
+      ],
+      "armorProficiencies": [
+        "Light"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [
+        "Crossbow, hand",
+        "Longsword",
+        "Rapier",
+        "Shortsword"
+      ],
+      "toolProficiencies": [
+        "Set of 3 musical instruments (your choice)"
       ]
     },
     {
@@ -1316,7 +1342,17 @@
       "savingThrows": [
         "wis",
         "cha"
-      ]
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "druid",
@@ -1880,6 +1916,27 @@
       "savingThrows": [
         "int",
         "wis"
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [],
+      "specificWeaponProficiencies": [
+        "Club",
+        "Dagger",
+        "Dart",
+        "Javelin",
+        "Mace",
+        "Quarterstaff",
+        "Scimitar",
+        "Sickle",
+        "Sling",
+        "Spear"
+      ],
+      "toolProficiencies": [
+        "Herbalism kit"
       ]
     },
     {
@@ -2024,13 +2081,193 @@
               "label": "Remarkable Athlete",
               "proficiencyMode": "half_up"
             }
+          ],
+          "featurePools": [
+            {
+              "id": "additional_fighting_style",
+              "name": "Additional Fighting Style",
+              "minLevel": 10,
+              "selectionCountByLevel": {
+                "10": 1
+              },
+              "options": [
+                {
+                  "id": "archery",
+                  "name": "Archery",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "You gain a +2 bonus to attack rolls you make with ranged weapons.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "defense",
+                  "name": "Defense",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "While you are wearing armor, you gain a +1 bonus to AC.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "dueling",
+                  "name": "Dueling",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "great_weapon_fighting",
+                  "name": "Great Weapon Fighting",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2. The weapon must have the two-handed or versatile property for you to gain this benefit.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "protection",
+                  "name": "Protection",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                },
+                {
+                  "id": "two_weapon_fighting",
+                  "name": "Two-Weapon Fighting",
+                  "minLevel": 1,
+                  "prerequisite": "",
+                  "description": "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.",
+                  "isPassive": true,
+                  "unlimitedUses": true,
+                  "baseUses": 0,
+                  "useScaling": "none",
+                  "recharge": "Never"
+                }
+              ]
+            }
           ]
         }
       ],
       "savingThrows": [
         "str",
         "con"
-      ]
+      ],
+      "featurePools": [
+        {
+          "id": "fighting_style",
+          "name": "Fighting Style",
+          "minLevel": 1,
+          "selectionCountByLevel": {
+            "1": 1
+          },
+          "options": [
+            {
+              "id": "archery",
+              "name": "Archery",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "You gain a +2 bonus to attack rolls you make with ranged weapons.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "defense",
+              "name": "Defense",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "While you are wearing armor, you gain a +1 bonus to AC.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "dueling",
+              "name": "Dueling",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "great_weapon_fighting",
+              "name": "Great Weapon Fighting",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2. The weapon must have the two-handed or versatile property for you to gain this benefit.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "protection",
+              "name": "Protection",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "two_weapon_fighting",
+              "name": "Two-Weapon Fighting",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            }
+          ]
+        }
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Heavy",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "monk",
@@ -2346,6 +2583,16 @@
           "allowShield": false,
           "flatBonus": 0
         }
+      ],
+      "armorProficiencies": [],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [
+        "Shortsword"
+      ],
+      "toolProficiencies": [
+        "Artisan's tools or musical instrument (your choice)"
       ]
     },
     {
@@ -2638,7 +2885,79 @@
           "value": "Frightened",
           "label": "Aura of Courage"
         }
-      ]
+      ],
+      "featurePools": [
+        {
+          "id": "fighting_style",
+          "name": "Fighting Style",
+          "minLevel": 2,
+          "selectionCountByLevel": {
+            "2": 1
+          },
+          "options": [
+            {
+              "id": "defense",
+              "name": "Defense",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "While you are wearing armor, you gain a +1 bonus to AC.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "dueling",
+              "name": "Dueling",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "great_weapon_fighting",
+              "name": "Great Weapon Fighting",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2. The weapon must have the two-handed or versatile property for you to gain this benefit.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "protection",
+              "name": "Protection",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            }
+          ]
+        }
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Heavy",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "ranger",
@@ -2816,7 +3135,78 @@
       "savingThrows": [
         "str",
         "dex"
-      ]
+      ],
+      "featurePools": [
+        {
+          "id": "fighting_style",
+          "name": "Fighting Style",
+          "minLevel": 2,
+          "selectionCountByLevel": {
+            "2": 1
+          },
+          "options": [
+            {
+              "id": "archery",
+              "name": "Archery",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "You gain a +2 bonus to attack rolls you make with ranged weapons.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "defense",
+              "name": "Defense",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "While you are wearing armor, you gain a +1 bonus to AC.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "dueling",
+              "name": "Dueling",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            },
+            {
+              "id": "two_weapon_fighting",
+              "name": "Two-Weapon Fighting",
+              "minLevel": 1,
+              "prerequisite": "",
+              "description": "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.",
+              "isPassive": true,
+              "unlimitedUses": true,
+              "baseUses": 0,
+              "useScaling": "none",
+              "recharge": "Never"
+            }
+          ]
+        }
+      ],
+      "armorProficiencies": [
+        "Light",
+        "Medium",
+        "Shields"
+      ],
+      "weaponProficiencies": [
+        "Simple",
+        "Martial"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "rogue",
@@ -3037,6 +3427,21 @@
           "bonusCells": 0,
           "label": "Blindsense"
         }
+      ],
+      "armorProficiencies": [
+        "Light"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [
+        "Crossbow, hand",
+        "Longsword",
+        "Rapier",
+        "Shortsword"
+      ],
+      "toolProficiencies": [
+        "Thieves' tools"
       ]
     },
     {
@@ -3223,7 +3628,17 @@
       "savingThrows": [
         "con",
         "cha"
-      ]
+      ],
+      "armorProficiencies": [],
+      "weaponProficiencies": [],
+      "specificWeaponProficiencies": [
+        "Dagger",
+        "Dart",
+        "Sling",
+        "Quarterstaff",
+        "Crossbow, light"
+      ],
+      "toolProficiencies": []
     },
     {
       "id": "warlock",
@@ -3358,7 +3773,15 @@
       "savingThrows": [
         "wis",
         "cha"
-      ]
+      ],
+      "armorProficiencies": [
+        "Light"
+      ],
+      "weaponProficiencies": [
+        "Simple"
+      ],
+      "specificWeaponProficiencies": [],
+      "toolProficiencies": []
     },
     {
       "id": "wizard",
@@ -3470,7 +3893,17 @@
       "savingThrows": [
         "int",
         "wis"
-      ]
+      ],
+      "armorProficiencies": [],
+      "weaponProficiencies": [],
+      "specificWeaponProficiencies": [
+        "Dagger",
+        "Dart",
+        "Sling",
+        "Quarterstaff",
+        "Crossbow, light"
+      ],
+      "toolProficiencies": []
     }
   ]
 }

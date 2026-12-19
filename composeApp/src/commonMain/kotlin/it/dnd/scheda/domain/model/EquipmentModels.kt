@@ -43,6 +43,10 @@ data class EquipmentItem(
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,
     val currentUnitUsed: Int = 0,
+    val maxCharges: Int = 0,
+    val chargesUsed: Int = 0,
+    val chargeRecharge: String = "Dawn",
+    val chargeRechargeFormula: String = "",
     val requiresAttunement: Boolean = false,
     val attuned: Boolean = false,
     // Passive bonuses granted automatically while equipped

@@ -326,10 +326,12 @@ object PdfSheetFieldMapper {
             val (nameF, atkF, dmgF) = wpnSlots[idx]
             val isProf = CharacterRules.isWeaponProficient(sheet, wpn)
             val magicActive = CharacterRules.isItemAttunementSatisfied(wpn)
+            val styleBonus = CharacterRules.weaponFightingStyleBonus(sheet, wpn)
             val atkTotal = CharacterRules.abilityModifierByName(sheet, wpn.attackAbility) +
-                (if (magicActive) wpn.attackBonus else 0) + (if (isProf) sheet.proficiency else 0)
+                (if (magicActive) wpn.attackBonus else 0) + (if (isProf) sheet.proficiency else 0) +
+                styleBonus.attackBonus
             val dmgTotal = CharacterRules.abilityModifierByName(sheet, wpn.damageAbility) +
-                (if (magicActive) wpn.damageBonus else 0)
+                (if (magicActive) wpn.damageBonus else 0) + styleBonus.damageBonus
 
             setText(nameF, wpn.name)
             setText(atkF, formatMod(atkTotal))

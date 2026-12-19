@@ -185,6 +185,9 @@ data class CharacterSheet(
     val tempStatNotes: Map<String, String> = emptyMap(),
     val activeSpells: List<ActiveSpellEffect> = emptyList(),
     val autoSaveProficiencies: List<String> = emptyList(),
+    val autoArmorProficiencies: List<String> = emptyList(),
+    val autoWeaponProficiencies: List<String> = emptyList(),
+    val autoOtherWeaponProficiencies: List<String> = emptyList(),
     val autoBackgroundSkills: List<Int> = emptyList(),
     val grantedStartingEquipmentTags: List<String> = emptyList(),
     val notes: List<NoteItem> = emptyList()

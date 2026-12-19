@@ -426,7 +426,8 @@ private fun CharacterSheet.applyProfileDraft(
     )
     val withProficiencies = if (shouldAutoSync) {
         val withSaves = CharacterCompendiumSync.syncFirstClassSavingThrows(draftAppliedSheet, catalog)
-        val withBgProfs = CharacterCompendiumSync.syncBackgroundProficiencies(withSaves, catalog)
+        val withClassProfs = CharacterCompendiumSync.syncFirstClassProficiencies(withSaves, catalog, strings.language)
+        val withBgProfs = CharacterCompendiumSync.syncBackgroundProficiencies(withClassProfs, catalog)
         if (draft.applyStartingEquipment) {
             CharacterCompendiumSync.syncStartingEquipment(
                 sheet = withBgProfs,

@@ -163,6 +163,9 @@ object EquipmentCompendiumSerializer {
                 weight = maxOf(0, item.weight),
                 quantity = maxOf(1, item.quantity),
                 usesPerUnit = maxOf(1, item.usesPerUnit),
+                maxCharges = maxOf(0, item.maxCharges),
+                chargeRecharge = item.chargeRecharge.takeIf { it in DnDConstants.CHARGE_RECHARGE_OPTIONS } ?: "Dawn",
+                chargeRechargeFormula = item.chargeRechargeFormula.trim(),
                 requiresAttunement = item.requiresAttunement ||
                     item.description.contains("requires attunement", ignoreCase = true) ||
                     item.description.contains("richiede sintonia", ignoreCase = true),

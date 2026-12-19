@@ -363,6 +363,18 @@ fun EquipmentTabContent(
                 }
             }
 
+            if (selectedTabIdx == 0 || selectedTabIdx == 1) {
+                val fightingStyles = remember(sheet.features, sheet.equipment) {
+                    CharacterRules.evaluateFightingStyles(sheet)
+                }
+                if (fightingStyles.isNotEmpty()) {
+                    FightingStylesStatusStrip(
+                        styles = fightingStyles,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                }
+            }
+
             val nonProficientArmor = CharacterRules.nonProficientEquippedArmor(sheet)
             if (nonProficientArmor.isNotEmpty()) {
                 Surface(
@@ -448,6 +460,15 @@ fun EquipmentTabContent(
                                                 },
                                                 onUseConsumable = {
                                                     updateItem(idx, item) { CharacterRules.useConsumable(it) }
+                                                },
+                                                onSpendCharge = {
+                                                    updateItem(idx, item) { CharacterRules.spendCharge(it) }
+                                                },
+                                                onRegainCharge = {
+                                                    updateItem(idx, item) { CharacterRules.regainCharges(it) }
+                                                },
+                                                onRechargeFull = {
+                                                    updateItem(idx, item) { CharacterRules.rechargeItemFull(it) }
                                                 },
                                                 onEdit = { editingEquipment = idx to item },
                                                 onDelete = { deleteItem(idx, item) },
@@ -638,7 +659,7 @@ fun EquipmentTabContent(
 }
 
 @Composable
-private fun AttunementTrackerCard(
+internal fun AttunementTrackerCard(
     sheet: CharacterSheet,
     onToggleAttuned: (EquipmentItem) -> Unit
 ) {
@@ -783,6 +804,9 @@ private fun EquipmentCardRow(
     onToggleEquip: () -> Unit,
     onToggleAttuned: () -> Unit,
     onUseConsumable: () -> Unit,
+    onSpendCharge: () -> Unit,
+    onRegainCharge: () -> Unit,
+    onRechargeFull: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
@@ -843,6 +867,16 @@ private fun EquipmentCardRow(
         }
 
         EquipmentCardMetadata(sheet, item, distanceUnit, weightUnit, isArmorOrShield, isConsumable)
+
+        if (!isConsumable && item.maxCharges > 0) {
+            ItemChargesRow(
+                item = item,
+                onSpendCharge = onSpendCharge,
+                onRegainCharge = onRegainCharge,
+                onRechargeFull = onRechargeFull,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
 
         if (item.requiresAttunement || item.attuned || item.description.isNotBlank()) {
             Row(
@@ -1105,6 +1139,12 @@ private fun EquipmentTabDialogs(
             } else if (item.type == "Other") {
                 add(strings.quantity to maxOf(0, item.quantity).toString())
             }
+            if (item.type != "Consumable" && item.maxCharges > 0) {
+                val rem = CharacterRules.remainingCharges(item)
+                val rec = strings.chargeRechargeName(item.chargeRecharge)
+                val formulaSuffix = if (item.chargeRechargeFormula.isNotBlank()) " · ${item.chargeRechargeFormula}" else ""
+                add(strings.chargesSectionTitle to "$rem / ${item.maxCharges} ($rec$formulaSuffix)")
+            }
         }
         DetailsOverlayDialog(
             title = item.name,
@@ -1113,5 +1153,158 @@ private fun EquipmentTabDialogs(
             description = item.description,
             onDismiss = onDismissInspect
         )
+    }
+}
+
+@Composable
+internal fun ItemChargesRow(
+    item: EquipmentItem,
+    onSpendCharge: () -> Unit,
+    onRegainCharge: () -> Unit,
+    onRechargeFull: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    val remaining = CharacterRules.remainingCharges(item)
+    val max = maxOf(0, item.maxCharges)
+    val counterColor = if (remaining > 0) AppColors.Gold else AppColors.RedAccent
+    val rechargeLabel = buildString {
+        append(strings.chargeRechargeName(item.chargeRecharge))
+        if (item.chargeRechargeFormula.isNotBlank()) {
+            append(" · ").append(item.chargeRechargeFormula)
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = AppColors.Card,
+        border = BorderStroke(1.dp, counterColor.copy(alpha = 0.4f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = strings.chargesCounterLabel(remaining, max),
+                    color = counterColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = rechargeLabel,
+                    color = AppColors.Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Surface(
+                onClick = onSpendCharge,
+                enabled = remaining > 0,
+                shape = RoundedCornerShape(6.dp),
+                color = AppColors.CardLight,
+                border = BorderStroke(1.dp, if (remaining > 0) AppColors.RedAccent.copy(alpha = 0.6f) else AppColors.Muted.copy(alpha = 0.25f)),
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        text = "−",
+                        color = if (remaining > 0) AppColors.RedAccent else AppColors.Muted,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Surface(
+                onClick = onRegainCharge,
+                enabled = remaining < max,
+                shape = RoundedCornerShape(6.dp),
+                color = AppColors.CardLight,
+                border = BorderStroke(1.dp, if (remaining < max) AppColors.Teal.copy(alpha = 0.6f) else AppColors.Muted.copy(alpha = 0.25f)),
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        text = "+",
+                        color = if (remaining < max) AppColors.Teal else AppColors.Muted,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (remaining < max) {
+                Surface(
+                    onClick = onRechargeFull,
+                    shape = RoundedCornerShape(6.dp),
+                    color = AppColors.CardEquipped,
+                    border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.6f)),
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Text(
+                            text = "↻",
+                            color = AppColors.Gold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FightingStylesStatusStrip(
+    styles: List<it.dnd.scheda.domain.rules.FightingStyleStatus>,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = AppColors.CardLight,
+        border = BorderStroke(1.dp, AppColors.Gold.copy(alpha = 0.35f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = strings.fightingStylesActiveTitle.uppercase(strings.locale),
+                color = AppColors.Gold,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp
+            )
+            styles.forEach { status ->
+                val styleName = strings.fightingStyleName(status.styleId)
+                val (line, color) = if (status.active) {
+                    val detail = when {
+                        status.styleId == "unarmed_fighting" -> {
+                            " · ${strings.fightingStyleUnarmedDetail(status.activeDetail, status.activeDetail == "1d8")}"
+                        }
+                        status.activeDetail.isNotBlank() -> " (${status.activeDetail})"
+                        else -> ""
+                    }
+                    "✦ $styleName$detail" to AppColors.Teal
+                } else {
+                    "○ $styleName · ${strings.fightingStyleInactiveReason(status.inactiveReasonKey)}" to AppColors.Muted
+                }
+                Text(
+                    text = line,
+                    color = color,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = if (status.active) FontWeight.SemiBold else FontWeight.Normal
+                )
+            }
+        }
     }
 }

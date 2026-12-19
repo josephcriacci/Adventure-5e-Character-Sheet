@@ -227,6 +227,42 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
                 }
             }
 
+            override fun importJsonFiles(
+                onLoaded: (List<String>) -> Unit,
+                onError: (String) -> Unit
+            ) {
+                val activeStrings = currentStringsProvider()
+                val dialog = FileDialog(null as Frame?, activeStrings.importJsonDialogTitle, FileDialog.LOAD).apply {
+                    isMultipleMode = true
+                    setFilenameFilter { _, name -> name.lowercase().endsWith(".json") }
+                    isVisible = true
+                }
+                val selectedFiles = dialog.files?.toList().orEmpty().ifEmpty {
+                    val file = dialog.file
+                    val dir = dialog.directory
+                    if (file != null && dir != null) listOf(File(dir, file)) else emptyList()
+                }
+                if (selectedFiles.isEmpty()) return
+
+                val contents = mutableListOf<String>()
+                var hadError = false
+                selectedFiles.forEach { target ->
+                    runCatching {
+                        require(target.length() <= 50 * 1024 * 1024) { activeStrings.fileTooLargeError }
+                        target.readText(StandardCharsets.UTF_8)
+                    }.onSuccess { content ->
+                        contents.add(content)
+                    }.onFailure {
+                        hadError = true
+                    }
+                }
+                if (contents.isNotEmpty()) {
+                    onLoaded(contents)
+                } else if (hadError) {
+                    onError(activeStrings.jsonImportError)
+                }
+            }
+
             override fun exportPdfFile(
                 suggestedFileName: String,
                 sheet: CharacterSheet,

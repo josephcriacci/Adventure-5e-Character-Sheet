@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -48,10 +49,8 @@ fun OptionsScreen(
     onImportCompendium: () -> Unit = {},
     onDeleteCompendium: (SpellCompendium) -> Unit = {},
     onExportCompendiumTemplate: () -> Unit = {},
-    onImportCharacterCompendium: () -> Unit = {},
     onDeleteCharacterCompendium: (CharacterCompendium) -> Unit = {},
     onExportCharacterCompendiumTemplate: () -> Unit = {},
-    onImportEquipmentCompendium: () -> Unit = {},
     onDeleteEquipmentCompendium: (EquipmentCompendium) -> Unit = {},
     onExportEquipmentCompendiumTemplate: () -> Unit = {},
     characterCount: Int = 0,
@@ -263,6 +262,197 @@ fun OptionsScreen(
                             )
                         }
                     }
+
+                    if (settings.compendiumsEnabled) {
+                        Spacer(Modifier.height(14.dp))
+                        HorizontalDivider(color = AppColors.CardLight)
+                        Spacer(Modifier.height(14.dp))
+
+                        SmallActionButton(
+                            label = strings.unifiedCompendiumImportButtonUpper,
+                            color = AppColors.Teal,
+                            onClick = onImportCompendium,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 46.dp
+                        )
+                        Text(
+                            text = strings.unifiedCompendiumImportHint,
+                            color = AppColors.Muted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+                        )
+
+                        // Spells subsection
+                        CompendiumCategoryHeader(
+                            title = "✧ ${strings.compendiumSectionTitle}",
+                            accent = AppColors.Gold
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            builtInCompendium?.let { comp ->
+                                CompendiumInfoRow(
+                                    title = comp.name.ifBlank { "SRD 5.1" },
+                                    subtitle = buildString {
+                                        append(strings.compendiumSpellCount(comp.spells.size))
+                                        if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
+                                    },
+                                    badge = strings.compendiumBuiltInBadge,
+                                    badgeColor = AppColors.Teal,
+                                    onDelete = null
+                                )
+                            }
+                            if (customCompendiums.isEmpty()) {
+                                Text(
+                                    text = strings.compendiumEmptyCustomNote,
+                                    color = AppColors.Muted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            } else {
+                                customCompendiums.forEach { comp ->
+                                    CompendiumInfoRow(
+                                        title = comp.name.ifBlank { strings.compendiumDefaultCustomName },
+                                        subtitle = buildString {
+                                            append(strings.compendiumSpellCount(comp.spells.size))
+                                            if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
+                                        },
+                                        badge = strings.compendiumCustomBadge,
+                                        badgeColor = AppColors.Gold,
+                                        onDelete = { compendiumToDelete = comp }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // Character subsection
+                        CompendiumCategoryHeader(
+                            title = "✦ ${strings.characterCompendiumSectionTitle}",
+                            accent = AppColors.Teal
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            builtInCharacterCompendium?.let { comp ->
+                                CompendiumInfoRow(
+                                    title = comp.name.ifBlank { "SRD 5.1" },
+                                    subtitle = strings.characterCompendiumCounts(
+                                        comp.races.size,
+                                        comp.backgrounds.size,
+                                        comp.classes.size
+                                    ),
+                                    badge = strings.compendiumBuiltInBadge,
+                                    badgeColor = AppColors.Teal,
+                                    onDelete = null
+                                )
+                            }
+                            if (customCharacterCompendiums.isEmpty()) {
+                                Text(
+                                    text = strings.characterCompendiumEmptyCustomNote,
+                                    color = AppColors.Muted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            } else {
+                                customCharacterCompendiums.forEach { comp ->
+                                    CompendiumInfoRow(
+                                        title = comp.name.ifBlank { strings.characterCompendiumDefaultCustomName },
+                                        subtitle = strings.characterCompendiumCounts(
+                                            comp.races.size,
+                                            comp.backgrounds.size,
+                                            comp.classes.size
+                                        ),
+                                        badge = strings.compendiumCustomBadge,
+                                        badgeColor = AppColors.Gold,
+                                        onDelete = { charCompendiumToDelete = comp }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // Equipment subsection
+                        CompendiumCategoryHeader(
+                            title = "⚔ ${strings.equipmentCompendiumSectionTitle}",
+                            accent = AppColors.Gold
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            builtInEquipmentCompendium?.let { comp ->
+                                CompendiumInfoRow(
+                                    title = comp.name.ifBlank { "SRD 5.1" },
+                                    subtitle = buildString {
+                                        append(strings.equipmentCompendiumCount(comp.items.size))
+                                        if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
+                                    },
+                                    badge = strings.compendiumBuiltInBadge,
+                                    badgeColor = AppColors.Teal,
+                                    onDelete = null
+                                )
+                            }
+                            if (customEquipmentCompendiums.isEmpty()) {
+                                Text(
+                                    text = strings.equipmentCompendiumEmptyCustomNote,
+                                    color = AppColors.Muted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            } else {
+                                customEquipmentCompendiums.forEach { comp ->
+                                    CompendiumInfoRow(
+                                        title = comp.name.ifBlank { strings.equipmentCompendiumDefaultCustomName },
+                                        subtitle = buildString {
+                                            append(strings.equipmentCompendiumCount(comp.items.size))
+                                            if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
+                                        },
+                                        badge = strings.compendiumCustomBadge,
+                                        badgeColor = AppColors.Gold,
+                                        onDelete = { equipCompendiumToDelete = comp }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+                        HorizontalDivider(color = AppColors.CardLight)
+                        Spacer(Modifier.height(10.dp))
+
+                        Text(
+                            text = strings.compendiumTemplatesLabel,
+                            color = AppColors.Muted,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            SmallActionButton(
+                                label = strings.compendiumCategorySpellsShort.uppercase(strings.locale),
+                                color = AppColors.Gold,
+                                onClick = onExportCompendiumTemplate,
+                                modifier = Modifier.weight(1f),
+                                height = 38.dp
+                            )
+                            SmallActionButton(
+                                label = strings.compendiumCategoryCharacterShort.uppercase(strings.locale),
+                                color = AppColors.Teal,
+                                onClick = onExportCharacterCompendiumTemplate,
+                                modifier = Modifier.weight(1f),
+                                height = 38.dp
+                            )
+                            SmallActionButton(
+                                label = strings.compendiumCategoryEquipmentShort.uppercase(strings.locale),
+                                color = AppColors.Gold,
+                                onClick = onExportEquipmentCompendiumTemplate,
+                                modifier = Modifier.weight(1f),
+                                height = 38.dp
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -305,238 +495,6 @@ fun OptionsScreen(
                             height = 44.dp
                         )
                     }
-                }
-
-                if (settings.compendiumsEnabled) {
-                Spacer(Modifier.height(14.dp))
-
-                SectionCard(
-                    title = strings.compendiumSectionTitle,
-                    icon = "✧",
-                    accent = AppColors.Gold
-                ) {
-                    Text(
-                        text = strings.compendiumSectionDescription,
-                        color = AppColors.Muted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        builtInCompendium?.let { comp ->
-                            CompendiumInfoRow(
-                                title = comp.name.ifBlank { "SRD 5.1" },
-                                subtitle = buildString {
-                                    append(strings.compendiumSpellCount(comp.spells.size))
-                                    if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
-                                },
-                                badge = strings.compendiumBuiltInBadge,
-                                badgeColor = AppColors.Teal,
-                                onDelete = null
-                            )
-                        }
-
-                        if (customCompendiums.isEmpty()) {
-                            Text(
-                                text = strings.compendiumEmptyCustomNote,
-                                color = AppColors.Muted,
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        } else {
-                            customCompendiums.forEach { comp ->
-                                CompendiumInfoRow(
-                                    title = comp.name.ifBlank { strings.compendiumDefaultCustomName },
-                                    subtitle = buildString {
-                                        append(strings.compendiumSpellCount(comp.spells.size))
-                                        if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
-                                    },
-                                    badge = strings.compendiumCustomBadge,
-                                    badgeColor = AppColors.Gold,
-                                    onDelete = { compendiumToDelete = comp }
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SmallActionButton(
-                                label = strings.compendiumImportJsonUpper,
-                                color = AppColors.Teal,
-                                onClick = onImportCompendium,
-                                modifier = Modifier.weight(1f),
-                                height = 44.dp
-                            )
-                            SmallActionButton(
-                                label = strings.compendiumExportTemplateUpper,
-                                color = AppColors.Gold,
-                                onClick = onExportCompendiumTemplate,
-                                modifier = Modifier.weight(1f),
-                                height = 44.dp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                SectionCard(
-                    title = strings.characterCompendiumSectionTitle,
-                    icon = "✦",
-                    accent = AppColors.Teal
-                ) {
-                    Text(
-                        text = strings.characterCompendiumSectionDescription,
-                        color = AppColors.Muted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        builtInCharacterCompendium?.let { comp ->
-                            CompendiumInfoRow(
-                                title = comp.name.ifBlank { "SRD 5.1" },
-                                subtitle = strings.characterCompendiumCounts(
-                                    comp.races.size,
-                                    comp.backgrounds.size,
-                                    comp.classes.size
-                                ),
-                                badge = strings.compendiumBuiltInBadge,
-                                badgeColor = AppColors.Teal,
-                                onDelete = null
-                            )
-                        }
-
-                        if (customCharacterCompendiums.isEmpty()) {
-                            Text(
-                                text = strings.characterCompendiumEmptyCustomNote,
-                                color = AppColors.Muted,
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        } else {
-                            customCharacterCompendiums.forEach { comp ->
-                                CompendiumInfoRow(
-                                    title = comp.name.ifBlank { strings.characterCompendiumDefaultCustomName },
-                                    subtitle = strings.characterCompendiumCounts(
-                                        comp.races.size,
-                                        comp.backgrounds.size,
-                                        comp.classes.size
-                                    ),
-                                    badge = strings.compendiumCustomBadge,
-                                    badgeColor = AppColors.Gold,
-                                    onDelete = { charCompendiumToDelete = comp }
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SmallActionButton(
-                                label = strings.compendiumImportJsonUpper,
-                                color = AppColors.Teal,
-                                onClick = onImportCharacterCompendium,
-                                modifier = Modifier.weight(1f),
-                                height = 44.dp
-                            )
-                            SmallActionButton(
-                                label = strings.compendiumExportTemplateUpper,
-                                color = AppColors.Gold,
-                                onClick = onExportCharacterCompendiumTemplate,
-                                modifier = Modifier.weight(1f),
-                                height = 44.dp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                SectionCard(
-                    title = strings.equipmentCompendiumSectionTitle,
-                    icon = "⚔",
-                    accent = AppColors.Gold
-                ) {
-                    Text(
-                        text = strings.equipmentCompendiumSectionDescription,
-                        color = AppColors.Muted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        builtInEquipmentCompendium?.let { comp ->
-                            CompendiumInfoRow(
-                                title = comp.name.ifBlank { "SRD 5.1" },
-                                subtitle = buildString {
-                                    append(strings.equipmentCompendiumCount(comp.items.size))
-                                    if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
-                                },
-                                badge = strings.compendiumBuiltInBadge,
-                                badgeColor = AppColors.Teal,
-                                onDelete = null
-                            )
-                        }
-
-                        if (customEquipmentCompendiums.isEmpty()) {
-                            Text(
-                                text = strings.equipmentCompendiumEmptyCustomNote,
-                                color = AppColors.Muted,
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        } else {
-                            customEquipmentCompendiums.forEach { comp ->
-                                CompendiumInfoRow(
-                                    title = comp.name.ifBlank { strings.equipmentCompendiumDefaultCustomName },
-                                    subtitle = buildString {
-                                        append(strings.equipmentCompendiumCount(comp.items.size))
-                                        if (comp.source.isNotBlank()) append("  ·  ").append(comp.source)
-                                    },
-                                    badge = strings.compendiumCustomBadge,
-                                    badgeColor = AppColors.Gold,
-                                    onDelete = { equipCompendiumToDelete = comp }
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SmallActionButton(
-                                label = strings.compendiumImportJsonUpper,
-                                color = AppColors.Teal,
-                                onClick = onImportEquipmentCompendium,
-                                modifier = Modifier.weight(1f),
-                                height = 44.dp
-                            )
-                            SmallActionButton(
-                                label = strings.compendiumExportTemplateUpper,
-                                color = AppColors.Gold,
-                                onClick = onExportEquipmentCompendiumTemplate,
-                                modifier = Modifier.weight(1f),
-                                height = 44.dp
-                            )
-                        }
-                    }
-                }
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -704,6 +662,21 @@ fun OptionsScreen(
             }
         )
     }
+}
+
+@Composable
+private fun CompendiumCategoryHeader(
+    title: String,
+    accent: androidx.compose.ui.graphics.Color
+) {
+    Text(
+        text = title,
+        color = accent,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
 }
 
 @Composable

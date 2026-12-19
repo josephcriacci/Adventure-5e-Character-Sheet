@@ -82,6 +82,13 @@ private class EquipmentFormState(
     var quantity by mutableIntStateOf(maxOf(1, initial.quantity))
     var usesPerUnit by mutableIntStateOf(maxOf(1, initial.usesPerUnit))
 
+    // Rechargeable magic item charges
+    var maxCharges by mutableIntStateOf(maxOf(0, initial.maxCharges))
+    var chargeRechargeIdx by mutableIntStateOf(
+        DnDConstants.CHARGE_RECHARGE_OPTIONS.indexOf(initial.chargeRecharge).coerceAtLeast(0)
+    )
+    var chargeRechargeFormula by mutableStateOf(initial.chargeRechargeFormula)
+
     // Attunement (all item types)
     var requiresAttunement by mutableStateOf(initial.requiresAttunement || initial.attuned)
     var attuned by mutableStateOf(initial.attuned)
@@ -129,6 +136,10 @@ private class EquipmentFormState(
                 extraDamage = extraDamages.filter { it.dice.isNotBlank() },
                 manualProficient = manualProficient,
                 weight = cleanWeight,
+                maxCharges = maxOf(0, maxCharges),
+                chargesUsed = initial.chargesUsed.coerceIn(0, maxOf(0, maxCharges)),
+                chargeRecharge = DnDConstants.CHARGE_RECHARGE_OPTIONS[chargeRechargeIdx],
+                chargeRechargeFormula = chargeRechargeFormula.trim(),
                 requiresAttunement = finalRequiresAttunement,
                 attuned = finalAttuned,
                 acBonus = acBonus,
@@ -155,6 +166,10 @@ private class EquipmentFormState(
                     equipped = equipped,
                     manualProficient = if (isSpecial) true else manualProficient,
                     weight = cleanWeight,
+                    maxCharges = maxOf(0, maxCharges),
+                    chargesUsed = initial.chargesUsed.coerceIn(0, maxOf(0, maxCharges)),
+                    chargeRecharge = DnDConstants.CHARGE_RECHARGE_OPTIONS[chargeRechargeIdx],
+                    chargeRechargeFormula = chargeRechargeFormula.trim(),
                     requiresAttunement = finalRequiresAttunement,
                     attuned = finalAttuned,
                     allSavesBonus = allSavesBonus,
@@ -173,6 +188,10 @@ private class EquipmentFormState(
                 equipped = equipped,
                 manualProficient = manualProficient,
                 weight = cleanWeight,
+                maxCharges = maxOf(0, maxCharges),
+                chargesUsed = initial.chargesUsed.coerceIn(0, maxOf(0, maxCharges)),
+                chargeRecharge = DnDConstants.CHARGE_RECHARGE_OPTIONS[chargeRechargeIdx],
+                chargeRechargeFormula = chargeRechargeFormula.trim(),
                 requiresAttunement = finalRequiresAttunement,
                 attuned = finalAttuned,
                 allSavesBonus = allSavesBonus,
@@ -188,6 +207,10 @@ private class EquipmentFormState(
                 category = DnDConstants.WEARABLE_CATEGORIES.getOrElse(wearableCatIdx) { "OtherWearable" },
                 equipped = equipped,
                 weight = cleanWeight,
+                maxCharges = maxOf(0, maxCharges),
+                chargesUsed = initial.chargesUsed.coerceIn(0, maxOf(0, maxCharges)),
+                chargeRecharge = DnDConstants.CHARGE_RECHARGE_OPTIONS[chargeRechargeIdx],
+                chargeRechargeFormula = chargeRechargeFormula.trim(),
                 requiresAttunement = finalRequiresAttunement,
                 attuned = finalAttuned,
                 acBonus = acBonus,
@@ -219,6 +242,10 @@ private class EquipmentFormState(
                 type = "Other",
                 quantity = maxOf(1, quantity),
                 weight = cleanWeight,
+                maxCharges = maxOf(0, maxCharges),
+                chargesUsed = initial.chargesUsed.coerceIn(0, maxOf(0, maxCharges)),
+                chargeRecharge = DnDConstants.CHARGE_RECHARGE_OPTIONS[chargeRechargeIdx],
+                chargeRechargeFormula = chargeRechargeFormula.trim(),
                 requiresAttunement = finalRequiresAttunement,
                 attuned = finalAttuned,
                 description = cleanDesc,
@@ -286,6 +313,9 @@ fun EquipmentFormDialog(
                 checked = state.attuned,
                 onCheckedChange = { state.attuned = it }
             )
+        }
+        if (state.selectedType != "Consumable") {
+            ChargesFormFields(state)
         }
         AppTextField(strings.description, state.description, { state.description = it }, singleLine = false, minLines = 3)
     }
@@ -472,4 +502,26 @@ private fun PassiveBonusesFormFields(
     }
     AppIntField(strings.passiveAllSavesBonusLabel, state.allSavesBonus, { state.allSavesBonus = it })
     AppIntField(strings.passiveAllChecksBonusLabel, state.allChecksBonus, { state.allChecksBonus = it })
+}
+
+@Composable
+private fun ChargesFormFields(state: EquipmentFormState) {
+    val strings = LocalStrings.current
+    val rechargeLabels = remember(strings.language) {
+        DnDConstants.CHARGE_RECHARGE_OPTIONS.map { strings.chargeRechargeName(it) }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = strings.chargesSectionTitle,
+        color = AppColors.Teal,
+        fontSize = 12.5.sp,
+        fontWeight = FontWeight.Bold
+    )
+    AppIntField(strings.maxChargesLabel, state.maxCharges, { state.maxCharges = maxOf(0, it) })
+    if (state.maxCharges > 0) {
+        DropdownSelector(strings.chargeRechargeLabel, rechargeLabels, state.chargeRechargeIdx, { state.chargeRechargeIdx = it })
+        if (DnDConstants.CHARGE_RECHARGE_OPTIONS[state.chargeRechargeIdx] != "Never") {
+            AppTextField(strings.chargeRechargeFormulaLabel, state.chargeRechargeFormula, { state.chargeRechargeFormula = it })
+        }
+    }
 }

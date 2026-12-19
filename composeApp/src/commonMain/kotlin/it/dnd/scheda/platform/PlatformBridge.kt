@@ -21,6 +21,9 @@ interface PlatformBridge {
     fun saveBase64Portrait(base64Data: String): String?
     fun exportJsonFile(suggestedFileName: String, jsonContent: String, onResult: (String) -> Unit)
     fun importJsonFile(onLoaded: (jsonContent: String) -> Unit, onError: (String) -> Unit)
+    fun importJsonFiles(onLoaded: (List<String>) -> Unit, onError: (String) -> Unit) {
+        importJsonFile(onLoaded = { onLoaded(listOf(it)) }, onError = onError)
+    }
 
     fun loadSettings(): AppSettings = AppSettings()
     fun saveSettings(settings: AppSettings) {}

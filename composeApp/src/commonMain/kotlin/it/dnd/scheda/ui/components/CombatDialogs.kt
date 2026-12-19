@@ -204,11 +204,17 @@ fun TempAcDialog(
                         letterSpacing = 0.6.sp
                     )
                     effectiveAc.breakdown.forEach { entry ->
-                        val label = if (entry.source == "Shield") strings.acShieldBonusLabel else entry.source
+                        val label = when {
+                            entry.source == "Shield" -> strings.acShieldBonusLabel
+                            entry.source.startsWith("FightingStyle:") -> strings.fightingStyleName(entry.source.removePrefix("FightingStyle:"))
+                            else -> entry.source
+                        }
                         val (lineText, lineColor) = when (entry.blockedReason) {
                             "armor" -> strings.acBlockedByArmor(label) to AppColors.RedAccent
                             "shield" -> strings.acBlockedByShield(label) to AppColors.RedAccent
                             "attunement" -> strings.acBlockedByAttunement(label) to AppColors.Gold
+                            "no_armor" -> "$label: ${strings.acBlockedNoArmorHint}" to AppColors.Muted
+                            "heavy_or_shield" -> "$label: ${strings.acBlockedHeavyOrShieldHint}" to AppColors.Muted
                             else -> if (entry.formulaText.isNotBlank()) {
                                 "$label: ${entry.formulaText} = ${entry.value}" to AppColors.Teal
                             } else {

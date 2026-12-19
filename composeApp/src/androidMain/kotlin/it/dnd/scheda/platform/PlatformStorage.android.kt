@@ -43,6 +43,8 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
     var onExportCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var onImportSuccess by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var onImportError by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var onImportMultipleSuccess by remember { mutableStateOf<((List<String>) -> Unit)?>(null) }
+    var onImportMultipleError by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var pendingPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingPdfCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
 
@@ -122,6 +124,41 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
             }.onFailure {
                 onImportError?.invoke(currentStringsProvider().jsonImportError)
             }
+        }
+    }
+
+    val importMultipleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val contents = mutableListOf<String>()
+        var hadError = false
+        uris.forEach { uri ->
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArrayOutputStream()
+                    val chunk = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(chunk)
+                        if (read == -1) break
+                        total += read
+                        require(total <= 50 * 1024 * 1024) { currentStringsProvider().fileTooLargeError }
+                        buffer.write(chunk, 0, read)
+                    }
+                    buffer.toByteArray()
+                } ?: error(currentStringsProvider().cannotOpenFileError)
+                String(bytes, StandardCharsets.UTF_8)
+            }.onSuccess { content ->
+                contents.add(content)
+            }.onFailure {
+                hadError = true
+            }
+        }
+        if (contents.isNotEmpty()) {
+            onImportMultipleSuccess?.invoke(contents)
+        } else if (hadError) {
+            onImportMultipleError?.invoke(currentStringsProvider().jsonImportError)
         }
     }
 
@@ -269,6 +306,15 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
                 onImportSuccess = onLoaded
                 onImportError = onError
                 importLauncher.launch(arrayOf("application/json", "*/*"))
+            }
+
+            override fun importJsonFiles(
+                onLoaded: (List<String>) -> Unit,
+                onError: (String) -> Unit
+            ) {
+                onImportMultipleSuccess = onLoaded
+                onImportMultipleError = onError
+                importMultipleLauncher.launch(arrayOf("application/json", "*/*"))
             }
 
             override fun exportPdfFile(

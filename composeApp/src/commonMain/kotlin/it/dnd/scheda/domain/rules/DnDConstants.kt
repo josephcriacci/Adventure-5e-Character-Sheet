@@ -52,6 +52,7 @@ object DnDConstants {
     val ARMOR_PROFICIENCY_CATEGORIES = listOf("Light", "Medium", "Heavy", "Shields")
 
     val ABILITY_RECHARGES = listOf("Short Rest", "Long Rest", "Never")
+    val CHARGE_RECHARGE_OPTIONS = listOf("Dawn", "Long Rest", "Short Rest", "Never")
     val FEATURE_CATEGORIES = listOf("Class Feature", "Racial Trait", "Misc")
 
     val FEATURE_USE_SCALING_KEYS = listOf(

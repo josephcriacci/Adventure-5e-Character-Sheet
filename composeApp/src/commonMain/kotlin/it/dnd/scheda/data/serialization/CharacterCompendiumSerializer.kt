@@ -278,6 +278,22 @@ object CharacterCompendiumSerializer {
                     .map { it.trim().lowercase(Locale.ROOT) }
                     .filter { it in DnDConstants.ABILITY_KEYS }
                     .distinct(),
+                armorProficiencies = cls.armorProficiencies
+                    .map { it.trim() }
+                    .filter { it in DnDConstants.ARMOR_PROFICIENCY_CATEGORIES }
+                    .distinct(),
+                weaponProficiencies = cls.weaponProficiencies
+                    .map { it.trim() }
+                    .filter { it in DnDConstants.WEAPON_CATEGORIES }
+                    .distinct(),
+                specificWeaponProficiencies = cls.specificWeaponProficiencies
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinctBy { it.lowercase(Locale.ROOT) },
+                toolProficiencies = cls.toolProficiencies
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinctBy { it.lowercase(Locale.ROOT) },
                 startingEquipment = cls.startingEquipment.map { it.trim() }.filter { it.isNotEmpty() },
                 castingAbility = cls.castingAbility.takeIf { it in DnDConstants.CASTING_ABILITY_KEYS } ?: "int",
                 subclassLevel = cls.subclassLevel.coerceIn(1, 20),
