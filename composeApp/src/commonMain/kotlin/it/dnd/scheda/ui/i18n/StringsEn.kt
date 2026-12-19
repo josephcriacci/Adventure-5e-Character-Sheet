@@ -1100,4 +1100,33 @@ object StringsEn : AppStrings {
     override val backupInvalidMessage = "Invalid backup file: not an Adventure 5e full backup."
     override fun backupRestoredMessage(characters: Int, compendiums: Int) =
         "Backup restored ($characters characters, $compendiums custom compendiums)."
+
+    // Status, senses & defenses dialog
+    override val statusUpper = "INFO"
+    override val statusDialogTitle = "Info, Senses & Defenses"
+    override val statusTabConditions = "CONDITIONS"
+    override val statusTabSenses = "SENSES"
+    override val statusTabDefenses = "DEFENSES"
+    override fun senseName(key: String) = when (key.lowercase()) {
+        "darkvision" -> "Darkvision"
+        "blindsight" -> "Blindsight"
+        "tremorsense" -> "Tremorsense"
+        "truesight" -> "Truesight"
+        else -> key
+    }
+    override fun conditionImmunityName(key: String) = when (key) {
+        "Disease" -> "Disease"
+        "Sleep" -> "Magical Sleep"
+        else -> conditions.firstOrNull { it.key == key }?.name ?: key
+    }
+    override val sensesAutoSectionTitle = "ACTIVE SENSES"
+    override val sensesManualHint = "Add extra or temporary sense ranges (e.g. magic items or spells):"
+    override val sensesEmptyHint = "No special senses active."
+    override val damageResistancesTitle = "DAMAGE RESISTANCES"
+    override val damageImmunitiesTitle = "DAMAGE IMMUNITIES"
+    override val damageVulnerabilitiesTitle = "DAMAGE VULNERABILITIES"
+    override val conditionImmunitiesTitle = "CONDITION IMMUNITIES"
+    override val autoFromCompendiumTag = "Auto"
+    override val defensesManualHint = "Teal tags come automatically from race, class, or subclass. Tap to toggle manual entries (Gold)."
+    override fun activeConditionsCountShort(count: Int) = if (count == 1) "1 Condition" else "$count Conditions"
 }

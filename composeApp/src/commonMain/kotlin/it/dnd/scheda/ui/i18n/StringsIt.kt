@@ -1106,4 +1106,33 @@ object StringsIt : AppStrings {
     override val backupInvalidMessage = "File di backup non valido: non è un backup completo Adventure 5e."
     override fun backupRestoredMessage(characters: Int, compendiums: Int) =
         "Backup ripristinato ($characters personaggi, $compendiums compendi custom)."
+
+    // Status, senses & defenses dialog
+    override val statusUpper = "INFO"
+    override val statusDialogTitle = "Info, Sensi e Difese"
+    override val statusTabConditions = "CONDIZIONI"
+    override val statusTabSenses = "SENSI"
+    override val statusTabDefenses = "DIFESE"
+    override fun senseName(key: String) = when (key.lowercase()) {
+        "darkvision" -> "Scurovisione"
+        "blindsight" -> "Vista Cieca"
+        "tremorsense" -> "Vista Tellurica"
+        "truesight" -> "Visione del Vero"
+        else -> key
+    }
+    override fun conditionImmunityName(key: String) = when (key) {
+        "Disease" -> "Malattie"
+        "Sleep" -> "Sonno magico"
+        else -> conditions.firstOrNull { it.key == key }?.name ?: key
+    }
+    override val sensesAutoSectionTitle = "SENSI ATTIVI"
+    override val sensesManualHint = "Aggiungi portate extra o temporanee (es. oggetti magici o incantesimi):"
+    override val sensesEmptyHint = "Nessun senso speciale attivo."
+    override val damageResistancesTitle = "RESISTENZE AI DANNI"
+    override val damageImmunitiesTitle = "IMMUNITÀ AI DANNI"
+    override val damageVulnerabilitiesTitle = "VULNERABILITÀ AI DANNI"
+    override val conditionImmunitiesTitle = "IMMUNITÀ A CONDIZIONI"
+    override val autoFromCompendiumTag = "Auto"
+    override val defensesManualHint = "I tag teal provengono in automatico da razza, classe o sottoclasse. Tocca per attivare/disattivare voci manuali (oro)."
+    override fun activeConditionsCountShort(count: Int) = if (count == 1) "1 Condizione" else "$count Condizioni"
 }

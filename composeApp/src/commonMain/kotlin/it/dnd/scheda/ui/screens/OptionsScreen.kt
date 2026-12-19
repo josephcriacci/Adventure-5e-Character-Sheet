@@ -148,7 +148,7 @@ fun OptionsScreen(
 
                 SectionCard(
                     title = strings.distanceUnitSectionTitle,
-                    icon = "⌖",
+                    icon = "↔",
                     accent = AppColors.Gold
                 ) {
                     Text(

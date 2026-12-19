@@ -26,7 +26,7 @@ import it.dnd.scheda.domain.rules.EffectiveInitiative
 import it.dnd.scheda.domain.rules.EffectiveSpeeds
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
-import it.dnd.scheda.ui.theme.ResetIconCanvas
+import it.dnd.scheda.ui.theme.CloseIconCanvas
 import it.dnd.scheda.ui.theme.SkullIconCanvas
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
 import it.dnd.scheda.ui.theme.drawCircleTile
@@ -386,31 +386,25 @@ internal fun CombatStatsSection(
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = activeCount.toString(),
-                    color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                if (sheet.exhaustionLevel > 0) {
-                    Text(
-                        text = strings.exhaustionShortBadge(sheet.exhaustionLevel),
-                        color = AppColors.RedAccent,
-                        fontSize = if (isCompact) 9.sp else 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else {
-                    Spacer(Modifier.height(2.dp))
-                }
-                Text(
-                    text = strings.conditionsUpper,
+                    text = strings.statusUpper,
                     color = condAccent,
-                    fontSize = labelFontSize,
+                    fontSize = if (isCompact) 15.sp else 16.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    letterSpacing = 0.5.sp
+                    letterSpacing = 0.8.sp
                 )
+                if (activeCount > 0) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = strings.activeConditionsCountShort(activeCount),
+                        color = AppColors.Muted,
+                        fontSize = if (isCompact) 10.sp else 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
@@ -471,7 +465,7 @@ internal fun CombatStatsSection(
                 if (deathSuccesses > 0 || deathFailures > 0) {
                     Surface(
                         onClick = { onUpdateDeathSaves(0, 0) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(6.dp),
                         color = AppColors.CardLight,
                         border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.55f)),
                         modifier = Modifier.size(22.dp)
@@ -480,9 +474,9 @@ internal fun CombatStatsSection(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            ResetIconCanvas(
+                            CloseIconCanvas(
                                 color = AppColors.Text,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(10.dp)
                             )
                         }
                     }

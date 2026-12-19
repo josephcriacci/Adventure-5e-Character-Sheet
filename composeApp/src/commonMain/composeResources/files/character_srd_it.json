@@ -85,6 +85,23 @@
           "recharge": "Never",
           "id": "dwarven_toughness"
         }
+      ],
+      "senses": [
+        {
+          "minLevel": 1,
+          "sense": "darkvision",
+          "rangeCells": 12,
+          "bonusCells": 0,
+          "label": "Scurovisione"
+        }
+      ],
+      "defenses": [
+        {
+          "minLevel": 1,
+          "kind": "resistance",
+          "value": "Poison",
+          "label": "Resilienza nanica"
+        }
       ]
     },
     {
@@ -180,6 +197,23 @@
           "useScaling": "none",
           "recharge": "Never",
           "id": "extra_language"
+        }
+      ],
+      "senses": [
+        {
+          "minLevel": 1,
+          "sense": "darkvision",
+          "rangeCells": 12,
+          "bonusCells": 0,
+          "label": "Scurovisione"
+        }
+      ],
+      "defenses": [
+        {
+          "minLevel": 1,
+          "kind": "condition_immunity",
+          "value": "Sleep",
+          "label": "Retaggio fatato"
         }
       ]
     },
@@ -378,6 +412,15 @@
           "recharge": "Never",
           "id": "tinker"
         }
+      ],
+      "senses": [
+        {
+          "minLevel": 1,
+          "sense": "darkvision",
+          "rangeCells": 12,
+          "bonusCells": 0,
+          "label": "Scurovisione"
+        }
       ]
     },
     {
@@ -429,6 +472,23 @@
           "useScaling": "none",
           "recharge": "Never",
           "id": "skill_versatility"
+        }
+      ],
+      "senses": [
+        {
+          "minLevel": 1,
+          "sense": "darkvision",
+          "rangeCells": 12,
+          "bonusCells": 0,
+          "label": "Scurovisione"
+        }
+      ],
+      "defenses": [
+        {
+          "minLevel": 1,
+          "kind": "condition_immunity",
+          "value": "Sleep",
+          "label": "Retaggio fatato"
         }
       ]
     },
@@ -492,6 +552,15 @@
           "useScaling": "none",
           "recharge": "Never",
           "id": "savage_attacks"
+        }
+      ],
+      "senses": [
+        {
+          "minLevel": 1,
+          "sense": "darkvision",
+          "rangeCells": 12,
+          "bonusCells": 0,
+          "label": "Scurovisione"
         }
       ]
     },
@@ -566,6 +635,23 @@
           "baseUses": 1,
           "useScaling": "none",
           "recharge": "Long Rest"
+        }
+      ],
+      "senses": [
+        {
+          "minLevel": 1,
+          "sense": "darkvision",
+          "rangeCells": 12,
+          "bonusCells": 0,
+          "label": "Scurovisione"
+        }
+      ],
+      "defenses": [
+        {
+          "minLevel": 1,
+          "kind": "resistance",
+          "value": "Fire",
+          "label": "Resistenza infernale"
         }
       ]
     }
@@ -1749,6 +1835,32 @@
                 }
               ]
             }
+          ],
+          "defenses": [
+            {
+              "minLevel": 10,
+              "kind": "condition_immunity",
+              "value": "Disease",
+              "label": "Difesa della Natura"
+            },
+            {
+              "minLevel": 10,
+              "kind": "condition_immunity",
+              "value": "Poisoned",
+              "label": "Difesa della Natura"
+            },
+            {
+              "minLevel": 10,
+              "kind": "condition_immunity",
+              "value": "Charmed",
+              "label": "Difesa della Natura (Elementali/Folletto)"
+            },
+            {
+              "minLevel": 10,
+              "kind": "condition_immunity",
+              "value": "Frightened",
+              "label": "Difesa della Natura (Elementali/Folletto)"
+            }
           ]
         }
       ],
@@ -2188,6 +2300,26 @@
       "savingThrows": [
         "str",
         "dex"
+      ],
+      "defenses": [
+        {
+          "minLevel": 10,
+          "kind": "immunity",
+          "value": "Poison",
+          "label": "Purezza del Corpo"
+        },
+        {
+          "minLevel": 10,
+          "kind": "condition_immunity",
+          "value": "Poisoned",
+          "label": "Purezza del Corpo"
+        },
+        {
+          "minLevel": 10,
+          "kind": "condition_immunity",
+          "value": "Disease",
+          "label": "Purezza del Corpo"
+        }
       ]
     },
     {
@@ -2466,6 +2598,20 @@
       "savingThrows": [
         "wis",
         "cha"
+      ],
+      "defenses": [
+        {
+          "minLevel": 3,
+          "kind": "condition_immunity",
+          "value": "Disease",
+          "label": "Salute Divina"
+        },
+        {
+          "minLevel": 10,
+          "kind": "condition_immunity",
+          "value": "Frightened",
+          "label": "Aura di Coraggio"
+        }
       ]
     },
     {
@@ -2856,6 +3002,15 @@
       "savingThrows": [
         "dex",
         "int"
+      ],
+      "senses": [
+        {
+          "minLevel": 14,
+          "sense": "blindsight",
+          "rangeCells": 2,
+          "bonusCells": 0,
+          "label": "Senso Cieco"
+        }
       ]
     },
     {

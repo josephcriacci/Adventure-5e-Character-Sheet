@@ -36,6 +36,12 @@ object DnDConstants {
         "Bludgeoning", "Slashing", "Piercing", "Acid", "Cold", "Fire",
         "Force", "Lightning", "Necrotic", "Poison", "Psychic", "Radiant", "Thunder"
     )
+    val SENSE_KEYS = listOf("darkvision", "blindsight", "tremorsense", "truesight")
+    val CONDITION_IMMUNITY_KEYS = listOf(
+        "Charmed", "Deafened", "Disease", "Exhaustion", "Frightened",
+        "Grappled", "Paralyzed", "Petrified", "Poisoned", "Prone",
+        "Restrained", "Sleep", "Stunned"
+    )
 
     val EQUIPMENT_TYPES = listOf("Weapon", "Armor", "Shield", "Consumable", "Other")
     val WEAPON_CATEGORIES = listOf("Simple", "Martial")

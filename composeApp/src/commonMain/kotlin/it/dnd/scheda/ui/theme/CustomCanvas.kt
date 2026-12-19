@@ -321,37 +321,6 @@ fun CloseIconCanvas(color: Color, modifier: Modifier = Modifier.size(10.dp)) {
 }
 
 @Composable
-fun ResetIconCanvas(color: Color, modifier: Modifier = Modifier.size(13.dp)) {
-    Canvas(modifier = modifier) {
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.5f
-        val r = size.minDimension * 0.33f
-        val strokeWidth = 1.7.dp.toPx()
-        drawArc(
-            color = color,
-            startAngle = -135f,
-            sweepAngle = 285f,
-            useCenter = false,
-            topLeft = Offset(cx - r, cy - r),
-            size = Size(r * 2f, r * 2f),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-        )
-        val tip = Offset(cx - r * 0.7071f, cy - r * 0.7071f)
-        val arrowLen = r * 0.58f
-        val arrow = Path().apply {
-            moveTo(tip.x, tip.y - arrowLen)
-            lineTo(tip.x, tip.y)
-            lineTo(tip.x + arrowLen, tip.y)
-        }
-        drawPath(
-            path = arrow,
-            color = color,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-    }
-}
-
-@Composable
 fun SkullIconCanvas(
     color: Color,
     cutoutColor: Color,

@@ -144,7 +144,7 @@ private fun CharacterSheet.toProfileDraft(
         flySpeedBonusText = if (flySpeedBonus != 0) distanceUnit.formatSigned(flySpeedBonus, includeUnit = false, strings = strings) else "0",
         portraitUri = portraitUri,
         hasCompanions = effectiveHasCompanions,
-        autoSyncCompendiumFeatures = true,
+        autoSyncCompendiumFeatures = autoSyncCompendium,
         applyStartingEquipment = true
     )
 }
@@ -402,7 +402,8 @@ private fun CharacterSheet.applyProfileDraft(
         spells = finalSpells,
         activeSpells = finalActiveSpells,
         features = finalFeatures,
-        hasCompanions = draft.hasCompanions
+        hasCompanions = draft.hasCompanions,
+        autoSyncCompendium = draft.autoSyncCompendiumFeatures
     )
     val withProficiencies = if (shouldAutoSync) {
         val withSaves = CharacterCompendiumSync.syncFirstClassSavingThrows(draftAppliedSheet, catalog)

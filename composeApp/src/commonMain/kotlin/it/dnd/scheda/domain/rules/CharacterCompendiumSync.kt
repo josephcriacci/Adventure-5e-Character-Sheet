@@ -5,12 +5,14 @@ import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.CompendiumBackground
 import it.dnd.scheda.domain.model.CompendiumClass
+import it.dnd.scheda.domain.model.CompendiumDefenseGrant
 import it.dnd.scheda.domain.model.CompendiumFeatureOption
 import it.dnd.scheda.domain.model.CompendiumFeaturePool
 import it.dnd.scheda.domain.model.CompendiumFeatureTemplate
 import it.dnd.scheda.domain.model.CompendiumInitiativeBonus
 import it.dnd.scheda.domain.model.CompendiumRace
 import it.dnd.scheda.domain.model.CompendiumSaveModifier
+import it.dnd.scheda.domain.model.CompendiumSenseGrant
 import it.dnd.scheda.domain.model.CompendiumSpeedModifier
 import it.dnd.scheda.domain.model.CompendiumSpell
 import it.dnd.scheda.domain.model.CompendiumSubclass
@@ -58,6 +60,30 @@ data class EffectiveInitiative(
     val autoBonus: Int,
     val breakdown: List<Pair<String, Int>> = emptyList()
 )
+
+data class EffectiveSenseEntry(
+    val senseKey: String,
+    val rangeCells: Int,
+    val sources: List<String> = emptyList(),
+    val isManual: Boolean = false
+)
+
+data class EffectiveDefenseEntry(
+    val value: String,
+    val sources: List<String> = emptyList(),
+    val isManual: Boolean = false
+)
+
+data class EffectiveCharacterStatus(
+    val senses: List<EffectiveSenseEntry> = emptyList(),
+    val resistances: List<EffectiveDefenseEntry> = emptyList(),
+    val immunities: List<EffectiveDefenseEntry> = emptyList(),
+    val vulnerabilities: List<EffectiveDefenseEntry> = emptyList(),
+    val conditionImmunities: List<EffectiveDefenseEntry> = emptyList()
+) {
+    val totalDefenseCount: Int
+        get() = resistances.size + immunities.size + vulnerabilities.size + conditionImmunities.size
+}
 
 data class EffectiveSaveModifiers(
     val grantAllProficiencies: Boolean = false,
@@ -168,7 +194,15 @@ object CharacterCompendiumSync {
         compendiums.forEach { comp ->
             comp.races.forEach { race ->
                 val key = race.id.ifBlank { race.name }.lowercase(Locale.ROOT)
-                racesByKey[key] = race
+                val prev = racesByKey[key]
+                racesByKey[key] = if (prev == null) {
+                    race
+                } else {
+                    race.copy(
+                        senses = if (race.senses.isNotEmpty()) race.senses else prev.senses,
+                        defenses = if (race.defenses.isNotEmpty()) race.defenses else prev.defenses
+                    )
+                }
             }
             comp.backgrounds.forEach { bg ->
                 val key = bg.id.ifBlank { bg.name }.lowercase(Locale.ROOT)
@@ -245,7 +279,9 @@ object CharacterCompendiumSync {
                                     s.saveModifiers
                                 } else {
                                     prevSub.saveModifiers
-                                }
+                                },
+                                senses = if (s.senses.isNotEmpty()) s.senses else prevSub.senses,
+                                defenses = if (s.defenses.isNotEmpty()) s.defenses else prevSub.defenses
                             )
                         }
                     }
@@ -285,7 +321,9 @@ object CharacterCompendiumSync {
                             cls.saveModifiers
                         } else {
                             existing.saveModifiers
-                        }
+                        },
+                        senses = if (cls.senses.isNotEmpty()) cls.senses else existing.senses,
+                        defenses = if (cls.defenses.isNotEmpty()) cls.defenses else existing.defenses
                     )
                 }
             }
@@ -1528,6 +1566,187 @@ object CharacterCompendiumSync {
         )
     }
 
+    fun computeEffectiveStatus(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog
+    ): EffectiveCharacterStatus {
+        val baseSenseRange = linkedMapOf<String, Int>()
+        val senseBonusGrants = mutableListOf<Triple<String, CompendiumSenseGrant, String>>()
+        val senseSources = linkedMapOf<String, MutableList<String>>()
+        val senseManual = mutableSetOf<String>()
+
+        val resistanceSources = linkedMapOf<String, MutableList<String>>()
+        val resistanceManual = mutableSetOf<String>()
+        val immunitySources = linkedMapOf<String, MutableList<String>>()
+        val immunityManual = mutableSetOf<String>()
+        val vulnerabilitySources = linkedMapOf<String, MutableList<String>>()
+        val vulnerabilityManual = mutableSetOf<String>()
+        val condImmSources = linkedMapOf<String, MutableList<String>>()
+        val condImmManual = mutableSetOf<String>()
+
+        fun addSource(map: LinkedHashMap<String, MutableList<String>>, key: String, source: String) {
+            if (key.isBlank()) return
+            val list = map.getOrPut(key) { mutableListOf() }
+            if (source.isNotBlank() && source !in list) list.add(source)
+        }
+
+        fun collectGrants(
+            sourceFallback: String,
+            classLevel: Int,
+            senses: List<CompendiumSenseGrant>,
+            defenses: List<CompendiumDefenseGrant>
+        ) {
+            senses.filter { it.minLevel <= classLevel }.forEach { grant ->
+                val sKey = grant.sense.trim().lowercase(Locale.ROOT)
+                if (sKey !in DnDConstants.SENSE_KEYS) return@forEach
+                val src = grant.label.ifBlank { sourceFallback }
+                if (grant.bonusCells > 0) {
+                    senseBonusGrants.add(Triple(sKey, grant, src))
+                } else if (grant.rangeCells > 0) {
+                    val prev = baseSenseRange[sKey] ?: 0
+                    if (grant.rangeCells > prev) baseSenseRange[sKey] = grant.rangeCells
+                    addSource(senseSources, sKey, src)
+                }
+            }
+            defenses.filter { it.minLevel <= classLevel }.forEach { grant ->
+                val src = grant.label.ifBlank { sourceFallback }
+                val value = grant.value.trim()
+                if (value.isEmpty()) return@forEach
+                when (grant.kind.trim().lowercase(Locale.ROOT)) {
+                    "resistance" -> addSource(resistanceSources, value, src)
+                    "immunity" -> addSource(immunitySources, value, src)
+                    "vulnerability" -> addSource(vulnerabilitySources, value, src)
+                    "condition_immunity" -> addSource(condImmSources, value, src)
+                }
+            }
+        }
+
+        if (sheet.autoSyncCompendium && (catalog.races.isNotEmpty() || catalog.classes.isNotEmpty())) {
+            val matchedRace = catalog.findRaceByName(sheet.race)
+            if (matchedRace != null) {
+                collectGrants(matchedRace.name, sheet.totalLevel, matchedRace.senses, matchedRace.defenses)
+            }
+            val selectedOptTags = sheet.features
+                .mapNotNull { it.sourceTag.trim().lowercase(Locale.ROOT).takeIf { t -> t.startsWith("opt:") } }
+                .toSet()
+
+            sheet.effectiveHitDice.forEach { entry ->
+                val lvl = entry.count.coerceIn(1, 20)
+                val compClass = catalog.findClassByName(entry.className) ?: return@forEach
+                collectGrants(compClass.name, lvl, compClass.senses, compClass.defenses)
+
+                val compSub = catalog.findSubclass(compClass, entry.subclassName)
+                if (compSub != null) {
+                    collectGrants(compSub.name, lvl, compSub.senses, compSub.defenses)
+                    val compVariant = catalog.findSubclassVariant(compSub, entry.subclassVariant)
+                    if (compVariant != null && lvl >= compSub.variantLevel) {
+                        collectGrants(compVariant.name, lvl, compVariant.senses, compVariant.defenses)
+                    }
+                }
+
+                val pools = compClass.featurePools + compSub?.featurePools.orEmpty()
+                pools.forEach { pool ->
+                    pool.options.forEach { opt ->
+                        val exactTag = "opt:${entry.id}:${pool.id}:${opt.id}".lowercase(Locale.ROOT)
+                        if (exactTag in selectedOptTags) {
+                            collectGrants(opt.name, lvl, opt.senses, opt.defenses)
+                        }
+                    }
+                }
+            }
+
+            senseBonusGrants.forEach { (sKey, grant, src) ->
+                val current = baseSenseRange[sKey] ?: 0
+                val nextRange = if (current > 0) {
+                    current + grant.bonusCells
+                } else {
+                    maxOf(current, grant.rangeCells)
+                }
+                if (nextRange > current) {
+                    baseSenseRange[sKey] = nextRange
+                    addSource(senseSources, sKey, src)
+                }
+            }
+        }
+
+        sheet.customSenses.forEach { (rawKey, rawRange) ->
+            val sKey = rawKey.trim().lowercase(Locale.ROOT)
+            if (sKey in DnDConstants.SENSE_KEYS && rawRange > 0) {
+                val prev = baseSenseRange[sKey] ?: 0
+                if (rawRange > prev) {
+                    baseSenseRange[sKey] = rawRange
+                }
+                senseManual.add(sKey)
+            }
+        }
+
+        sheet.damageResistances.forEach { v ->
+            val clean = v.trim()
+            if (clean.isNotEmpty()) {
+                resistanceSources.getOrPut(clean) { mutableListOf() }
+                resistanceManual.add(clean)
+            }
+        }
+        sheet.damageImmunities.forEach { v ->
+            val clean = v.trim()
+            if (clean.isNotEmpty()) {
+                immunitySources.getOrPut(clean) { mutableListOf() }
+                immunityManual.add(clean)
+            }
+        }
+        sheet.damageVulnerabilities.forEach { v ->
+            val clean = v.trim()
+            if (clean.isNotEmpty()) {
+                vulnerabilitySources.getOrPut(clean) { mutableListOf() }
+                vulnerabilityManual.add(clean)
+            }
+        }
+        sheet.conditionImmunities.forEach { v ->
+            val clean = v.trim()
+            if (clean.isNotEmpty()) {
+                condImmSources.getOrPut(clean) { mutableListOf() }
+                condImmManual.add(clean)
+            }
+        }
+
+        val finalSenses = DnDConstants.SENSE_KEYS.mapNotNull { key ->
+            val range = baseSenseRange[key] ?: 0
+            if (range > 0) {
+                EffectiveSenseEntry(
+                    senseKey = key,
+                    rangeCells = range,
+                    sources = senseSources[key].orEmpty(),
+                    isManual = key in senseManual
+                )
+            } else {
+                null
+            }
+        }
+
+        val immuneSetLower = immunitySources.keys.map { it.lowercase(Locale.ROOT) }.toSet()
+        val finalResistances = resistanceSources.entries
+            .filterNot { (k, _) -> k.lowercase(Locale.ROOT) in immuneSetLower }
+            .map { (k, srcs) -> EffectiveDefenseEntry(k, srcs.toList(), k in resistanceManual) }
+            .sortedBy { it.value.lowercase(Locale.ROOT) }
+        val finalImmunities = immunitySources.entries
+            .map { (k, srcs) -> EffectiveDefenseEntry(k, srcs.toList(), k in immunityManual) }
+            .sortedBy { it.value.lowercase(Locale.ROOT) }
+        val finalVulnerabilities = vulnerabilitySources.entries
+            .map { (k, srcs) -> EffectiveDefenseEntry(k, srcs.toList(), k in vulnerabilityManual) }
+            .sortedBy { it.value.lowercase(Locale.ROOT) }
+        val finalCondImmunities = condImmSources.entries
+            .map { (k, srcs) -> EffectiveDefenseEntry(k, srcs.toList(), k in condImmManual) }
+            .sortedBy { it.value.lowercase(Locale.ROOT) }
+
+        return EffectiveCharacterStatus(
+            senses = finalSenses,
+            resistances = finalResistances,
+            immunities = finalImmunities,
+            vulnerabilities = finalVulnerabilities,
+            conditionImmunities = finalCondImmunities
+        )
+    }
+
     private fun mergeSubclassVariants(
         existing: List<CompendiumSubclassVariant>,
         incoming: List<CompendiumSubclassVariant>
@@ -1548,7 +1767,9 @@ object CharacterCompendiumSync {
                     features = if (v.features.isNotEmpty()) v.features else prev.features,
                     alwaysPreparedSpells = if (v.alwaysPreparedSpells.isNotEmpty()) v.alwaysPreparedSpells else prev.alwaysPreparedSpells,
                     expandedSpellList = (prev.expandedSpellList + v.expandedSpellList).distinctBy { it.trim().lowercase(Locale.ROOT) },
-                    speedModifiers = if (v.speedModifiers.isNotEmpty()) v.speedModifiers else prev.speedModifiers
+                    speedModifiers = if (v.speedModifiers.isNotEmpty()) v.speedModifiers else prev.speedModifiers,
+                    senses = if (v.senses.isNotEmpty()) v.senses else prev.senses,
+                    defenses = if (v.defenses.isNotEmpty()) v.defenses else prev.defenses
                 )
             }
         }
@@ -1574,8 +1795,12 @@ object CharacterCompendiumSync {
                 p.options.forEach { o ->
                     val oKey = o.id.lowercase(Locale.ROOT)
                     val prevOpt = mergedOpts[oKey]
-                    mergedOpts[oKey] = if (prevOpt != null && o.speedModifiers.isEmpty() && prevOpt.speedModifiers.isNotEmpty()) {
-                        o.copy(speedModifiers = prevOpt.speedModifiers)
+                    mergedOpts[oKey] = if (prevOpt != null) {
+                        o.copy(
+                            speedModifiers = if (o.speedModifiers.isNotEmpty()) o.speedModifiers else prevOpt.speedModifiers,
+                            senses = if (o.senses.isNotEmpty()) o.senses else prevOpt.senses,
+                            defenses = if (o.defenses.isNotEmpty()) o.defenses else prevOpt.defenses
+                        )
                     } else {
                         o
                     }

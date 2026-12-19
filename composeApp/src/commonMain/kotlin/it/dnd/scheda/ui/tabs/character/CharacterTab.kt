@@ -18,7 +18,7 @@ import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.domain.rules.SpellDurationRules
 import it.dnd.scheda.ui.components.AbilitiesSection
 import it.dnd.scheda.ui.components.AppTextField
-import it.dnd.scheda.ui.components.ConditionsSelectionDialog
+import it.dnd.scheda.ui.components.CharacterStatusDialog
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.HpDamageOrHealDialog
 import it.dnd.scheda.ui.components.NumberInputDialog
@@ -48,6 +48,9 @@ fun CharacterTabContent(
     }
     val saveModifiers = remember(sheet, characterCatalog) {
         CharacterCompendiumSync.computeEffectiveSaveModifiers(sheet, characterCatalog)
+    }
+    val effectiveStatus = remember(sheet, characterCatalog) {
+        CharacterCompendiumSync.computeEffectiveStatus(sheet, characterCatalog)
     }
     var showHpModal by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
@@ -417,23 +420,21 @@ fun CharacterTabContent(
     }
 
     if (showConditionsDialog) {
-        val currentExh = if (sheet.exhaustionLevel > 0) {
-            sheet.exhaustionLevel.coerceIn(0, 6)
-        } else if ("Exhaustion" in sheet.conditions) {
-            1
-        } else {
-            0
-        }
-        ConditionsSelectionDialog(
-            activeConditions = sheet.conditions,
-            exhaustionLevel = currentExh,
+        CharacterStatusDialog(
+            sheet = sheet,
+            distanceUnit = distanceUnit,
+            effectiveStatus = effectiveStatus,
             onDismiss = { showConditionsDialog = false },
-            onSave = { selected ->
-                onUpdateSheet(sheet.copy(conditions = selected))
-                showConditionsDialog = false
-            },
-            onSaveWithExhaustion = { selected, nextExh ->
-                val nextSheet = sheet.copy(conditions = selected, exhaustionLevel = nextExh)
+            onSave = { selected, nextExh, nextSenses, nextRes, nextImm, nextVuln, nextCondImm ->
+                val nextSheet = sheet.copy(
+                    conditions = selected,
+                    exhaustionLevel = nextExh,
+                    customSenses = nextSenses,
+                    damageResistances = nextRes,
+                    damageImmunities = nextImm,
+                    damageVulnerabilities = nextVuln,
+                    conditionImmunities = nextCondImm
+                )
                 val clampedHp = minOf(nextSheet.hpCurrent, CharacterRules.effectiveHpMax(nextSheet))
                 onUpdateSheet(nextSheet.copy(hpCurrent = clampedHp))
                 showConditionsDialog = false

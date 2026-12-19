@@ -714,6 +714,25 @@ interface AppStrings {
     val backupRestoreConfirmMessage: String
     val backupInvalidMessage: String
     fun backupRestoredMessage(characters: Int, compendiums: Int): String
+
+    // Status, senses & defenses dialog
+    val statusUpper: String
+    val statusDialogTitle: String
+    val statusTabConditions: String
+    val statusTabSenses: String
+    val statusTabDefenses: String
+    fun senseName(key: String): String
+    fun conditionImmunityName(key: String): String
+    val sensesAutoSectionTitle: String
+    val sensesManualHint: String
+    val sensesEmptyHint: String
+    val damageResistancesTitle: String
+    val damageImmunitiesTitle: String
+    val damageVulnerabilitiesTitle: String
+    val conditionImmunitiesTitle: String
+    val autoFromCompendiumTag: String
+    val defensesManualHint: String
+    fun activeConditionsCountShort(count: Int): String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

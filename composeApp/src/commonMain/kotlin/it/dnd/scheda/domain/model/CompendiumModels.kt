@@ -158,6 +158,23 @@ data class CompendiumSaveModifier(
 )
 
 @Serializable
+data class CompendiumSenseGrant(
+    val minLevel: Int = 1,
+    val sense: String = "",
+    val rangeCells: Int = 0,
+    val bonusCells: Int = 0,
+    val label: String = ""
+)
+
+@Serializable
+data class CompendiumDefenseGrant(
+    val minLevel: Int = 1,
+    val kind: String = "resistance", // "resistance", "immunity", "vulnerability", "condition_immunity"
+    val value: String = "",
+    val label: String = ""
+)
+
+@Serializable
 data class CompendiumRace(
     val id: String = "",
     val name: String = "",
@@ -169,7 +186,9 @@ data class CompendiumRace(
     val climbArmorRestriction: String = "none",
     val flyArmorRestriction: String = "none",
     val traits: List<CompendiumFeatureTemplate> = emptyList(),
-    val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList()
+    val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
+    val senses: List<CompendiumSenseGrant> = emptyList(),
+    val defenses: List<CompendiumDefenseGrant> = emptyList()
 )
 
 @Serializable
@@ -195,7 +214,9 @@ data class CompendiumFeatureOption(
     val baseUses: Int = 0,
     val useScaling: String = "none",
     val recharge: String = "Never",
-    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
+    val senses: List<CompendiumSenseGrant> = emptyList(),
+    val defenses: List<CompendiumDefenseGrant> = emptyList()
 ) {
     fun toFeatureItem(
         classId: String,
@@ -256,7 +277,9 @@ data class CompendiumSubclassVariant(
     val features: List<CompendiumFeatureTemplate> = emptyList(),
     val alwaysPreparedSpells: List<CompendiumSubclassSpellGrant> = emptyList(),
     val expandedSpellList: List<String> = emptyList(),
-    val speedModifiers: List<CompendiumSpeedModifier> = emptyList()
+    val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
+    val senses: List<CompendiumSenseGrant> = emptyList(),
+    val defenses: List<CompendiumDefenseGrant> = emptyList()
 )
 
 @Serializable
@@ -273,7 +296,9 @@ data class CompendiumSubclass(
     val variantLevel: Int = 1,
     val variants: List<CompendiumSubclassVariant> = emptyList(),
     val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
-    val saveModifiers: List<CompendiumSaveModifier> = emptyList()
+    val saveModifiers: List<CompendiumSaveModifier> = emptyList(),
+    val senses: List<CompendiumSenseGrant> = emptyList(),
+    val defenses: List<CompendiumDefenseGrant> = emptyList()
 )
 
 @Serializable
@@ -294,7 +319,9 @@ data class CompendiumClass(
     val featurePools: List<CompendiumFeaturePool> = emptyList(),
     val speedModifiers: List<CompendiumSpeedModifier> = emptyList(),
     val initiativeBonuses: List<CompendiumInitiativeBonus> = emptyList(),
-    val saveModifiers: List<CompendiumSaveModifier> = emptyList()
+    val saveModifiers: List<CompendiumSaveModifier> = emptyList(),
+    val senses: List<CompendiumSenseGrant> = emptyList(),
+    val defenses: List<CompendiumDefenseGrant> = emptyList()
 )
 
 @Serializable
