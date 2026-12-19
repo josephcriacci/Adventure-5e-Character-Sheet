@@ -111,7 +111,7 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
                         val read = input.read(chunk)
                         if (read == -1) break
                         total += read
-                        require(total <= 10 * 1024 * 1024) { currentStringsProvider().fileTooLargeError }
+                        require(total <= 50 * 1024 * 1024) { currentStringsProvider().fileTooLargeError }
                         buffer.write(chunk, 0, read)
                     }
                     buffer.toByteArray()

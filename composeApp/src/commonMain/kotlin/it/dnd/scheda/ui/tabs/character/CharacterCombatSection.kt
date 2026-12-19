@@ -45,6 +45,8 @@ internal fun CombatStatsSection(
     onAcClick: () -> Unit,
     onInitClick: () -> Unit,
     onSpeedClick: () -> Unit,
+    passiveMode: Int = 0,
+    onPassiveClick: () -> Unit = {},
     onConditionsClick: () -> Unit,
     onProfClick: () -> Unit,
     onInspirationClick: () -> Unit,
@@ -341,25 +343,27 @@ internal fun CombatStatsSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = containerModifier
         ) {
+            val passiveAccent = if (passiveMode == 0) AppColors.Teal else AppColors.Gold
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
                     .height(middleBarHeight)
-                    .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
+                    .clickable(onClick = onPassiveClick)
+                    .drawBehind { drawChamferedBoxTile(AppColors.Card, passiveAccent) }
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = CharacterRules.passivePerception(sheet).toString(),
+                    text = CharacterRules.passiveSenseScore(sheet, passiveMode).toString(),
                     color = AppColors.Text,
                     fontSize = if (isCompact) 20.sp else 22.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = strings.passivePerceptionTwoLines,
-                    color = AppColors.Teal,
+                    text = strings.passiveSenseTwoLines(passiveMode),
+                    color = passiveAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,

@@ -113,6 +113,7 @@ interface AppStrings {
     fun baseAcShort(base: Int): String
     val initiativeUpper: String
     val passivePerceptionTwoLines: String
+    fun passiveSenseTwoLines(mode: Int): String
     val passivePerceptionShortTwoLines: String
     val conditionsUpper: String
     val proficiencyBonusTwoLines: String
@@ -699,6 +700,20 @@ interface AppStrings {
     val filterWithUsesUpper: String
     val noSearchMatches: String
     val clearFiltersUpper: String
+
+    // Duplicate character & full backup
+    val duplicateUpper: String
+    fun duplicatedCharacterName(originalName: String): String
+    val characterDuplicatedMessage: String
+    val backupSectionTitle: String
+    val backupSectionDescription: String
+    fun backupSummaryCounts(characters: Int, compendiums: Int): String
+    val backupExportUpper: String
+    val backupRestoreUpper: String
+    val backupRestoreConfirmTitle: String
+    val backupRestoreConfirmMessage: String
+    val backupInvalidMessage: String
+    fun backupRestoredMessage(characters: Int, compendiums: Int): String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

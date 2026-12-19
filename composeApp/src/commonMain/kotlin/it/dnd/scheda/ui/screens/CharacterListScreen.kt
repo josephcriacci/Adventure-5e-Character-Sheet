@@ -1,5 +1,6 @@
 package it.dnd.scheda.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.data.serialization.SheetSerializer
@@ -34,6 +36,7 @@ fun CharacterListScreen(
     onOpenCharacter: (CharacterSheet) -> Unit,
     onOpenOptions: () -> Unit,
     onImportCharacter: (CharacterSheet) -> Unit,
+    onDuplicateCharacter: (CharacterSheet) -> Unit,
     onDeleteCharacter: (String) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
@@ -198,6 +201,30 @@ fun CharacterListScreen(
                                                 color = AppColors.Muted,
                                                 fontSize = 13.sp
                                             )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(
+                                            onClick = { onDuplicateCharacter(character) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = AppColors.CardLight,
+                                            border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.45f)),
+                                            modifier = Modifier.height(30.dp)
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .padding(horizontal = 9.dp)
+                                            ) {
+                                                Text(
+                                                    text = strings.duplicateUpper,
+                                                    color = AppColors.Teal,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
                                         }
                                     }
 

@@ -33,6 +33,7 @@ import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
+import it.dnd.scheda.ui.theme.CloseIconCanvas
 import java.util.UUID
 
 @Composable
@@ -647,17 +648,15 @@ private fun AttunementTrackerCard(
                                 shape = RoundedCornerShape(6.dp),
                                 color = AppColors.Card,
                                 border = BorderStroke(1.dp, AppColors.Muted.copy(alpha = 0.45f)),
-                                modifier = Modifier.height(24.dp)
+                                modifier = Modifier.size(24.dp)
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 7.dp)
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
-                                    Text(
-                                        text = "×",
+                                    CloseIconCanvas(
                                         color = AppColors.Muted,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        modifier = Modifier.size(10.dp)
                                     )
                                 }
                             }

@@ -54,6 +54,10 @@ fun OptionsScreen(
     onImportEquipmentCompendium: () -> Unit = {},
     onDeleteEquipmentCompendium: (EquipmentCompendium) -> Unit = {},
     onExportEquipmentCompendiumTemplate: () -> Unit = {},
+    characterCount: Int = 0,
+    customCompendiumsCount: Int = 0,
+    onExportFullBackup: () -> Unit = {},
+    onImportFullBackup: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val strings = LocalStrings.current
@@ -61,6 +65,7 @@ fun OptionsScreen(
     var compendiumToDelete by remember { mutableStateOf<SpellCompendium?>(null) }
     var charCompendiumToDelete by remember { mutableStateOf<CharacterCompendium?>(null) }
     var equipCompendiumToDelete by remember { mutableStateOf<EquipmentCompendium?>(null) }
+    var showRestoreBackupConfirm by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -257,6 +262,48 @@ fun OptionsScreen(
                                 )
                             )
                         }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                SectionCard(
+                    title = strings.backupSectionTitle,
+                    icon = "⇵",
+                    accent = AppColors.Teal
+                ) {
+                    Text(
+                        text = strings.backupSectionDescription,
+                        color = AppColors.Muted,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Text(
+                        text = strings.backupSummaryCounts(characterCount, customCompendiumsCount),
+                        color = AppColors.Gold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SmallActionButton(
+                            label = strings.backupExportUpper,
+                            color = AppColors.Teal,
+                            onClick = onExportFullBackup,
+                            modifier = Modifier.weight(1f),
+                            height = 44.dp
+                        )
+                        SmallActionButton(
+                            label = strings.backupRestoreUpper,
+                            color = AppColors.Gold,
+                            onClick = { showRestoreBackupConfirm = true },
+                            modifier = Modifier.weight(1f),
+                            height = 44.dp
+                        )
                     }
                 }
 
@@ -619,6 +666,39 @@ fun OptionsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { equipCompendiumToDelete = null }) {
+                    Text(strings.cancelUpper, color = AppColors.Muted)
+                }
+            }
+        )
+    }
+
+    if (showRestoreBackupConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreBackupConfirm = false },
+            containerColor = AppColors.Card,
+            title = {
+                Text(
+                    text = strings.backupRestoreConfirmTitle,
+                    color = AppColors.Text,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = strings.backupRestoreConfirmMessage,
+                    color = AppColors.Muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRestoreBackupConfirm = false
+                    onImportFullBackup()
+                }) {
+                    Text(strings.backupRestoreUpper, color = AppColors.Gold, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreBackupConfirm = false }) {
                     Text(strings.cancelUpper, color = AppColors.Muted)
                 }
             }

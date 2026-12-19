@@ -217,7 +217,7 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
                 if (file != null && dir != null) {
                     runCatching {
                         val target = File(dir, file)
-                        require(target.length() <= 10 * 1024 * 1024) { activeStrings.fileTooLargeError }
+                        require(target.length() <= 50 * 1024 * 1024) { activeStrings.fileTooLargeError }
                         target.readText(StandardCharsets.UTF_8)
                     }.onSuccess { content ->
                         onLoaded(content)

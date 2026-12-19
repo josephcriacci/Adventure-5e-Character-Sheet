@@ -101,6 +101,16 @@ object CharacterRules {
         return 10 + skillBonus(sheet, perceptionIndex)
     }
 
+    fun passiveInsight(sheet: CharacterSheet): Int = 10 + skillBonus(sheet, 9) // Insight
+
+    fun passiveInvestigation(sheet: CharacterSheet): Int = 10 + skillBonus(sheet, 5) // Investigation
+
+    fun passiveSenseScore(sheet: CharacterSheet, mode: Int): Int = when (mode) {
+        0 -> passivePerception(sheet)
+        1 -> passiveInsight(sheet)
+        else -> passiveInvestigation(sheet)
+    }
+
     fun initiativeTotal(sheet: CharacterSheet): Int {
         return abilityModifier(sheet, "dex") + sheet.initiativeBonus
     }

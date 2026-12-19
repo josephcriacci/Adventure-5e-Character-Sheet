@@ -55,6 +55,7 @@ fun CharacterTabContent(
     var isEditingStats by remember { mutableStateOf(false) }
     var tempStats by remember(sheet.id) { mutableStateOf(sheet.stats) }
     var movementMode by remember { mutableIntStateOf(0) } // 0 = Terra, 1 = Acqua, 2 = Volo
+    var passiveMode by remember { mutableIntStateOf(0) } // 0 = Perception, 1 = Insight, 2 = Investigation
     var showEditSpeedsDialog by remember { mutableStateOf(false) }
     var showEditInitDialog by remember { mutableStateOf(false) }
     var showEditProfDialog by remember { mutableStateOf(false) }
@@ -92,6 +93,8 @@ fun CharacterTabContent(
             onAcClick = { showTempAcDialog = true },
             onInitClick = { showEditInitDialog = true },
             onSpeedClick = { movementMode = (movementMode + 1) % 4 },
+            passiveMode = passiveMode,
+            onPassiveClick = { passiveMode = (passiveMode + 1) % 3 },
             onConditionsClick = { showConditionsDialog = true },
             onProfClick = { showEditProfDialog = true },
             onInspirationClick = {

@@ -410,6 +410,11 @@ object StringsEn : AppStrings {
     override fun baseAcShort(base: Int) = "Base $base"
     override val initiativeUpper = "INITIATIVE"
     override val passivePerceptionTwoLines = "PASSIVE\nPERCEPTION"
+    override fun passiveSenseTwoLines(mode: Int) = when (mode) {
+        0 -> "PASSIVE\nPERCEPTION"
+        1 -> "PASSIVE\nINSIGHT"
+        else -> "PASSIVE\nINVESTIGATION"
+    }
     override val passivePerceptionShortTwoLines = "PASSIVE\nPERC."
     override val conditionsUpper = "CONDITIONS"
     override val proficiencyBonusTwoLines = "PROFICIENCY\nBONUS"
@@ -1074,4 +1079,25 @@ object StringsEn : AppStrings {
     override val filterWithUsesUpper = "WITH USES"
     override val noSearchMatches = "No items match the current search or filters."
     override val clearFiltersUpper = "CLEAR FILTERS"
+
+    // Duplicate character & full backup
+    override val duplicateUpper = "DUPLICATE"
+    override fun duplicatedCharacterName(originalName: String) = "$originalName (Copy)"
+    override val characterDuplicatedMessage = "Character duplicated."
+    override val backupSectionTitle = "BACKUP & RESTORE"
+    override val backupSectionDescription =
+        "Export or restore a single JSON file containing all characters (with portraits), settings, and custom compendiums."
+    override fun backupSummaryCounts(characters: Int, compendiums: Int): String {
+        val charLabel = if (characters == 1) "1 character" else "$characters characters"
+        val compLabel = if (compendiums == 1) "1 custom compendium" else "$compendiums custom compendiums"
+        return "Currently saved: $charLabel · $compLabel"
+    }
+    override val backupExportUpper = "EXPORT BACKUP"
+    override val backupRestoreUpper = "RESTORE BACKUP"
+    override val backupRestoreConfirmTitle = "Restore full backup?"
+    override val backupRestoreConfirmMessage =
+        "Restoring a backup will replace all characters, settings, and custom compendiums currently saved on this device."
+    override val backupInvalidMessage = "Invalid backup file: not an Adventure 5e full backup."
+    override fun backupRestoredMessage(characters: Int, compendiums: Int) =
+        "Backup restored ($characters characters, $compendiums custom compendiums)."
 }

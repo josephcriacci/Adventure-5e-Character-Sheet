@@ -19,8 +19,10 @@ import androidx.compose.ui.unit.dp
 import it.dnd.scheda.data.compendium.BuiltInCharacterCompendium
 import it.dnd.scheda.data.compendium.BuiltInEquipmentCompendium
 import it.dnd.scheda.data.compendium.BuiltInSpellCompendium
+import it.dnd.scheda.data.serialization.AppBackupPayload
 import it.dnd.scheda.data.serialization.CharacterCompendiumSerializer
 import it.dnd.scheda.data.serialization.EquipmentCompendiumSerializer
+import it.dnd.scheda.data.serialization.FullBackupSerializer
 import it.dnd.scheda.data.serialization.SpellCompendiumSerializer
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterCompendium
@@ -38,6 +40,7 @@ import it.dnd.scheda.ui.screens.CharacterSheetScreen
 import it.dnd.scheda.ui.screens.OptionsScreen
 import it.dnd.scheda.ui.theme.AppColors
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 @Composable
 fun DnDSchedaApp() {
@@ -289,6 +292,64 @@ fun DnDSchedaApp() {
         )
     }
 
+    fun exportFullBackup() {
+        val exportedChars = currentCharacters.map { sheet ->
+            val b64 = if (sheet.portraitUri.isNotBlank()) {
+                bridge.encodePortraitToBase64(sheet.portraitUri).orEmpty()
+            } else {
+                ""
+            }
+            sheet.copy(portraitUri = "", portraitBase64 = b64)
+        }
+        val payload = AppBackupPayload(
+            settings = settings,
+            characters = exportedChars,
+            customSpellCompendiums = customCompendiums,
+            customCharacterCompendiums = customCharCompendiums,
+            customEquipmentCompendiums = customEquipCompendiums
+        )
+        bridge.exportJsonFile(
+            suggestedFileName = "adventure5e_backup.json",
+            jsonContent = FullBackupSerializer.encode(payload),
+            onResult = ::showMessage
+        )
+    }
+
+    fun importFullBackup() {
+        bridge.importJsonFile(
+            onLoaded = { rawJson ->
+                val payload = FullBackupSerializer.decode(rawJson)
+                if (payload == null) {
+                    showMessage(activeStrings.backupInvalidMessage)
+                } else {
+                    val restoredChars = payload.characters.map { sheet ->
+                        val savedPortrait = if (sheet.portraitBase64.isNotBlank()) {
+                            bridge.saveBase64Portrait(sheet.portraitBase64).orEmpty()
+                        } else {
+                            sheet.portraitUri
+                        }
+                        sheet.copy(
+                            id = sheet.id.ifBlank { UUID.randomUUID().toString() },
+                            portraitUri = savedPortrait,
+                            portraitBase64 = ""
+                        )
+                    }
+                    persistSettings(payload.settings)
+                    persist(restoredChars)
+                    persistCustomCompendiums(payload.customSpellCompendiums)
+                    persistCustomCharCompendiums(payload.customCharacterCompendiums)
+                    persistCustomEquipCompendiums(payload.customEquipmentCompendiums)
+                    activeCharacterId = null
+                    val totalCompendiums = payload.customSpellCompendiums.size +
+                        payload.customCharacterCompendiums.size +
+                        payload.customEquipmentCompendiums.size
+                    showMessage(activeStrings.backupRestoredMessage(restoredChars.size, totalCompendiums))
+                }
+            },
+            onError = ::showMessage
+        )
+    }
+
     val colorScheme = darkColorScheme(
         primary = AppColors.Teal,
         secondary = AppColors.Gold,
@@ -354,6 +415,10 @@ fun DnDSchedaApp() {
                             onImportEquipmentCompendium = ::importCustomEquipCompendium,
                             onDeleteEquipmentCompendium = ::deleteCustomEquipCompendium,
                             onExportEquipmentCompendiumTemplate = ::exportEquipCompendiumTemplate,
+                            characterCount = characters.size,
+                            customCompendiumsCount = customCompendiums.size + customCharCompendiums.size + customEquipCompendiums.size,
+                            onExportFullBackup = ::exportFullBackup,
+                            onImportFullBackup = ::importFullBackup,
                             onBack = { showOptions = false }
                         )
                     }
@@ -392,6 +457,15 @@ fun DnDSchedaApp() {
                             onOpenOptions = { showOptions = true },
                             onImportCharacter = { imported ->
                                 persist(characters + imported)
+                            },
+                            onDuplicateCharacter = { original ->
+                                val baseName = original.name.ifBlank { activeStrings.defaultCharacterFallbackName }
+                                val duplicated = original.copy(
+                                    id = UUID.randomUUID().toString(),
+                                    name = activeStrings.duplicatedCharacterName(baseName)
+                                )
+                                persist(characters + duplicated)
+                                showMessage(activeStrings.characterDuplicatedMessage)
                             },
                             onDeleteCharacter = { id ->
                                 persist(characters.filterNot { it.id == id })
