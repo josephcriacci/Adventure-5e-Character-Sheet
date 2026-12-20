@@ -1336,6 +1336,14 @@
               "spellName": "Rianimare morti",
               "spellLevel": 5
             }
+          ],
+          "bonusProficiencies": [
+            {
+              "minLevel": 1,
+              "armorProficiencies": [
+                "Heavy"
+              ]
+            }
           ]
         }
       ],

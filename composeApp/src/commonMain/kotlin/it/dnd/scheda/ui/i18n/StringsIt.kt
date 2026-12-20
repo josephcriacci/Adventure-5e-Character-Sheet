@@ -1297,4 +1297,6 @@ object StringsIt : AppStrings {
         "OtherConsumable" -> "Altro"
         else -> key
     }
+    override val weaponManualOverrideHint = "Valore manuale (sovrascrive Accurata / Arti Marziali)"
+    override val resetAutoUpper = "RIPRISTINA AUTO"
 }

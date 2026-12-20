@@ -192,18 +192,22 @@ fun FeaturesTabContent(
             spellCompendiums = spellCompendiums
         )
         val firstCaster = updatedEntries.firstOrNull { it.isSpellcaster }
-        currentOnUpdateSheet(
-            currentSheet.copy(
-                hitDice = updatedEntries,
-                isSpellcaster = firstCaster != null,
-                castingAbility = firstCaster?.castingAbility ?: currentSheet.castingAbility,
-                preparedSpellLimit = firstCaster?.preparedSpellLimit ?: currentSheet.preparedSpellLimit,
-                cantripLimit = firstCaster?.cantripLimit ?: currentSheet.cantripLimit,
-                slots = updatedSlots,
-                spells = updatedSpells,
-                features = updatedFeatures
-            )
+        val baseNext = currentSheet.copy(
+            hitDice = updatedEntries,
+            isSpellcaster = firstCaster != null,
+            castingAbility = firstCaster?.castingAbility ?: currentSheet.castingAbility,
+            preparedSpellLimit = firstCaster?.preparedSpellLimit ?: currentSheet.preparedSpellLimit,
+            cantripLimit = firstCaster?.cantripLimit ?: currentSheet.cantripLimit,
+            slots = updatedSlots,
+            spells = updatedSpells,
+            features = updatedFeatures
         )
+        val finalNext = if (currentSheet.autoSyncCompendium) {
+            CharacterCompendiumSync.syncAllClassProficiencies(baseNext, catalog, strings.language)
+        } else {
+            baseNext
+        }
+        currentOnUpdateSheet(finalNext)
     }
 
     fun applySubclassVariantSelection(nextVariantName: String) {
@@ -225,13 +229,17 @@ fun FeaturesTabContent(
             catalog = catalog,
             spellCompendiums = spellCompendiums
         )
-        currentOnUpdateSheet(
-            currentSheet.copy(
-                hitDice = updatedEntries,
-                spells = updatedSpells,
-                features = updatedFeatures
-            )
+        val baseNext = currentSheet.copy(
+            hitDice = updatedEntries,
+            spells = updatedSpells,
+            features = updatedFeatures
         )
+        val finalNext = if (currentSheet.autoSyncCompendium) {
+            CharacterCompendiumSync.syncAllClassProficiencies(baseNext, catalog, strings.language)
+        } else {
+            baseNext
+        }
+        currentOnUpdateSheet(finalNext)
     }
 
     fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {

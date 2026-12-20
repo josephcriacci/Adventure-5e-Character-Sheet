@@ -393,11 +393,11 @@ object PdfSheetFieldMapper {
             val isProf = CharacterRules.isWeaponProficient(sheet, wpn)
             val magicActive = CharacterRules.isItemAttunementSatisfied(wpn)
             val isUnarmed = CharacterRules.isUnarmedStrike(wpn)
-            val unarmedProfile = if (isUnarmed) CharacterRules.effectiveUnarmedStrikeProfile(sheet, wpn) else null
-            val effAtkAbility = unarmedProfile?.attackAbility ?: wpn.attackAbility
-            val effDmgAbility = unarmedProfile?.damageAbility ?: wpn.damageAbility
-            val effDice = unarmedProfile?.dice ?: wpn.dice
-            val effDmgType = unarmedProfile?.damageType ?: wpn.damageType
+            val weaponProfile = CharacterRules.effectiveWeaponProfile(sheet, wpn)
+            val effAtkAbility = weaponProfile.attackAbility
+            val effDmgAbility = weaponProfile.damageAbility
+            val effDice = weaponProfile.dice
+            val effDmgType = weaponProfile.damageType
             val styleBonus = CharacterRules.weaponFightingStyleBonus(sheet, wpn)
             val atkTotal = CharacterRules.abilityModifierByName(sheet, effAtkAbility) +
                 (if (magicActive) wpn.attackBonus else 0) + (if (isProf) sheet.proficiency else 0) +

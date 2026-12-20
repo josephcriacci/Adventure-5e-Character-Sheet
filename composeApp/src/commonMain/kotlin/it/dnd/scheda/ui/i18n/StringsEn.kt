@@ -1291,4 +1291,6 @@ object StringsEn : AppStrings {
         "OtherConsumable" -> "Other"
         else -> key
     }
+    override val weaponManualOverrideHint = "Manual override (disables Finesse / Martial Arts auto-scaling)"
+    override val resetAutoUpper = "RESET AUTO"
 }

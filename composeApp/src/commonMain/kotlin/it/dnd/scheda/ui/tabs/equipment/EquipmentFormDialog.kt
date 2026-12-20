@@ -54,6 +54,10 @@ private class EquipmentFormState(
     var attackBonus by mutableIntStateOf(initial.attackBonus)
     var damageBonus by mutableIntStateOf(initial.damageBonus)
     var extraDamages by mutableStateOf(initial.extraDamage)
+    var manualAttackAbilityOverride by mutableStateOf(initial.manualAttackAbilityOverride)
+    var manualDamageAbilityOverride by mutableStateOf(initial.manualDamageAbilityOverride)
+    var manualDiceOverride by mutableStateOf(initial.manualDiceOverride)
+    var autoResetCleared by mutableStateOf(false)
 
     // Armor / Shield
     var armorCatIdx by mutableIntStateOf(DnDConstants.ARMOR_CATEGORIES.indexOf(initial.category).coerceAtLeast(0))
@@ -130,6 +134,9 @@ private class EquipmentFormState(
                 dice = dice.trim(),
                 attackAbility = DnDConstants.ABILITY_NAMES[atkAbilityIdx],
                 damageAbility = DnDConstants.ABILITY_NAMES[dmgAbilityIdx],
+                manualAttackAbilityOverride = !autoResetCleared && (manualAttackAbilityOverride || (DnDConstants.ABILITY_NAMES[atkAbilityIdx] != initial.attackAbility)),
+                manualDamageAbilityOverride = !autoResetCleared && (manualDamageAbilityOverride || (DnDConstants.ABILITY_NAMES[dmgAbilityIdx] != initial.damageAbility)),
+                manualDiceOverride = !autoResetCleared && (manualDiceOverride || (dice.trim() != initial.dice.trim())),
                 damageType = DAMAGE_TYPE_KEYS[dmgTypeIdx],
                 attackBonus = attackBonus,
                 damageBonus = damageBonus,
@@ -350,9 +357,35 @@ private fun WeaponFormFields(state: EquipmentFormState, distanceUnit: DistanceUn
         AppTextField(strings.rangeLabel(unitShort, strings.rangeExample(distanceUnit)), state.range, { state.range = it })
     }
 
-    AppTextField(strings.damageDiceLabel, state.dice, { state.dice = it })
-    DropdownSelector(strings.attackAbilityLabel, abilityLabels, state.atkAbilityIdx, { state.atkAbilityIdx = it })
-    DropdownSelector(strings.damageAbilityLabel, abilityLabels, state.dmgAbilityIdx, { state.dmgAbilityIdx = it })
+    AppTextField(strings.damageDiceLabel, state.dice, { state.dice = it; state.autoResetCleared = false })
+    DropdownSelector(strings.attackAbilityLabel, abilityLabels, state.atkAbilityIdx, { state.atkAbilityIdx = it; state.autoResetCleared = false })
+    DropdownSelector(strings.damageAbilityLabel, abilityLabels, state.dmgAbilityIdx, { state.dmgAbilityIdx = it; state.autoResetCleared = false })
+    if (state.manualAttackAbilityOverride || state.manualDamageAbilityOverride || state.manualDiceOverride) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+        ) {
+            Text(
+                text = strings.weaponManualOverrideHint,
+                color = AppColors.Gold,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+            SmallActionButton(
+                label = strings.resetAutoUpper,
+                color = AppColors.Teal,
+                onClick = {
+                    state.manualAttackAbilityOverride = false
+                    state.manualDamageAbilityOverride = false
+                    state.manualDiceOverride = false
+                    state.autoResetCleared = true
+                },
+                height = 30.dp
+            )
+        }
+    }
     DropdownSelector(strings.damageTypeLabel, damageTypeLabels, state.dmgTypeIdx, { state.dmgTypeIdx = it })
     AppIntField(strings.attackBonusLabel, state.attackBonus, { state.attackBonus = it })
     AppIntField(strings.damageBonusLabel, state.damageBonus, { state.damageBonus = it })

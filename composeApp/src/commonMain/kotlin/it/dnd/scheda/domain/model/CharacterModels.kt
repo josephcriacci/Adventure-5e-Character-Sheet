@@ -188,6 +188,7 @@ data class CharacterSheet(
     val autoArmorProficiencies: List<String> = emptyList(),
     val autoWeaponProficiencies: List<String> = emptyList(),
     val autoOtherWeaponProficiencies: List<String> = emptyList(),
+    val autoSubclassSkills: List<Int> = emptyList(),
     val autoBackgroundSkills: List<Int> = emptyList(),
     val grantedStartingEquipmentTags: List<String> = emptyList(),
     val notes: List<NoteItem> = emptyList()

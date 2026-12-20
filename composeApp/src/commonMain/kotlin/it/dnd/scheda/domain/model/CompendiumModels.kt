@@ -296,9 +296,20 @@ data class CompendiumSubclassVariant(
 )
 
 @Serializable
+data class CompendiumBonusProficiencies(
+    val minLevel: Int = 1,
+    val armorProficiencies: List<String> = emptyList(),
+    val weaponProficiencies: List<String> = emptyList(),
+    val specificWeaponProficiencies: List<String> = emptyList(),
+    val toolProficiencies: List<String> = emptyList(),
+    val skillProficiencies: List<String> = emptyList()
+)
+
+@Serializable
 data class CompendiumSubclass(
     val id: String = "",
     val name: String = "",
+    val bonusProficiencies: List<CompendiumBonusProficiencies> = emptyList(),
     val features: List<CompendiumFeatureTemplate> = emptyList(),
     val featurePools: List<CompendiumFeaturePool> = emptyList(),
     val alwaysPreparedSpells: List<CompendiumSubclassSpellGrant> = emptyList(),

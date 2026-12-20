@@ -329,7 +329,12 @@ object CharacterCompendiumSync {
                                 },
                                 senses = if (s.senses.isNotEmpty()) s.senses else prevSub.senses,
                                 defenses = if (s.defenses.isNotEmpty()) s.defenses else prevSub.defenses,
-                                armorFormulas = if (s.armorFormulas.isNotEmpty()) s.armorFormulas else prevSub.armorFormulas
+                                armorFormulas = if (s.armorFormulas.isNotEmpty()) s.armorFormulas else prevSub.armorFormulas,
+                                bonusProficiencies = if (s.bonusProficiencies.isNotEmpty()) {
+                                    s.bonusProficiencies
+                                } else {
+                                    prevSub.bonusProficiencies
+                                }
                             )
                         }
                     }
@@ -908,62 +913,117 @@ object CharacterCompendiumSync {
         var nextAutoOtherWeapons = sheet.autoOtherWeaponProficiencies
         var nextToolEntries = sheet.toolEntries
         var nextToolNames = sheet.toolProficiencies
-        val firstLocalizedClass = localizedHitDice.firstOrNull()?.takeIf { !it.isCustomClass }
-        if (sheet.autoSyncCompendium && firstLocalizedClass != null) {
-            val clsId = classNameToId[firstLocalizedClass.className.trim().lowercase(Locale.ROOT)]
-                ?: SpellcastingProgression.canonicalClassId(firstLocalizedClass.className)
-            val targetCls = clsId.let { targetClassesById[it] }
-            val fallback = STANDARD_CLASS_PROFICIENCIES[SpellcastingProgression.canonicalClassId(clsId)]
-            if (fallback != null || targetCls != null) {
-                val targetWeaponsList = targetCls?.specificWeaponProficiencies?.takeIf { it.isNotEmpty() }
-                    ?: if (targetLanguage == AppLanguage.ITALIAN) fallback?.specificWeaponsIt.orEmpty() else fallback?.specificWeaponsEn.orEmpty()
-                val oldEn = fallback?.specificWeaponsEn.orEmpty()
-                val oldIt = fallback?.specificWeaponsIt.orEmpty()
-                val weaponPairs = (oldEn.indices.map { i ->
-                    val tgt = targetWeaponsList.getOrElse(i) { if (targetLanguage == AppLanguage.ITALIAN) oldIt[i] else oldEn[i] }
-                    listOfNotNull(oldEn.getOrNull(i)?.lowercase(Locale.ROOT), oldIt.getOrNull(i)?.lowercase(Locale.ROOT)) to tgt
-                })
-                val weaponLookup = mutableMapOf<String, String>()
-                weaponPairs.forEach { (keys, tgt) -> keys.forEach { k -> weaponLookup[k] = tgt } }
-                if (sheet.autoOtherWeaponProficiencies.isNotEmpty() && weaponLookup.isNotEmpty()) {
-                    val mappedAuto = sheet.autoOtherWeaponProficiencies.map { w -> weaponLookup[w.trim().lowercase(Locale.ROOT)] ?: w }
-                    val autoSet = sheet.autoOtherWeaponProficiencies.map { it.trim().lowercase(Locale.ROOT) }.toSet()
-                    val mappedAll = sheet.otherWeaponProficiencies.map { w ->
-                        val low = w.trim().lowercase(Locale.ROOT)
-                        if (low in autoSet) weaponLookup[low] ?: w else w
-                    }.distinctBy { it.trim().lowercase(Locale.ROOT) }
-                    if (mappedAuto != sheet.autoOtherWeaponProficiencies || mappedAll != sheet.otherWeaponProficiencies) {
-                        nextAutoOtherWeapons = mappedAuto
-                        nextOtherWeapons = mappedAll
+        if (sheet.autoSyncCompendium && localizedHitDice.isNotEmpty()) {
+            val weaponLookup = mutableMapOf<String, String>()
+            val toolRulesByPrefix = mutableMapOf<String, Pair<List<String>, List<Set<String>>>>()
+
+            fun registerWeaponPairs(enList: List<String>, itList: List<String>, targetList: List<String>) {
+                val maxSize = maxOf(enList.size, itList.size, targetList.size)
+                for (i in 0 until maxSize) {
+                    val tgt = targetList.getOrElse(i) {
+                        if (targetLanguage == AppLanguage.ITALIAN) itList.getOrNull(i) else enList.getOrNull(i)
+                    } ?: continue
+                    enList.getOrNull(i)?.trim()?.lowercase(Locale.ROOT)?.let { weaponLookup[it] = tgt }
+                    itList.getOrNull(i)?.trim()?.lowercase(Locale.ROOT)?.let { weaponLookup[it] = tgt }
+                }
+            }
+
+            fun registerToolPrefix(prefix: String, enList: List<String>, itList: List<String>, targetList: List<String>) {
+                val knownByIdx = targetList.indices.map { idx ->
+                    setOfNotNull(
+                        enList.getOrNull(idx)?.trim()?.lowercase(Locale.ROOT),
+                        itList.getOrNull(idx)?.trim()?.lowercase(Locale.ROOT),
+                        targetList.getOrNull(idx)?.trim()?.lowercase(Locale.ROOT)
+                    )
+                }
+                toolRulesByPrefix[prefix] = targetList to knownByIdx
+            }
+
+            localizedHitDice.forEachIndexed { classIdx, entry ->
+                if (entry.isCustomClass) return@forEachIndexed
+                val rawClsId = classNameToId[entry.className.trim().lowercase(Locale.ROOT)]
+                    ?: SpellcastingProgression.canonicalClassId(entry.className)
+                val canonicalId = SpellcastingProgression.canonicalClassId(rawClsId)
+                val targetCls = targetClassesById[rawClsId] ?: targetClassesById[canonicalId]
+
+                if (classIdx == 0) {
+                    val fb = STANDARD_CLASS_PROFICIENCIES[canonicalId]
+                    val tgtW = targetCls?.specificWeaponProficiencies?.takeIf { it.isNotEmpty() }
+                        ?: if (targetLanguage == AppLanguage.ITALIAN) fb?.specificWeaponsIt.orEmpty() else fb?.specificWeaponsEn.orEmpty()
+                    registerWeaponPairs(fb?.specificWeaponsEn.orEmpty(), fb?.specificWeaponsIt.orEmpty(), tgtW)
+                    val tgtT = targetCls?.toolProficiencies?.takeIf { it.isNotEmpty() }
+                        ?: if (targetLanguage == AppLanguage.ITALIAN) fb?.toolsIt.orEmpty() else fb?.toolsEn.orEmpty()
+                    registerToolPrefix("cls_tool:$canonicalId:", fb?.toolsEn.orEmpty(), fb?.toolsIt.orEmpty(), tgtT)
+                } else {
+                    val fb = STANDARD_MULTICLASS_PROFICIENCIES[canonicalId]
+                    if (fb != null) {
+                        val tgtW = if (targetLanguage == AppLanguage.ITALIAN) fb.specificWeaponsIt else fb.specificWeaponsEn
+                        registerWeaponPairs(fb.specificWeaponsEn, fb.specificWeaponsIt, tgtW)
+                        val tgtT = if (targetLanguage == AppLanguage.ITALIAN) fb.toolsIt else fb.toolsEn
+                        registerToolPrefix("mc_tool:$canonicalId:", fb.toolsEn, fb.toolsIt, tgtT)
                     }
                 }
 
-                val targetToolsList = targetCls?.toolProficiencies?.takeIf { it.isNotEmpty() }
-                    ?: if (targetLanguage == AppLanguage.ITALIAN) fallback?.toolsIt.orEmpty() else fallback?.toolsEn.orEmpty()
-                val knownDefaultsByIdx = targetToolsList.indices.map { idx ->
-                    setOfNotNull(
-                        fallback?.toolsEn?.getOrNull(idx)?.lowercase(Locale.ROOT),
-                        fallback?.toolsIt?.getOrNull(idx)?.lowercase(Locale.ROOT),
-                        targetToolsList.getOrNull(idx)?.lowercase(Locale.ROOT)
-                    )
-                }
-                val clsToolPrefix = "cls_tool:${SpellcastingProgression.canonicalClassId(clsId)}:"
-                val localizedTools = sheet.toolEntries.map { tool ->
-                    if (!tool.sourceTag.startsWith(clsToolPrefix)) return@map tool
-                    val idx = tool.sourceTag.removePrefix(clsToolPrefix).toIntOrNull() ?: return@map tool
-                    val knownSet = knownDefaultsByIdx.getOrNull(idx) ?: return@map tool
-                    val targetName = targetToolsList.getOrNull(idx) ?: return@map tool
-                    // Only localize if the user hasn't renamed a placeholder to a custom tool choice
-                    if (tool.name.trim().lowercase(Locale.ROOT) in knownSet && tool.name != targetName) {
-                        tool.copy(name = targetName)
-                    } else {
-                        tool
+                if (entry.subclassName.isNotBlank()) {
+                    val subId = subclassNameToId[rawClsId to entry.subclassName.trim().lowercase(Locale.ROOT)]
+                        ?: targetCls?.subclasses?.firstOrNull { it.name.equals(entry.subclassName.trim(), ignoreCase = true) }?.id
+                        ?: slug(entry.subclassName)
+                    val normSubId = subId.lowercase(Locale.ROOT)
+                    val subFb = STANDARD_SUBCLASS_PROFICIENCIES[canonicalId to normSubId]
+                    val targetSub = targetCls?.subclasses?.firstOrNull {
+                        it.id.equals(normSubId, ignoreCase = true) || it.name.equals(entry.subclassName.trim(), ignoreCase = true)
                     }
+                    val targetSubBps = targetSub?.bonusProficiencies?.filter { it.minLevel <= entry.count }.orEmpty()
+                    val tgtSubW = targetSubBps.flatMap { it.specificWeaponProficiencies }.ifEmpty {
+                        subFb?.filter { it.minLevel <= entry.count }?.flatMap {
+                            if (targetLanguage == AppLanguage.ITALIAN) it.specificWeaponsIt else it.specificWeaponsEn
+                        }.orEmpty()
+                    }
+                    val fbSubWEn = subFb?.filter { it.minLevel <= entry.count }?.flatMap { it.specificWeaponsEn }.orEmpty()
+                    val fbSubWIt = subFb?.filter { it.minLevel <= entry.count }?.flatMap { it.specificWeaponsIt }.orEmpty()
+                    registerWeaponPairs(fbSubWEn, fbSubWIt, tgtSubW)
+
+                    val tgtSubT = targetSubBps.flatMap { it.toolProficiencies }.ifEmpty {
+                        subFb?.filter { it.minLevel <= entry.count }?.flatMap {
+                            if (targetLanguage == AppLanguage.ITALIAN) it.toolsIt else it.toolsEn
+                        }.orEmpty()
+                    }
+                    val fbSubTEn = subFb?.filter { it.minLevel <= entry.count }?.flatMap { it.toolsEn }.orEmpty()
+                    val fbSubTIt = subFb?.filter { it.minLevel <= entry.count }?.flatMap { it.toolsIt }.orEmpty()
+                    registerToolPrefix("sub_tool:$canonicalId:$normSubId:", fbSubTEn, fbSubTIt, tgtSubT)
                 }
-                if (localizedTools != sheet.toolEntries) {
-                    nextToolEntries = localizedTools
-                    nextToolNames = localizedTools.map { it.name }
+            }
+
+            if (sheet.autoOtherWeaponProficiencies.isNotEmpty() && weaponLookup.isNotEmpty()) {
+                val mappedAuto = sheet.autoOtherWeaponProficiencies.map { w -> weaponLookup[w.trim().lowercase(Locale.ROOT)] ?: w }
+                val autoSet = sheet.autoOtherWeaponProficiencies.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+                val mappedAll = sheet.otherWeaponProficiencies.map { w ->
+                    val low = w.trim().lowercase(Locale.ROOT)
+                    if (low in autoSet) weaponLookup[low] ?: w else w
+                }.distinctBy { it.trim().lowercase(Locale.ROOT) }
+                if (mappedAuto != sheet.autoOtherWeaponProficiencies || mappedAll != sheet.otherWeaponProficiencies) {
+                    nextAutoOtherWeapons = mappedAuto
+                    nextOtherWeapons = mappedAll
                 }
+            }
+
+            val localizedTools = sheet.toolEntries.map { tool ->
+                val matchingRule = toolRulesByPrefix.entries.firstOrNull { (pfx, _) -> tool.sourceTag.startsWith(pfx) }
+                    ?: return@map tool
+                val idx = tool.sourceTag.removePrefix(matchingRule.key).toIntOrNull() ?: return@map tool
+                val (targetList, knownByIdx) = matchingRule.value
+                val knownSet = knownByIdx.getOrNull(idx) ?: return@map tool
+                val targetName = targetList.getOrNull(idx) ?: return@map tool
+                // Only localize if the user hasn't renamed a placeholder to a custom tool choice
+                if (tool.name.trim().lowercase(Locale.ROOT) in knownSet && tool.name != targetName) {
+                    tool.copy(name = targetName)
+                } else {
+                    tool
+                }
+            }
+            if (localizedTools != sheet.toolEntries) {
+                nextToolEntries = localizedTools
+                nextToolNames = localizedTools.map { it.name }
             }
         }
 
@@ -2594,79 +2654,344 @@ object CharacterCompendiumSync {
         )
     )
 
-    fun syncFirstClassProficiencies(
+    private data class StandardBonusProficiencyGrant(
+        val minLevel: Int = 1,
+        val armors: List<String> = emptyList(),
+        val weapons: List<String> = emptyList(),
+        val specificWeaponsEn: List<String> = emptyList(),
+        val specificWeaponsIt: List<String> = emptyList(),
+        val toolsEn: List<String> = emptyList(),
+        val toolsIt: List<String> = emptyList(),
+        val skills: List<String> = emptyList()
+    )
+
+    // Matches the official 5e SRD Multiclassing Proficiencies table (+ Artificer)
+    private val STANDARD_MULTICLASS_PROFICIENCIES: Map<String, StandardClassProficiencies> = mapOf(
+        "artificer" to StandardClassProficiencies(
+            armors = listOf("Light", "Medium", "Shields"),
+            toolsEn = listOf("Thieves' tools", "Tinker's tools"),
+            toolsIt = listOf("Arnesi da scasso", "Strumenti da riparatore")
+        ),
+        "barbarian" to StandardClassProficiencies(
+            armors = listOf("Shields"),
+            weapons = listOf("Simple", "Martial")
+        ),
+        "bard" to StandardClassProficiencies(
+            armors = listOf("Light"),
+            toolsEn = listOf("1 musical instrument (your choice)"),
+            toolsIt = listOf("1 strumento musicale a tua scelta")
+        ),
+        "cleric" to StandardClassProficiencies(
+            armors = listOf("Light", "Medium", "Shields")
+        ),
+        "druid" to StandardClassProficiencies(
+            armors = listOf("Light", "Medium", "Shields")
+        ),
+        "fighter" to StandardClassProficiencies(
+            armors = listOf("Light", "Medium", "Shields"),
+            weapons = listOf("Simple", "Martial")
+        ),
+        "monk" to StandardClassProficiencies(
+            weapons = listOf("Simple"),
+            specificWeaponsEn = listOf("Shortsword"),
+            specificWeaponsIt = listOf("Spada corta")
+        ),
+        "paladin" to StandardClassProficiencies(
+            armors = listOf("Light", "Medium", "Shields"),
+            weapons = listOf("Simple", "Martial")
+        ),
+        "ranger" to StandardClassProficiencies(
+            armors = listOf("Light", "Medium", "Shields"),
+            weapons = listOf("Simple", "Martial")
+        ),
+        "rogue" to StandardClassProficiencies(
+            armors = listOf("Light"),
+            toolsEn = listOf("Thieves' tools"),
+            toolsIt = listOf("Arnesi da scasso")
+        ),
+        "sorcerer" to StandardClassProficiencies(),
+        "warlock" to StandardClassProficiencies(
+            armors = listOf("Light"),
+            weapons = listOf("Simple")
+        ),
+        "wizard" to StandardClassProficiencies()
+    )
+
+    private val STANDARD_SUBCLASS_PROFICIENCIES: Map<Pair<String, String>, List<StandardBonusProficiencyGrant>> = mapOf(
+        ("artificer" to "alchemist") to listOf(
+            StandardBonusProficiencyGrant(3, toolsEn = listOf("Alchemist's supplies"), toolsIt = listOf("Scorte da alchimista"))
+        ),
+        ("artificer" to "armorer") to listOf(
+            StandardBonusProficiencyGrant(3, armors = listOf("Heavy"), toolsEn = listOf("Smith's tools"), toolsIt = listOf("Strumenti da fabbro"))
+        ),
+        ("artificer" to "artillerist") to listOf(
+            StandardBonusProficiencyGrant(3, toolsEn = listOf("Woodcarver's tools"), toolsIt = listOf("Strumenti da intagliatore"))
+        ),
+        ("artificer" to "battle_smith") to listOf(
+            StandardBonusProficiencyGrant(3, weapons = listOf("Martial"), toolsEn = listOf("Smith's tools"), toolsIt = listOf("Strumenti da fabbro"))
+        ),
+        ("bard" to "college_of_swords") to listOf(
+            StandardBonusProficiencyGrant(3, armors = listOf("Medium"), specificWeaponsEn = listOf("Scimitar"), specificWeaponsIt = listOf("Scimitarra"))
+        ),
+        ("bard" to "college_of_valor") to listOf(
+            StandardBonusProficiencyGrant(3, armors = listOf("Medium", "Shields"), weapons = listOf("Martial"))
+        ),
+        ("cleric" to "life") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"))
+        ),
+        ("cleric" to "death_domain") to listOf(
+            StandardBonusProficiencyGrant(1, weapons = listOf("Martial"))
+        ),
+        ("cleric" to "forge_domain") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"), toolsEn = listOf("Smith's tools"), toolsIt = listOf("Strumenti da fabbro"))
+        ),
+        ("cleric" to "nature_domain") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"))
+        ),
+        ("cleric" to "order_domain") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"))
+        ),
+        ("cleric" to "tempest_domain") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"), weapons = listOf("Martial"))
+        ),
+        ("cleric" to "twilight_domain") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"), weapons = listOf("Martial"))
+        ),
+        ("cleric" to "war_domain") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Heavy"), weapons = listOf("Martial"))
+        ),
+        ("fighter" to "battle_master") to listOf(
+            StandardBonusProficiencyGrant(3, toolsEn = listOf("Artisan's tools (your choice)"), toolsIt = listOf("Set da artigiano a tua scelta"))
+        ),
+        ("fighter" to "rune_knight") to listOf(
+            StandardBonusProficiencyGrant(3, toolsEn = listOf("Smith's tools"), toolsIt = listOf("Strumenti da fabbro"))
+        ),
+        ("monk" to "way_of_mercy") to listOf(
+            StandardBonusProficiencyGrant(
+                3,
+                toolsEn = listOf("Herbalism kit"),
+                toolsIt = listOf("Borsa da erborista"),
+                skills = listOf("Insight", "Medicine")
+            )
+        ),
+        ("monk" to "way_of_the_drunken_master") to listOf(
+            StandardBonusProficiencyGrant(
+                3,
+                toolsEn = listOf("Brewer's supplies"),
+                toolsIt = listOf("Scorte da birraio"),
+                skills = listOf("Performance")
+            )
+        ),
+        ("rogue" to "assassin") to listOf(
+            StandardBonusProficiencyGrant(
+                3,
+                toolsEn = listOf("Disguise kit", "Poisoner's kit"),
+                toolsIt = listOf("Kit da camuffamento", "Kit da avvelenatore")
+            )
+        ),
+        ("rogue" to "mastermind") to listOf(
+            StandardBonusProficiencyGrant(
+                3,
+                toolsEn = listOf("Disguise kit", "Forgery kit", "Gaming set (your choice)"),
+                toolsIt = listOf("Kit da camuffamento", "Kit da falsario", "Set da gioco a tua scelta")
+            )
+        ),
+        ("warlock" to "the_hexblade") to listOf(
+            StandardBonusProficiencyGrant(1, armors = listOf("Medium", "Shields"), weapons = listOf("Martial"))
+        ),
+        ("wizard" to "bladesinging") to listOf(
+            StandardBonusProficiencyGrant(
+                2,
+                armors = listOf("Light"),
+                toolsEn = listOf("1 one-handed melee weapon (your choice)"),
+                toolsIt = listOf("1 arma da mischia a una mano a tua scelta"),
+                skills = listOf("Performance")
+            )
+        )
+    )
+
+    private fun isClassAutoToolTag(tag: String): Boolean =
+        tag.startsWith("cls_tool:") || tag.startsWith("mc_tool:") || tag.startsWith("sub_tool:")
+
+    fun syncAllClassProficiencies(
         sheet: CharacterSheet,
         catalog: MergedCharacterCatalog,
         language: AppLanguage
     ): CharacterSheet {
-        val firstClass = sheet.effectiveHitDice.firstOrNull() ?: return sheet
-        if (firstClass.isCustomClass) return sheet
-        val rawName = firstClass.className.trim()
-        if (rawName.isEmpty()) return sheet
-        val compClass = catalog.findClassByName(rawName)
-        val canonicalId = SpellcastingProgression.canonicalClassId(compClass?.id?.ifBlank { compClass.name } ?: rawName)
-        val fallback = STANDARD_CLASS_PROFICIENCIES[canonicalId]
+        val entries = sheet.effectiveHitDice
+        val desiredArmorsSet = linkedSetOf<String>()
+        val desiredWeaponsSet = linkedSetOf<String>()
+        val desiredOtherWeapons = mutableListOf<String>()
+        val desiredOtherWeaponsLower = linkedSetOf<String>()
+        val desiredSkillIndicesSet = linkedSetOf<Int>()
+        val desiredTaggedTools = linkedMapOf<String, String>() // tag -> default display name
 
-        val targetArmors = compClass?.armorProficiencies?.takeIf { it.isNotEmpty() }
-            ?: fallback?.armors.orEmpty()
-        val targetWeapons = compClass?.weaponProficiencies?.takeIf { it.isNotEmpty() }
-            ?: fallback?.weapons.orEmpty()
-        val targetOtherWeapons = compClass?.specificWeaponProficiencies?.takeIf { it.isNotEmpty() }
-            ?: if (language == AppLanguage.ITALIAN) fallback?.specificWeaponsIt.orEmpty() else fallback?.specificWeaponsEn.orEmpty()
-        val targetTools = compClass?.toolProficiencies?.takeIf { it.isNotEmpty() }
-            ?: if (language == AppLanguage.ITALIAN) fallback?.toolsIt.orEmpty() else fallback?.toolsEn.orEmpty()
+        fun addOtherWeapon(raw: String) {
+            val clean = raw.trim()
+            val low = clean.lowercase(Locale.ROOT)
+            if (clean.isNotEmpty() && low !in desiredOtherWeaponsLower) {
+                desiredOtherWeaponsLower.add(low)
+                desiredOtherWeapons.add(clean)
+            }
+        }
 
+        entries.forEachIndexed { classIdx, entry ->
+            if (entry.isCustomClass) return@forEachIndexed
+            val rawName = entry.className.trim()
+            if (rawName.isEmpty()) return@forEachIndexed
+            val compClass = catalog.findClassByName(rawName)
+            val canonicalId = SpellcastingProgression.canonicalClassId(compClass?.id?.ifBlank { compClass.name } ?: rawName)
+            val classLevel = entry.count.coerceIn(1, 20)
+
+            // 1. Class proficiencies (full for first class, SRD multiclass table for subsequent classes)
+            if (classIdx == 0) {
+                val fb = STANDARD_CLASS_PROFICIENCIES[canonicalId]
+                val armors = compClass?.armorProficiencies?.takeIf { it.isNotEmpty() } ?: fb?.armors.orEmpty()
+                val weapons = compClass?.weaponProficiencies?.takeIf { it.isNotEmpty() } ?: fb?.weapons.orEmpty()
+                val specWeapons = compClass?.specificWeaponProficiencies?.takeIf { it.isNotEmpty() }
+                    ?: if (language == AppLanguage.ITALIAN) fb?.specificWeaponsIt.orEmpty() else fb?.specificWeaponsEn.orEmpty()
+                val tools = compClass?.toolProficiencies?.takeIf { it.isNotEmpty() }
+                    ?: if (language == AppLanguage.ITALIAN) fb?.toolsIt.orEmpty() else fb?.toolsEn.orEmpty()
+
+                desiredArmorsSet.addAll(armors)
+                desiredWeaponsSet.addAll(weapons)
+                specWeapons.forEach(::addOtherWeapon)
+                tools.forEachIndexed { idx, t ->
+                    val clean = t.trim()
+                    if (clean.isNotEmpty()) desiredTaggedTools["cls_tool:$canonicalId:$idx"] = clean
+                }
+            } else {
+                val mc = STANDARD_MULTICLASS_PROFICIENCIES[canonicalId]
+                if (mc != null) {
+                    desiredArmorsSet.addAll(mc.armors)
+                    desiredWeaponsSet.addAll(mc.weapons)
+                    val specWeapons = if (language == AppLanguage.ITALIAN) mc.specificWeaponsIt else mc.specificWeaponsEn
+                    val tools = if (language == AppLanguage.ITALIAN) mc.toolsIt else mc.toolsEn
+                    specWeapons.forEach(::addOtherWeapon)
+                    tools.forEachIndexed { idx, t ->
+                        val clean = t.trim()
+                        if (clean.isNotEmpty()) desiredTaggedTools["mc_tool:$canonicalId:$idx"] = clean
+                    }
+                }
+            }
+
+            // 2. Subclass bonus proficiencies (respecting minLevel)
+            if (entry.subclassName.isNotBlank()) {
+                val compSub = catalog.findSubclass(compClass, entry.subclassName)
+                val normSubId = (compSub?.id?.ifBlank { slug(compSub.name) } ?: slug(entry.subclassName)).lowercase(Locale.ROOT)
+                val compBps = compSub?.bonusProficiencies?.filter { it.minLevel <= classLevel }.orEmpty()
+                val fbBps = STANDARD_SUBCLASS_PROFICIENCIES[canonicalId to normSubId]
+                    ?.filter { it.minLevel <= classLevel }
+                    .orEmpty()
+
+                var subToolIdx = 0
+                if (compBps.isNotEmpty()) {
+                    compBps.forEach { bp ->
+                        desiredArmorsSet.addAll(bp.armorProficiencies)
+                        desiredWeaponsSet.addAll(bp.weaponProficiencies)
+                        bp.specificWeaponProficiencies.forEach(::addOtherWeapon)
+                        bp.skillProficiencies.forEach { sk ->
+                            SKILL_NAME_TO_INDEX[sk.trim().lowercase(Locale.ROOT)]?.let(desiredSkillIndicesSet::add)
+                        }
+                        bp.toolProficiencies.forEach { t ->
+                            val clean = t.trim()
+                            if (clean.isNotEmpty()) {
+                                desiredTaggedTools["sub_tool:$canonicalId:$normSubId:$subToolIdx"] = clean
+                                subToolIdx += 1
+                            }
+                        }
+                    }
+                } else {
+                    fbBps.forEach { bp ->
+                        desiredArmorsSet.addAll(bp.armors)
+                        desiredWeaponsSet.addAll(bp.weapons)
+                        val specWeapons = if (language == AppLanguage.ITALIAN) bp.specificWeaponsIt else bp.specificWeaponsEn
+                        val tools = if (language == AppLanguage.ITALIAN) bp.toolsIt else bp.toolsEn
+                        specWeapons.forEach(::addOtherWeapon)
+                        bp.skills.forEach { sk ->
+                            SKILL_NAME_TO_INDEX[sk.trim().lowercase(Locale.ROOT)]?.let(desiredSkillIndicesSet::add)
+                        }
+                        tools.forEach { t ->
+                            val clean = t.trim()
+                            if (clean.isNotEmpty()) {
+                                desiredTaggedTools["sub_tool:$canonicalId:$normSubId:$subToolIdx"] = clean
+                                subToolIdx += 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val targetArmors = desiredArmorsSet.toList()
+        val targetWeapons = desiredWeaponsSet.toList()
+        val targetOtherWeapons = desiredOtherWeapons
+        val targetSkills = desiredSkillIndicesSet.toList()
+
+        // Diff armor proficiencies
         val updatedArmors = sheet.armorProficiencies.toMutableMap()
-        if (targetArmors != sheet.autoArmorProficiencies) {
-            sheet.autoArmorProficiencies.forEach { oldKey ->
-                if (oldKey !in targetArmors) updatedArmors[oldKey] = false
-            }
-            targetArmors.forEach { key -> updatedArmors[key] = true }
+        sheet.autoArmorProficiencies.forEach { oldKey ->
+            if (oldKey !in desiredArmorsSet) updatedArmors[oldKey] = false
         }
+        desiredArmorsSet.forEach { key -> updatedArmors[key] = true }
 
+        // Diff weapon category proficiencies
         val updatedWeapons = sheet.weaponProficiencies.toMutableMap()
-        if (targetWeapons != sheet.autoWeaponProficiencies) {
-            sheet.autoWeaponProficiencies.forEach { oldKey ->
-                if (oldKey !in targetWeapons) updatedWeapons[oldKey] = false
+        sheet.autoWeaponProficiencies.forEach { oldKey ->
+            if (oldKey !in desiredWeaponsSet) updatedWeapons[oldKey] = false
+        }
+        desiredWeaponsSet.forEach { key -> updatedWeapons[key] = true }
+
+        // Diff specific weapon proficiencies (preserving manual ones)
+        val oldAutoWeaponsLower = sheet.autoOtherWeaponProficiencies.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+        val keptManualWeapons = sheet.otherWeaponProficiencies.filterNot { w ->
+            val low = w.trim().lowercase(Locale.ROOT)
+            low in oldAutoWeaponsLower && low !in desiredOtherWeaponsLower
+        }
+        val updatedOtherWeapons = (keptManualWeapons + targetOtherWeapons).distinctBy { it.trim().lowercase(Locale.ROOT) }
+
+        // Diff subclass skill proficiencies (preserving manual & background ones)
+        val updatedSkills = sheet.skills.toMutableMap()
+        sheet.autoSubclassSkills.forEach { oldIdx ->
+            if (oldIdx !in desiredSkillIndicesSet && oldIdx !in sheet.autoBackgroundSkills) {
+                if ((updatedSkills[oldIdx.toString()] ?: 0) == 2) {
+                    updatedSkills[oldIdx.toString()] = 0
+                }
             }
-            targetWeapons.forEach { key -> updatedWeapons[key] = true }
+        }
+        desiredSkillIndicesSet.forEach { newIdx ->
+            if ((updatedSkills[newIdx.toString()] ?: 0) < 2) {
+                updatedSkills[newIdx.toString()] = 2
+            }
         }
 
-        val updatedOtherWeapons = if (targetOtherWeapons != sheet.autoOtherWeaponProficiencies) {
-            val oldAutoLower = sheet.autoOtherWeaponProficiencies.map { it.trim().lowercase(Locale.ROOT) }.toSet()
-            val targetLower = targetOtherWeapons.map { it.trim().lowercase(Locale.ROOT) }.toSet()
-            val keptManual = sheet.otherWeaponProficiencies.filterNot { w ->
-                val low = w.trim().lowercase(Locale.ROOT)
-                low in oldAutoLower && low !in targetLower
-            }
-            (keptManual + targetOtherWeapons).distinctBy { it.trim().lowercase(Locale.ROOT) }
-        } else {
-            sheet.otherWeaponProficiencies
-        }
-
-        val prefix = "cls_tool:$canonicalId:"
+        // Diff tagged class/multiclass/subclass tools (preserving renamed placeholders for active tags & all non-class tools)
         val existingTools = sheet.effectiveToolProficiencies
-        val nonClassTools = existingTools.filterNot { it.sourceTag.startsWith("cls_tool:") }
-        val existingSameClassByTag = existingTools
-            .filter { it.sourceTag.startsWith(prefix) }
+        val nonClassTools = existingTools.filterNot { isClassAutoToolTag(it.sourceTag) }
+        val existingAutoByTag = existingTools
+            .filter { isClassAutoToolTag(it.sourceTag) }
             .associateBy { it.sourceTag }
-        val nonClassNamesLower = nonClassTools.map { it.name.trim().lowercase(Locale.ROOT) }.toSet()
+        val seenToolNamesLower = nonClassTools.map { it.name.trim().lowercase(Locale.ROOT) }.toMutableSet()
 
-        val desiredClassTools = targetTools.mapIndexedNotNull { idx, rawTool ->
-            val clean = rawTool.trim()
-            if (clean.isEmpty()) return@mapIndexedNotNull null
-            val tag = "$prefix$idx"
-            existingSameClassByTag[tag] ?: run {
-                if (clean.lowercase(Locale.ROOT) in nonClassNamesLower) return@mapIndexedNotNull null
+        val desiredToolEntries = desiredTaggedTools.mapNotNull { (tag, defaultName) ->
+            existingAutoByTag[tag]?.also {
+                seenToolNamesLower.add(it.name.trim().lowercase(Locale.ROOT))
+            } ?: run {
+                val low = defaultName.lowercase(Locale.ROOT)
+                val isChoicePlaceholder = low.contains("choice") || low.contains("scelta")
+                if (!isChoicePlaceholder && low in seenToolNamesLower) {
+                    return@mapNotNull null
+                }
+                seenToolNamesLower.add(low)
                 ToolProficiency(
-                    name = clean,
+                    name = defaultName,
                     proficiencyLevel = 2,
                     abilityKey = "",
                     sourceTag = tag
                 )
             }
         }
-        val combinedTools = (nonClassTools + desiredClassTools).distinctBy {
+        val combinedTools = (nonClassTools + desiredToolEntries).distinctBy {
             it.sourceTag.ifBlank { it.name.trim().lowercase(Locale.ROOT) }
         }
         val combinedToolNames = combinedTools.map { it.name }
@@ -2678,6 +3003,8 @@ object CharacterCompendiumSync {
             targetWeapons != sheet.autoWeaponProficiencies ||
             updatedOtherWeapons != sheet.otherWeaponProficiencies ||
             targetOtherWeapons != sheet.autoOtherWeaponProficiencies ||
+            updatedSkills != sheet.skills ||
+            targetSkills != sheet.autoSubclassSkills ||
             combinedTools != sheet.toolEntries
         ) {
             sheet.copy(
@@ -2687,6 +3014,8 @@ object CharacterCompendiumSync {
                 autoWeaponProficiencies = targetWeapons,
                 otherWeaponProficiencies = updatedOtherWeapons,
                 autoOtherWeaponProficiencies = targetOtherWeapons,
+                skills = updatedSkills,
+                autoSubclassSkills = targetSkills,
                 toolEntries = combinedTools,
                 toolProficiencies = combinedToolNames
             )
@@ -2694,6 +3023,12 @@ object CharacterCompendiumSync {
             sheet
         }
     }
+
+    fun syncFirstClassProficiencies(
+        sheet: CharacterSheet,
+        catalog: MergedCharacterCatalog,
+        language: AppLanguage
+    ): CharacterSheet = syncAllClassProficiencies(sheet, catalog, language)
 
     fun syncFirstClassSavingThrows(
         sheet: CharacterSheet,

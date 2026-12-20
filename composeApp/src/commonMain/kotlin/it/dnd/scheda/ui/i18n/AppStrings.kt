@@ -819,6 +819,8 @@ interface AppStrings {
     val equipmentFilterPropertiesLabel: String
     fun weaponPropertyFilterName(key: String): String
     fun consumableSubcategoryName(key: String): String
+    val weaponManualOverrideHint: String
+    val resetAutoUpper: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {

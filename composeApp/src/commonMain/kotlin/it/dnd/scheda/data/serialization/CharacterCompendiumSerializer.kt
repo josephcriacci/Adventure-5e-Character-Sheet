@@ -5,6 +5,7 @@ import it.dnd.scheda.domain.model.CharacterCompendium
 import it.dnd.scheda.domain.model.CharacterCompendiumLocale
 import it.dnd.scheda.domain.model.CompendiumArmorFormula
 import it.dnd.scheda.domain.model.CompendiumBackground
+import it.dnd.scheda.domain.model.CompendiumBonusProficiencies
 import it.dnd.scheda.domain.model.CompendiumClass
 import it.dnd.scheda.domain.model.CompendiumFeatureOption
 import it.dnd.scheda.domain.model.CompendiumFeaturePool
@@ -308,6 +309,37 @@ object CharacterCompendiumSerializer {
                     if (subName.isEmpty()) null else sub.copy(
                         id = sub.id.ifBlank { slug(subName) },
                         name = subName,
+                        bonusProficiencies = sub.bonusProficiencies.map { bp ->
+                            CompendiumBonusProficiencies(
+                                minLevel = bp.minLevel.coerceIn(1, 20),
+                                armorProficiencies = bp.armorProficiencies
+                                    .map { it.trim() }
+                                    .filter { it in DnDConstants.ARMOR_PROFICIENCY_CATEGORIES }
+                                    .distinct(),
+                                weaponProficiencies = bp.weaponProficiencies
+                                    .map { it.trim() }
+                                    .filter { it in DnDConstants.WEAPON_CATEGORIES }
+                                    .distinct(),
+                                specificWeaponProficiencies = bp.specificWeaponProficiencies
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .distinctBy { it.lowercase(Locale.ROOT) },
+                                toolProficiencies = bp.toolProficiencies
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .distinctBy { it.lowercase(Locale.ROOT) },
+                                skillProficiencies = bp.skillProficiencies
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .distinctBy { it.lowercase(Locale.ROOT) }
+                            )
+                        }.filter {
+                            it.armorProficiencies.isNotEmpty() ||
+                                it.weaponProficiencies.isNotEmpty() ||
+                                it.specificWeaponProficiencies.isNotEmpty() ||
+                                it.toolProficiencies.isNotEmpty() ||
+                                it.skillProficiencies.isNotEmpty()
+                        },
                         features = normalizeFeatureTemplates(sub.features),
                         featurePools = normalizePools(sub.featurePools),
                         alwaysPreparedSpells = normalizeSpellGrants(sub.alwaysPreparedSpells),
